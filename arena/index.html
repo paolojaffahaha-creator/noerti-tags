@@ -377,7 +377,7 @@
 <div class="wrap">
   <header class="top">
     <a class="logo" href="./">NÖRTI ARENA</a>
-    <nav class="navr"><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a><a class="pill" href="../sammlung/">Meine Sammlung</a></nav>
+    <nav class="navr"><button class="pill abort" id="abort" hidden aria-label="Kampf abbrechen">✕ Abbrechen</button><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a><a class="pill" id="navsamm" href="../sammlung/">Meine Sammlung</a></nav>
   </header>
   <main id="app" class="actions" style="gap:14px"><div class="spinner" aria-label="Lädt"></div></main>
 </div>
@@ -996,6 +996,7 @@
     const done = () => { if (F.played) after(); };
     if (F.played) { say(`Runde ${runde} ist vorbei. Tippen für weiter.`, true); dlg.onclick = done; $('#stage').onclick = done; return; }
 
+    const fid = F.id, alive = () => F && F.id === fid && F.phase === 'reveal' && app.contains(dlg);   // nach „Abbrechen“ nicht weiterspielen
     let skip = false, tapR = null;
     const tap = () => { if (F.played) return done(); if (tapR) { const r = tapR; tapR = null; r(); } };
     dlg.onclick = tap; $('#stage').onclick = tap;
@@ -1062,8 +1063,10 @@
     say(`<b>Aufgedeckt!</b> ${esc(labels.A.t)} gegen ${esc(labels.B.t)}.`, true);
     for (const x of ['A', 'B']) if (labels[x].kat === 'verteidigung') spriteEl(x).classList.add('guard');
     await pause(1600);
+    if (!alive()) return;
 
     for (const e of ev) {
+      if (!alive()) return;
       const f = e.fi != null ? d.teams[e.side].figs[e.fi] : null;
       if (e.t === 'noerten') {
         const delta = e.value - f.noerten; f.noerten = e.value; box(e.side);
@@ -1104,6 +1107,7 @@
         say(esc(e.text), true); await pause(1100);
       }
     }
+    if (!alive()) return;
     app.querySelectorAll('.sprite.guard').forEach((x) => x.classList.remove('guard'));
     fx.innerHTML = '';
     F.played = true; saveF();
@@ -1239,14 +1243,23 @@
     if (!F.report) sendReport();
   }
 
+  // Kampf abbrechen (geht in jeder Phase): Das Ergebnis wird nicht gewertet, die Aufstellung bleibt.
   function quit() {
-    if (!confirm('Kampf wirklich abbrechen?')) return;
-    F = null; saveF(); renderLobby();
+    sheet(`<h2>Kampf abbrechen?</h2>
+      <p>Der Kampf wird nicht gewertet – niemand bekommt XP. Eure Aufstellung bleibt erhalten.</p>
+      <button class="btn-main" id="yes">KAMPF ABBRECHEN</button><button class="btn-text" id="no">Weiterkämpfen</button>`, (el) => {
+      el.querySelector('#no').onclick = closeSheet;
+      el.querySelector('#yes').onclick = () => { closeSheet(); F = null; saveF(); render(); toast('Kampf abgebrochen'); };
+    });
   }
 
+  const abortBtn = document.getElementById('abort');
+  abortBtn.onclick = () => { if (F) quit(); };
   function render() {
     clearTimeout(timer); timer = null;
     window.scrollTo(0, 0);
+    const inFight = !!F && F.phase !== 'ende';
+    abortBtn.hidden = !inFight; document.getElementById('navsamm').hidden = inFight;   // im Kampf: Abbrechen statt Sammlung (Platz im Kopf)
     if (!F) return renderLobby();
     ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde })[F.phase]();
   }

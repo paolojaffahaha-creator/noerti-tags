@@ -116,10 +116,9 @@
   }
 
   function renderWho() {
-    const w = document.getElementById('who');
-    if (!me) { w.innerHTML = ''; return; }
-    w.innerHTML = `<button class="who" id="rename" aria-label="Spielernamen ändern"><span class="avatar">${esc((me.name || '?')[0].toUpperCase())}</span>${esc(me.name || 'Name wählen')}</button>`;
-    w.querySelector('#rename').onclick = rename;
+    const w = document.getElementById('who'), n = me && me.name;
+    w.innerHTML = `<button class="who" id="rename" aria-label="${n ? `Angemeldet als ${esc(n)}: Name, PIN, Abmelden` : 'Spielernamen eingeben oder anmelden'}"><span class="avatar">${esc((n || '?')[0].toUpperCase())}</span>${esc(n || 'Name wählen')}</button>`;
+    w.querySelector('#rename').onclick = () => (n ? spielerSheet() : nameSheet());
   }
 
   function renderNoAccount() {
@@ -281,29 +280,97 @@
       catch (e) { toast(errMsg(e), 'err'); }
     };
     const pb = app.querySelector('#pin'); if (pb) pb.onclick = () => pinSheet(false);
-    const o = app.querySelector('#out');
-    if (o) o.onclick = () => sheet(`
+    const o = app.querySelector('#out'); if (o) o.onclick = abmelden;
+  }
+
+  // ---------- Kopfzeile: Name eingeben → neu (Name wird deiner) oder vorhanden (PIN → anmelden) ----------
+  const norm = (v) => (v || '').trim().replace(/\s+/g, ' ');
+  const gleich = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
+  const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { toast(errMsg(e), 'err'); } finally { btn.disabled = false; } };
+
+  function nameSheet(vorschlag) {
+    sheet(`<h2>Wie heißt du?</h2>
+      <p class="small muted" style="margin:0">Neu hier: Der Name wird dein Spielername. Schon eine Sammlung: Gib deinen Namen ein, dann fragen wir nach deiner PIN.</p>
+      <form id="f" class="actions">
+        <label class="field">Spielername (2–16 Zeichen)<input id="n" minlength="2" maxlength="16" value="${esc(vorschlag || '')}" autocomplete="username" autocapitalize="words" required></label>
+        <button class="btn-main" type="submit">WEITER</button>
+      </form>`, (el) => {
+      const f = el.querySelector('#f');
+      f.onsubmit = (ev) => { ev.preventDefault(); const v = norm(f.querySelector('#n').value); if (v) busy(f.querySelector('button'), () => nameWeiter(v)); };
+    });
+  }
+  async function nameWeiter(v) {
+    if (me && gleich(me.name, v)) { closeSheet(); return; }
+    const vorhanden = await api.playerCollection(v);
+    if (vorhanden) return pinLoginSheet(vorhanden.name);
+    if (!me) await api.ensureUser();
+    await api.setName(v);
+    closeSheet(); toast(`Hallo ${v}! ✓`); await load();
+  }
+
+  // Der Name gehört schon zu einer Sammlung → PIN eingeben und anmelden
+  function pinLoginSheet(name) {
+    const n = me && me.anonymous ? list.length : 0;   // ungesicherte Figuren auf diesem Handy bleiben beim alten Konto
+    sheet(`<h2>Hallo ${esc(name)}!</h2>
+      <p class="small muted" style="margin:0">Diesen Namen gibt es schon. Ist das deine Sammlung? Dann gib deine PIN ein.</p>
+      ${n ? `<p class="small" style="margin:0"><b>Achtung:</b> ${n === 1 ? 'Die Figur' : `Die ${n} Figuren`} auf diesem Handy ${n === 1 ? 'ist' : 'sind'} noch nicht gesichert und ${n === 1 ? 'bleibt' : 'bleiben'} beim bisherigen Konto zurück.</p>` : ''}
+      <form id="f" class="actions">
+        <input type="text" value="${esc(name)}" autocomplete="username" hidden>
+        <label class="field">PIN<input id="p" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" maxlength="64" required></label>
+        <button class="btn-main" type="submit">ANMELDEN</button>
+      </form>
+      <details><summary class="small">PIN vergessen?</summary>
+        <form id="fg" class="actions" style="margin-top:8px"><label class="field">E-Mail deiner Sammlung<input id="fe" type="email" autocomplete="email" required></label>
+          <button class="btn" type="submit">Link für neue PIN senden</button></form></details>
+      <button class="btn-text" id="back">← Das bin ich nicht – anderer Name</button>`, (el) => {
+      const f = el.querySelector('#f');
+      f.onsubmit = (ev) => { ev.preventDefault(); busy(f.querySelector('button'), async () => {
+        await api.loginName(name, f.querySelector('#p').value); closeSheet(); toast(`Angemeldet als ${name} ✓`); await load(); }); };
+      const fg = el.querySelector('#fg');
+      fg.onsubmit = (ev) => { ev.preventDefault(); busy(fg.querySelector('button'), async () => { await api.resetPin(fg.querySelector('#fe').value.trim()); toast('Link für eine neue PIN ist unterwegs.'); }); };
+      el.querySelector('#back').onclick = () => nameSheet();
+      el.querySelector('#p').focus();
+    });
+  }
+
+  // Angemeldet: Name ändern, PIN ändern, anderer Spieler, abmelden
+  function spielerSheet() {
+    const gesichert = !me.anonymous;
+    sheet(`<h2>${esc(me.name)}</h2>
+      <p class="small muted" style="margin:0">${gesichert ? `Anmelden auf jedem Handy mit <b>${esc(me.name)}</b> + PIN.` : 'Noch nicht gesichert: Ohne E-Mail ist die Sammlung nur auf diesem Handy.'}</p>
+      ${gesichert ? `<form id="pf" class="actions">
+        <b>PIN ändern</b>
+        <input type="text" value="${esc(me.name)}" autocomplete="username" hidden>
+        <label class="field">Neue PIN (mind. 6 Zeichen)<input id="p1" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="64" required></label>
+        <label class="field">Neue PIN wiederholen<input id="p2" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="64" required></label>
+        <button class="btn" type="submit">PIN speichern</button>
+      </form>` : `<p class="small" style="margin:0">Eine PIN legst du fest, sobald du die Sammlung unten mit einer E-Mail gesichert hast.</p>`}
+      <details><summary class="small">Spielernamen ändern</summary>
+        <form id="rn" class="actions" style="margin-top:8px">
+          <label class="field">Neuer Name (2–16 Zeichen, gibt es nur einmal)<input id="n" minlength="2" maxlength="16" value="${esc(me.name)}" autocomplete="nickname" required></label>
+          <button class="btn" type="submit">Namen speichern</button>
+        </form></details>
+      <button class="btn-text" id="other">Anderer Spieler? Mit Name + PIN anmelden</button>
+      ${gesichert ? '<button class="btn-text" id="out">Auf diesem Handy abmelden</button>' : ''}`, (el) => {
+      const rn = el.querySelector('#rn');
+      rn.onsubmit = (ev) => { ev.preventDefault(); const v = norm(rn.querySelector('#n').value); if (!v || v === me.name) return;
+        busy(rn.querySelector('button'), async () => { await api.setName(v); me.name = v; closeSheet(); render(); toast('Name gespeichert ✓'); }); };
+      const pf = el.querySelector('#pf');
+      if (pf) pf.onsubmit = (ev) => { ev.preventDefault(); const a = pf.querySelector('#p1').value, b = pf.querySelector('#p2').value;
+        if (a !== b) { toast('Die beiden PINs sind verschieden.', 'err'); return; }
+        busy(pf.querySelector('button'), async () => { await api.setPin(a); closeSheet(); toast('Neue PIN gespeichert ✓'); }); };
+      el.querySelector('#other').onclick = () => nameSheet();
+      const o = el.querySelector('#out'); if (o) o.onclick = abmelden;
+    });
+  }
+  function abmelden() {
+    sheet(`
       <h2>Abmelden?</h2>
       <p>Deine Sammlung bleibt gespeichert. Du kommst mit Name + PIN oder einem E-Mail-Link an ${esc(me.email || 'deine Adresse')} wieder hinein.</p>
       <button class="btn-main" id="yes">ABMELDEN</button><button class="btn-text" id="no">Abbrechen</button>`, (el) => {
         el.querySelector('#no').onclick = closeSheet;
-        el.querySelector('#yes').onclick = async () => { await api.signOut(); closeSheet(); load(); };
+        el.querySelector('#yes').onclick = async () => { await api.signOut(); closeSheet(); me = null; list = []; load(); };
       });
-  }
-
-  function rename() {
-    sheet(`
-      <h2>Spielername</h2>
-      <form id="f" class="actions">
-        <label class="field">Name (2–16 Zeichen, gibt es nur einmal)<input id="n" minlength="2" maxlength="16" value="${esc(me.name || '')}" autocomplete="nickname" required></label>
-        <button class="btn-main" type="submit">SPEICHERN</button>
-      </form>`, (el) => {
-      el.querySelector('#f').onsubmit = async (ev) => {
-        ev.preventDefault();
-        const v = el.querySelector('#n').value.trim(); if (!v) return;
-        try { await api.setName(v); me.name = v; closeSheet(); render(); toast('Gespeichert ✓'); } catch (e) { toast(errMsg(e), 'err'); }
-      };
-    });
   }
 
   load();
