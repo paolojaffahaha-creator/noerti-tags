@@ -171,7 +171,219 @@
         await rpc('become_admin', { p_pin: pin });
         await c.storage.from('typ-bilder').remove([`${typeId}.webp`, `${typeId}.png`]).catch(() => {});
         return rpc('remove_type_image', { p_type: typeId });
+      },
+      // Online-Liga (Nachtrag 009)
+      ligaUebersicht: (id) => rpc('liga_uebersicht', id ? { p_saison: id } : {}),
+      ligaEinladung: (code) => rpc('liga_einladung', { p_code: code }),
+      ligaBeitreten: (code) => rpc('liga_beitreten', { p_code: code }),
+      ligaDuellOeffnen: (p) => rpc('liga_duell_oeffnen', { p_paarung: p }),
+      ligaStand: (d) => rpc('liga_stand', { p_duell: d }),
+      ligaModus: (d, m) => rpc('liga_modus', { p_duell: d, p_modus: m }),
+      ligaAufstellung: (d, ids) => rpc('liga_aufstellung', { p_duell: d, p_ids: ids }),
+      ligaZug: (d, runde, wahl) => rpc('liga_zug', { p_duell: d, p_runde: runde, p_wahl: wahl }),
+      ligaEnde: (d, x) => rpc('liga_ende', { p_duell: d, p_winner: x.winner, p_rounds: x.rounds, p_reason: x.reason, p_lp_a: x.lpA, p_lp_b: x.lpB, p_log: x.log || null }),
+      ligaSaisonAnlegen: (x, pin) => rpc('liga_saison_anlegen', { p_name: x.name, p_anmeldeschluss: x.schluss || null, p_start: x.start, p_pin: pin, p_team: x.team || 2 }),
+      ligaGruppen: (s, pin) => rpc('liga_gruppen_auslosen', { p_saison: s, p_pin: pin }),
+      ligaStarten: (s, pin) => rpc('liga_saison_starten', { p_saison: s, p_pin: pin }),
+      ligaPlayoffs: (s, pin) => rpc('liga_playoffs_starten', { p_saison: s, p_pin: pin }),
+      ligaWerten: (p, w, pin) => rpc('liga_werten', { p_paarung: p, p_winner: w, p_pin: pin }),
+      ligaRaus: (s, name, pin) => rpc('liga_spieler_raus', { p_saison: s, p_name: name, p_pin: pin })
+    };
+  }
+
+  // ---------- Online-Liga: Auslosung (gleicher Plan wie liga_saison_starten in Nachtrag 009, hier für den Testmodus) ----------
+  // n Spieler (Index 0..n-1) → [{w, x, y}]: Hin- und Rückrunde, jede Woche jeder genau 2 Kämpfe gegen 2 verschiedene Gegner
+  function ringPlan(n, rnd = Math.random) {
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const out = [], m = n - 1;
+    if (n % 2) {
+      const h = m / 2, p1 = shuffle([...Array(h).keys()]), p2 = shuffle([...Array(h).keys()]);
+      for (let w = 1; w <= 2 * h; w++) {
+        const i = w <= h ? p1[w - 1] : p2[w - h - 1], seq = [];
+        for (let k = 0; k < m; k++) { const off = k === 0 ? 0 : k % 2 ? (k + 1) / 2 : -(k / 2); seq.push((((i + off) % m) + m) % m); }
+        out.push({ w, x: n - 1, y: seq[0] }, { w, x: seq[m - 1], y: n - 1 });
+        for (let k = 0; k < m - 1; k++) out.push({ w, x: seq[k], y: seq[k + 1] });
       }
+    } else {
+      const perm = shuffle([...Array(m).keys()].map((x) => x + 1));
+      for (let w = 1; w <= m; w++) for (const k of [w - 1, w % m]) {
+        out.push({ w: perm[w - 1], x: n - 1, y: k });
+        for (let j = 1; j <= (n - 2) / 2; j++) out.push({ w: perm[w - 1], x: (k + j) % m, y: (((k - j) % m) + m) % m });
+      }
+    }
+    return out;
+  }
+
+  // ---------- Online-Liga im Testmodus: 7 Spieler, Woche 3, der Gegner spielt automatisch mit ----------
+  function mockLiga(load, save, wait, fail, M) {
+    const DAY = 86400000, FR_K = 50, FR_E = 20;
+    const montag = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+    const iso = (d) => new Date(d).toISOString();
+    const at = (mo, days, h, mi) => { const x = new Date(mo); x.setDate(x.getDate() + days); x.setHours(h, mi || 0, 0, 0); return x.getTime(); };
+    const NEU = { jojo: 'Jojo', tami: 'Tami', kalle: 'Kalle', ronja: 'Ronja & Ben' };
+    const nameOf = (s, k) => (k === 'me' ? (s.me && s.me.name) || 'Ich' : s.names[k] || k);
+    const frischeOf = (f) => Math.round(Math.min(100, Math.max(0, (f.frische ?? 100) + FR_E * (Date.now() - (f.frische_at || Date.now())) / DAY)));
+    function seed(s) {
+      Object.assign(s.names, NEU);
+      const start = montag(Date.now() - 14 * DAY).getTime();
+      const P = (w, a, b, res) => ({ id: s.liga.next++, saison: 1, phase: 'regular', woche: w, serie: 0, nr: 1, a, b,
+        sichtbar_ab: at(start, (w - 1) * 7, 8), frist: at(start, (w - 1) * 7 + 6, 22), duell: null,
+        winner: res ? res[0] : null, wertung: res ? 'kampf' : null, lp_a: res ? res[1] : null, lp_b: res ? res[2] : null, gespielt_at: res ? at(start, (w - 1) * 7 + 3, 19) : null });
+      s.liga = { next: 1, duelle: {}, saisons: [{ id: 1, name: 'Saison 1', code: 'TEST42', status: 'regular', team_groesse: 2, anmeldeschluss: iso(start - DAY), start: iso(start), wochen: 6, meister: null }],
+        teilnehmer: { 1: [['me', 'A'], ['leif', 'A'], ['kalle', 'A'], ['tami', 'A'], ['mo', 'B'], ['jojo', 'B'], ['ronja', 'B']].map(([k, g]) => ({ k, gruppe: g, ausgestiegen: false })) }, paarungen: [] };
+      const rings = [['me', 'kalle', 'jojo', 'mo', 'leif', 'tami', 'ronja'], ['me', 'jojo', 'leif', 'kalle', 'ronja', 'mo', 'tami'], ['me', 'mo', 'kalle', 'tami', 'jojo', 'ronja', 'leif']];
+      const ergebnis = [['A', 0.62, 0], ['B', 0, 0.35], ['A', 0.4, 0], ['B', 0, 0.71], ['A', 0.18, 0], [null, 0.3, 0.3], ['A', 0.55, 0]];
+      [0, 1, 2, 1, 2, 0].forEach((r, wi) => rings[r].forEach((a, i) => {
+        const b = rings[r][(i + 1) % 7], w = wi + 1, mine = a === 'me' || b === 'me';
+        const res = w <= 2 || (w === 3 && !mine && i % 2 === 0) ? ergebnis[(i + w) % 7] : null;
+        s.liga.paarungen.push(P(w, a, b, res));
+      }));
+    }
+    const L = () => { const s = load(); if (!s.liga) { seed(s); save(s); } return s; };
+    const saisonJson = (s, x) => ({ ...x, meister: x.meister ? nameOf(s, x.meister) : null,
+      woche_jetzt: x.status === 'anmeldung' ? 0 : Math.max(0, Math.floor((montag(Date.now()) - montag(new Date(x.start))) / (7 * DAY)) + 1) });
+    function tabelle(s, sid) {
+      const T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen), keys = T.map((t) => t.k);
+      const rows = T.map((t) => {
+        const g = s.liga.paarungen.filter((p) => p.saison === sid && p.phase === 'regular' && ['kampf', 'kampflos'].includes(p.wertung)
+          && (p.a === t.k || p.b === t.k) && keys.includes(p.a) && keys.includes(p.b)).sort((x, y) => y.gespielt_at - x.gespielt_at);
+        const side = (p) => (p.a === t.k ? 'A' : 'B');
+        const S = g.filter((p) => p.winner === side(p)).length, U = g.filter((p) => !p.winner).length;
+        const lp = Math.round(g.reduce((x, p) => x + (p.lp_a == null ? 0 : side(p) === 'A' ? p.lp_a - p.lp_b : p.lp_b - p.lp_a), 0) * 100);
+        return { k: t.k, name: nameOf(s, t.k), gruppe: t.gruppe, k_: g.length, s: S, u: U, n: g.length - S - U, lp, pkt: S * 3 + U,
+          form: g.slice(0, 5).map((p) => (!p.winner ? 'U' : p.winner === side(p) ? 'S' : 'N')).join(''), ich: t.k === 'me' };
+      });
+      for (const gr of ['A', 'B']) rows.filter((r) => r.gruppe === gr).sort((x, y) => y.pkt - x.pkt || y.lp - x.lp || y.s - x.s || x.name.localeCompare(y.name)).forEach((r, i) => { r.platz = i + 1; });
+      return rows.sort((x, y) => (x.gruppe || '').localeCompare(y.gruppe || '') || x.platz - y.platz).map(({ k_, k, ...r }) => ({ ...r, k: k_, key: k }));
+    }
+    function uebersicht(s, sid) {
+      const x = s.liga.saisons.find((y) => y.id === sid) || s.liga.saisons[s.liga.saisons.length - 1];
+      if (!x) return { saison: null, admin: true };
+      const T = s.liga.teilnehmer[x.id] || [], now = Date.now();
+      return { saison: saisonJson(s, x), saisons: s.liga.saisons.map(({ id, name, status }) => ({ id, name, status })).reverse(), admin: true,
+        ich: { name: nameOf(s, 'me'), dabei: T.some((t) => t.k === 'me' && !t.ausgestiegen), gruppe: (T.find((t) => t.k === 'me') || {}).gruppe || null },
+        teilnehmer: T.map((t) => ({ name: nameOf(s, t.k), gruppe: t.gruppe, ausgestiegen: t.ausgestiegen, figuren: Object.values(s.figures).filter((f) => f.owner === t.k).length })),
+        tabelle: tabelle(s, x.id).map(({ key, ...r }) => r),
+        paarungen: s.liga.paarungen.filter((p) => p.saison === x.id && p.sichtbar_ab <= now).map((p) => { const d = p.duell && s.liga.duelle[p.duell];
+          return { id: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, a: nameOf(s, p.a), b: nameOf(s, p.b), ich: p.a === 'me' ? 'A' : p.b === 'me' ? 'B' : null,
+            frist: iso(p.frist), sichtbar_ab: iso(p.sichtbar_ab), winner: p.winner, wertung: p.wertung, lp_a: p.lp_a, lp_b: p.lp_b, duell: p.duell, duell_status: d ? d.status : null, modus: d ? d.modus : null }; }),
+        naechste_auslosung: (() => { const n = s.liga.paarungen.filter((p) => p.saison === x.id && p.sichtbar_ab > now).map((p) => p.sichtbar_ab); return n.length ? iso(Math.min(...n)) : null; })(),
+        regular_offen: s.liga.paarungen.filter((p) => p.saison === x.id && p.phase === 'regular' && !p.wertung).length };
+    }
+    const fertige = (d) => d.zuege.filter((z) => z.A && z.B).length;
+    const teamJson = (s, k, n) => Object.values(s.figures).filter((f) => f.owner === k).sort((a, b) => b.level - a.level || b.xp - a.xp).slice(0, n);
+    const figJson = (s, f) => ({ public_id: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {}, nickname: f.nickname, starter: !!(f.owner && (s.starter || {})[f.owner] === f.serial) });
+    function gegnerSpielt(s, d) {    // Testmodus: der Gegner stimmt ab, stellt auf und wählt nach kurzer Bedenkzeit
+      const opp = d.side === 'A' ? 'B' : 'A', now = Date.now();
+      if (d.status === 'abstimmung' && d['modus_' + opp] == null && now - d.created > 1500) d['modus_' + opp] = 0;
+      if (d.status === 'abstimmung' && d.modus_A != null && d.modus_B != null) { d.modus = Math.max(d.modus_A, d.modus_B); d.status = 'aufstellung'; d.since = now; }
+      if (d.status === 'aufstellung' && !d['team_' + opp] && now - d.since > 2500) d['team_' + opp] = teamJson(s, d.gegner, d.n).map((f) => f.serial);
+      if (d.status === 'aufstellung' && d.team_A && d.team_B) {
+        d.frische = {}; d.snap = {};    // Schnappschuss wie in der Datenbank: Level/Wahlen beim Aufstellen, nicht die von nach dem Kampf
+        for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial]; const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
+        d.status = 'kampf'; d.runde_seit = now; d.ende_tag = d.modus === 2 ? at(now, 0, 23, 59) : null;
+      }
+      // Zugfrist verpasst (live 90 s, nacheinander 30 min): fehlende Wahl = Frist, die Engine verteidigt dann
+      const fristS = d.modus === 0 ? 90 : 1800;
+      for (let k = 0; k < 12 && d.status === 'kampf' && d.modus !== 2 && now > d.runde_seit + fristS * 1000; k++) {
+        const z = (d.zuege[fertige(d)] ||= {}); for (const x of ['A', 'B']) if (!z[x]) z[x] = { typ: 'frist' };
+        d.runde_seit += fristS * 1000;
+      }
+      if (d.status === 'kampf') {
+        const cur = d.zuege[fertige(d)];
+        if (cur && cur[d.side] && !cur[opp] && now - cur.at > 1800) { cur[opp] = { typ: 'aktion', i: Math.floor(Math.random() * 5) }; d.runde_seit = now; }
+      }
+    }
+    function stand(s, d) {
+      gegnerSpielt(s, d);
+      const opp = d.side === 'A' ? 'B' : 'A', p = s.liga.paarungen.find((x) => x.id === d.paarung), n = fertige(d), cur = d.zuege[n] || {};
+      const team = (side) => (d['team_' + side] || null) && d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined }));
+      const fristS = d.modus === 0 ? 90 : 1800;
+      return { id: d.id, paarung: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, side: d.side, namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) },
+        status: d.status, seed: d.seed, game_version: d.game_version, team_groesse: d.n, modus: d.modus ?? null,
+        modus_ich: d['modus_' + d.side] ?? null, modus_gegner_da: d['modus_' + opp] != null, modus_gegner: d.modus != null ? d['modus_' + opp] : null,
+        team: { [d.side]: team(d.side), [opp]: ['kampf', 'fertig'].includes(d.status) ? team(opp) : null }, gegner_aufgestellt: !!d['team_' + opp],
+        auswahl: ['abstimmung', 'aufstellung'].includes(d.status) ? Object.values(s.figures).filter((f) => f.owner === 'me').sort((a, b) => b.level - a.level)
+          .map((f) => ({ ...figJson(s, f), images: f.images, updated_at: f.updated_at || 'x', frische: frischeOf(f) })) : null,
+        zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
+        frist: d.status === 'kampf' && d.modus !== 2 ? iso(d.runde_seit + fristS * 1000) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
+        zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 }, paarung_frist: iso(p.frist),
+        winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, ergebnis: d.ergebnis || null, jetzt: iso(Date.now()) };
+    }
+    const duell = (s, id) => s.liga.duelle[id] || fail('Duell nicht gefunden');
+    const pin = (p) => { if (!p) fail('Falsche PIN'); };
+    function serieCheck(s, p) {
+      if (p.phase === 'regular') return;
+      const ser = s.liga.paarungen.filter((x) => x.saison === p.saison && x.phase === p.phase && x.serie === p.serie);
+      const wa = ser.filter((x) => x.winner === 'A').length, wb = ser.filter((x) => x.winner === 'B').length;
+      const po = (phase, serie, nr, a, b) => s.liga.paarungen.push({ id: s.liga.next++, saison: p.saison, phase, woche: p.woche + (phase !== p.phase ? 1 : 0), serie, nr, a, b,
+        sichtbar_ab: Date.now() - 1000, frist: at(montag(Date.now()), 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null });
+      if (wa < 2 && wb < 2) { if (ser.every((x) => x.wertung) && ser.length < 5) po(p.phase, p.serie, ser.length + 1, p.a, p.b); return; }
+      s.liga.paarungen = s.liga.paarungen.filter((x) => !(ser.includes(x) && !x.wertung && !x.duell));
+      if (p.phase === 'finale') { const x = s.liga.saisons.find((y) => y.id === p.saison); x.status = 'fertig'; x.meister = wa >= 2 ? p.a : p.b; return; }
+      const sieger = [1, 2].map((k) => { const sr = s.liga.paarungen.filter((x) => x.saison === p.saison && x.phase === 'hf' && x.serie === k);
+        return sr.filter((x) => x.winner === 'A').length >= 2 ? sr[0].a : sr.filter((x) => x.winner === 'B').length >= 2 ? sr[0].b : null; });
+      if (sieger.every(Boolean) && !s.liga.paarungen.some((x) => x.saison === p.saison && x.phase === 'finale')) { po('finale', 1, 1, sieger[0], sieger[1]); po('finale', 1, 2, sieger[0], sieger[1]); }
+    }
+    return {
+      async ligaUebersicht(id) { await wait(); const s = L(); return uebersicht(s, id); },
+      async ligaEinladung(code) { const s = L(), x = s.liga.saisons.find((y) => y.code === String(code).toUpperCase()); if (!x) return null;
+        const T = s.liga.teilnehmer[x.id] || []; return { ...saisonJson(s, x), teilnehmer: T.filter((t) => !t.ausgestiegen).map((t) => nameOf(s, t.k)), ich_dabei: T.some((t) => t.k === 'me') }; },
+      async ligaBeitreten(code) { await wait(); const s = L(), x = s.liga.saisons.find((y) => y.code === String(code).toUpperCase()) || fail('Einladung nicht gefunden');
+        if (!s.me || !s.me.name) fail('Erst einen Spielernamen wählen'); if (x.status !== 'anmeldung') fail('Die Anmeldung ist vorbei');
+        const T = (s.liga.teilnehmer[x.id] ||= []); if (!T.some((t) => t.k === 'me')) T.push({ k: 'me', gruppe: null, ausgestiegen: false }); save(s); return uebersicht(s, x.id); },
+      async ligaDuellOeffnen(pid) { await wait(); const s = L(), p = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
+        if (p.a !== 'me' && p.b !== 'me') fail('Nur die beiden Spieler dieser Paarung');
+        if (!p.duell) { const id = 'mock-' + pid + '-' + Date.now().toString(36), x = s.liga.saisons.find((y) => y.id === p.saison);
+          s.liga.duelle[id] = { id, paarung: pid, side: p.a === 'me' ? 'A' : 'B', gegner: p.a === 'me' ? p.b : p.a, n: x.team_groesse, seed: Math.floor(Math.random() * 2147483647),
+            game_version: (s.game || []).length ? s.game[s.game.length - 1].version : 0, status: 'abstimmung', created: Date.now(), zuege: [] };
+          p.duell = id; save(s); }
+        return p.duell; },
+      async ligaStand(id) { const s = L(), d = duell(s, id), r = stand(s, d); save(s); return r; },
+      async ligaModus(id, m) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'abstimmung') fail('Die Abstimmung ist schon vorbei');
+        d['modus_' + d.side] = m; d.created = Math.min(d.created, Date.now() - 1000); const r = stand(s, d); save(s); return r; },
+      async ligaAufstellung(id, ids) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'aufstellung') fail('Gerade ist keine Aufstellung dran');
+        if (ids.length !== d.n || new Set(ids).size !== d.n) fail(`Bitte genau ${d.n} verschiedene Nörtis wählen`);
+        const fs = ids.map((pid) => Object.values(s.figures).find((f) => f.public_id === pid && f.owner === 'me')); if (fs.some((f) => !f)) fail('Nur Nörtis aus deiner Sammlung');
+        d['team_' + d.side] = fs.map((f) => f.serial); d.since = Date.now() - 1500; const r = stand(s, d); save(s); return r; },
+      async ligaZug(id, runde, wahl) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
+        if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); const n = fertige(d);
+        if (runde !== n + 1) fail('Diese Runde ist schon vorbei – bitte neu laden');
+        const cur = (d.zuege[n] ||= {}); cur[d.side] = { typ: wahl.typ, i: wahl.i }; cur.at = Date.now();
+        if (cur.A && cur.B) d.runde_seit = Date.now(); const r = stand(s, d); save(s); return r; },
+      async ligaEnde(id, x) { await wait(); const s = L(), d = duell(s, id); if (d.status === 'fertig') return d.ergebnis;
+        const r = await M().reportMatch2({ id, a: d.team_A.map((serial) => ({ s: serial })), b: d.team_B.map((serial) => ({ s: serial })), winner: x.winner, rounds: x.rounds,
+          spieler: { A: nameOf(s, d.side === 'A' ? 'me' : d.gegner), B: nameOf(s, d.side === 'B' ? 'me' : d.gegner) } });
+        const s2 = load(); const d2 = s2.liga.duelle[id], p = s2.liga.paarungen.find((y) => y.id === d2.paarung);
+        Object.assign(d2, { status: 'fertig', winner: x.winner, reason: x.reason, rounds: x.rounds, ergebnis: r });
+        Object.assign(p, { winner: x.winner, wertung: 'kampf', lp_a: x.lpA, lp_b: x.lpB, gespielt_at: Date.now() }); serieCheck(s2, p); save(s2); return r; },
+      // Admin (Testmodus: jede PIN gilt)
+      async ligaSaisonAnlegen(x, p) { await wait(); pin(p); const s = L(); if (new Date(x.start).getDay() !== 1) fail('Der Start muss ein Montag sein');
+        const y = { id: Math.max(...s.liga.saisons.map((z) => z.id)) + 1, name: x.name, code: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'anmeldung', team_groesse: x.team || 2,
+          anmeldeschluss: x.schluss || null, start: x.start, wochen: null, meister: null };
+        s.liga.saisons.push(y); s.liga.teilnehmer[y.id] = []; save(s); return saisonJson(s, y); },
+      async ligaGruppen(sid, p) { await wait(); pin(p); const s = L(), T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
+        T.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).forEach(([, t], i) => { t.gruppe = i < Math.ceil(T.length / 2) ? 'A' : 'B'; }); save(s);
+        return T.map((t) => ({ name: nameOf(s, t.k), gruppe: t.gruppe })); },
+      async ligaStarten(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); if (x.status !== 'anmeldung') fail('Die Saison läuft schon');
+        const T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
+        if (T.some((t) => !t.gruppe)) T.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).forEach(([, t], i) => { t.gruppe = i < Math.ceil(T.length / 2) ? 'A' : 'B'; });
+        const ks = T.map((t) => t.k).sort(() => Math.random() - 0.5), st = new Date(x.start).getTime();
+        for (const e of ringPlan(ks.length)) { const sw = Math.random() < 0.5;
+          s.liga.paarungen.push({ id: s.liga.next++, saison: sid, phase: 'regular', woche: e.w, serie: 0, nr: 1, a: ks[sw ? e.y : e.x], b: ks[sw ? e.x : e.y],
+            sichtbar_ab: at(st, (e.w - 1) * 7, 8), frist: at(st, (e.w - 1) * 7 + 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null }); }
+        x.status = 'regular'; x.wochen = Math.max(...s.liga.paarungen.filter((q) => q.saison === sid).map((q) => q.woche)); save(s); return saisonJson(s, x); },
+      async ligaPlayoffs(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); if (x.status !== 'regular') fail('Play-offs starten nach der Regular Season');
+        const t = tabelle(s, sid), top = (g, n) => (t.find((r) => r.gruppe === g && r.platz === n) || {}).key, w = x.wochen + 1;
+        const po = (serie, nr, a, b) => s.liga.paarungen.push({ id: s.liga.next++, saison: sid, phase: 'hf', woche: w, serie, nr, a, b, sichtbar_ab: Date.now() - 1000,
+          frist: at(montag(Date.now()), 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null });
+        [1, 2].forEach((nr) => { po(1, nr, top('A', 1), top('B', 2)); po(2, nr, top('B', 1), top('A', 2)); });
+        x.status = 'playoffs'; save(s); return saisonJson(s, x); },
+      async ligaWerten(pid, w, p) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
+        if (q.wertung === 'kampf') fail('Schon gespielt'); Object.assign(q, { winner: w, wertung: w ? 'kampflos' : 'ausgefallen', lp_a: null, lp_b: null, gespielt_at: Date.now() });
+        serieCheck(s, q); save(s); return { ok: true }; },
+      async ligaRaus(sid, name, p) { await wait(); pin(p); const s = L(), t = s.liga.teilnehmer[sid].find((x) => nameOf(s, x.k).toLowerCase() === String(name).toLowerCase()) || fail('Kein Teilnehmer mit diesem Namen');
+        t.ausgestiegen = true; s.liga.paarungen = s.liga.paarungen.filter((q) => !(q.saison === sid && (q.a === t.k || q.b === t.k) && !q.wertung && !q.duell)); save(s); return { ok: true }; }
     };
   }
 
@@ -179,7 +391,7 @@
   function mockApi() {
     const KEY = 'noerti-mock-state';
     const seed = () => ({
-      me: { id: 'me', anonymous: true, email: null, name: 'Feigenkönig' }, names: { mo: 'Mo', leif: 'Leif' }, log: [], starter: { mo: 'BBBBBBBB' },
+      me: { id: 'me', anonymous: true, email: null, name: 'Feigenkönig' }, names: { mo: 'Mo', leif: 'Leif', jojo: 'Jojo', tami: 'Tami', kalle: 'Kalle', ronja: 'Ronja & Ben' }, log: [], starter: { mo: 'BBBBBBBB' },
       figures: {
         AAAAAAAA: { serial: 'AAAAAAAA', public_id: 'p-a', type_id: '005', owner: 'me', nickname: 'DJ Feige', bio: 'Dreht immer auf Lautstärke 11.', images: [], xp: 600, level: 4, wins: 9, losses: 4, opponents: 7, owner_since: '2026-11-12T10:00:00Z' },
         BBBBBBBB: { serial: 'BBBBBBBB', public_id: 'p-b', type_id: '002', owner: 'mo', nickname: 'Kicki', bio: '', images: [], xp: 170, level: 3, wins: 5, losses: 2, opponents: 3, owner_since: '2026-10-29T10:00:00Z' },
@@ -188,7 +400,18 @@
         EEEEEEEE: { serial: 'EEEEEEEE', public_id: 'p-e', type_id: '004', owner: 'mo', nickname: null, bio: '', images: [], xp: 40, level: 2, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-10T10:00:00Z' },
         FFFFFFFF: { serial: 'FFFFFFFF', public_id: 'p-f', type_id: '001', owner: 'leif', nickname: 'Stinki', bio: '', images: [], xp: 160, level: 4, wins: 4, losses: 2, opponents: 2, owner_since: '2026-11-11T10:00:00Z' },
         GGGGGGGG: { serial: 'GGGGGGGG', public_id: 'p-g', type_id: '002', owner: 'leif', nickname: 'Zipfel', bio: '', images: [], xp: 60, level: 2, wins: 1, losses: 2, opponents: 2, owner_since: '2026-11-13T10:00:00Z' },
-        HHHHHHHH: { serial: 'HHHHHHHH', public_id: 'p-h', type_id: '002', owner: null, nickname: null, bio: null, images: [], xp: 0, level: 1, wins: 0, losses: 0, opponents: 0, owner_since: null }
+        HHHHHHHH: { serial: 'HHHHHHHH', public_id: 'p-h', type_id: '002', owner: null, nickname: null, bio: null, images: [], xp: 0, level: 1, wins: 0, losses: 0, opponents: 0, owner_since: null },
+        // für die Online-Liga im Testmodus: noch ein paar Nörtis mehr, damit es was aufzustellen gibt
+        JJJJJJJJ: { serial: 'JJJJJJJJ', public_id: 'p-j', type_id: '006', owner: 'me', nickname: null, bio: '', images: [], xp: 300, level: 5, wins: 3, losses: 3, opponents: 3, owner_since: '2026-11-20T10:00:00Z', frische: 40, frische_at: Date.now() },
+        KKKKKKKK: { serial: 'KKKKKKKK', public_id: 'p-k', type_id: '008', owner: 'me', nickname: 'Glücki', bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 0, opponents: 1, owner_since: '2026-11-25T10:00:00Z' },
+        LLLLLLLL: { serial: 'LLLLLLLL', public_id: 'p-l', type_id: '007', owner: 'jojo', nickname: null, bio: '', images: [], xp: 220, level: 4, wins: 2, losses: 1, opponents: 2, owner_since: '2026-11-15T10:00:00Z' },
+        MMMMMMMM: { serial: 'MMMMMMMM', public_id: 'p-m', type_id: '009', owner: 'jojo', nickname: null, bio: '', images: [], xp: 150, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        NNNNNNNN: { serial: 'NNNNNNNN', public_id: 'p-n', type_id: '004', owner: 'tami', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        OOOOOOOO: { serial: 'OOOOOOOO', public_id: 'p-o', type_id: '001', owner: 'tami', nickname: null, bio: '', images: [], xp: 40, level: 2, wins: 0, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        PPPPPPPP: { serial: 'PPPPPPPP', public_id: 'p-p', type_id: '003', owner: 'kalle', nickname: null, bio: '', images: [], xp: 150, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        QQQQQQQQ: { serial: 'QQQQQQQQ', public_id: 'p-q', type_id: '005', owner: 'kalle', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        RRRRRRRR: { serial: 'RRRRRRRR', public_id: 'p-r', type_id: '006', owner: 'ronja', nickname: null, bio: '', images: [], xp: 220, level: 4, wins: 2, losses: 1, opponents: 2, owner_since: '2026-11-16T10:00:00Z' },
+        SSSSSSSS: { serial: 'SSSSSSSS', public_id: 'p-s', type_id: '002', owner: 'ronja', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' }
       }, blobs: {},
       // Beispiel-Kämpfe fürs Freundebuch
       kaempfe: [
@@ -211,7 +434,7 @@
     const lvOf = (xp) => { let l = 1; while (l < 20 && xp >= xpFuer(l + 1)) l++; return l; };
     const ownerKey = (s, name) => { const k = (name || '').trim().toLowerCase(); if (s.me && s.me.name && s.me.name.toLowerCase() === k) return 'me'; return Object.keys(s.names).find((x) => s.names[x].toLowerCase() === k) || null; };
     const fail = (m) => { throw new Error(m); };
-    return {
+    const self = {
       async getFigure(serial) { await wait(); const s = load(); const f = s.figures[serial.toUpperCase()]; return f ? view(s, f) : null; },
       async me() { const s = load(); return s.me ? { ...s.me } : null; },
       async ensureUser() { const s = load(); if (!s.me) { s.me = { id: 'me', anonymous: true, email: null, name: null }; save(s); } },
@@ -359,6 +582,7 @@
       },
       async removeTypeImage(typeId, pin) { if (!pin) fail('Falsche PIN'); const s = load(); delete (s.typImg || {})[typeId]; save(s); return this.typeImages(); }
     };
+    return Object.assign(self, mockLiga(load, save, wait, fail, () => self));
   }
 
   const api = MOCK ? mockApi() : realApi();
@@ -370,6 +594,9 @@
     .then((g) => (g && g.data && g.data.format >= 2 ? g
       : json('spieldaten.json').then((data) => ({ version: g ? g.version : 0, data, note: 'Startwerte', created_at: null, stale: !!g }))))
     .then((g) => { const k = g && g.data && g.data.regeln && g.data.regeln.xp_kurve; if (Array.isArray(k) && k.length === 19) XP_KURVE = k.map(Number); return g; }));
+  // Spieldaten einer bestimmten Version (Online-Duell: beide Handys rechnen mit derselben Version); 0/alt → Startwerte
+  const gameDataVersion = (v) => (!v ? gameData() : api.getGameData(v).catch(() => null)
+    .then((g) => (g && g.data && g.data.format >= 2 ? g : gameData())));
   if (MOCK) document.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div'); b.className = 'mockbar';
     b.innerHTML = 'Testmodus mit Beispieldaten – nichts wird gespeichert. <a href="?mock=0">Beenden</a>';
@@ -421,5 +648,5 @@
   const LIVE_TTL = 2 * 3600 * 1000;      // so lange gilt ein Scan als „live“ (doppelte XP, Freundebuch)
   const isLive = (e) => !!(e && e.live && e.serial && Date.now() - (e.liveAt || 0) < LIVE_TTL);
 
-  window.Noerti = { ROOT, MOCK, api, config, types, esc, klasseChip, levelInfo, xpFuer, fmtDate, toast, sheet, closeSheet, errMsg, shrinkImage, gameData, lobby, isLive, LIVE_TTL, stdImages, figImage };
+  window.Noerti = { ROOT, MOCK, api, config, types, esc, klasseChip, levelInfo, xpFuer, fmtDate, toast, sheet, closeSheet, errMsg, shrinkImage, gameData, gameDataVersion, ringPlan, lobby, isLive, LIVE_TTL, stdImages, figImage };
 })();

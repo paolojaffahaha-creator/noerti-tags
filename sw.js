@@ -1,9 +1,9 @@
 /* Nörti Arena – Service Worker: macht die Seite installierbar und startet auch bei schlechtem Netz.
    Eigene Seiten/Daten: zuerst Netz (immer aktuell), Cache nur als Rückfall. Schriften/Icons: Cache zuerst.
    Supabase und andere fremde Adressen werden nie angefasst. Bei Änderungen an diesem Ablauf VERSION hochzählen. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'noerti-' + VERSION;
-const SHELL = ['arena/', 'sammlung/', 'bestenliste/', 'anleitung/', 'f/', 'app/style.css', 'app/common.js', 'app/kampf.js', 'app/feier.js', 'app/pwa.js',
+const SHELL = ['arena/', 'liga/', 'sammlung/', 'bestenliste/', 'anleitung/', 'f/', 'app/style.css', 'app/common.js', 'app/kampf.js', 'app/feier.js', 'app/pwa.js',
   'config.json', 'figuren.json', 'spieldaten.json', 'manifest.webmanifest', 'app/icons/icon-192.png', 'app/icons/favicon-32.png'];
 
 self.addEventListener('install', (e) => {

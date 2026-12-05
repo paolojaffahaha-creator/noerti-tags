@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nörti Liga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFD23F">
+<link rel="icon" type="image/png" sizes="32x32" href="../app/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../app/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nörti Arena">
+<style>
+  h1, h2, h3 { margin: 0; font-family: var(--disp); font-weight: 400; line-height: 1.05; }
+  h1 { font-size: 32px; } h2 { font-size: 22px; } h3 { font-size: 17px; }
+  [hidden] { display: none !important; }
+  :root { --gA: var(--sound); --gB: var(--street); }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .tabs a, .tabs button { flex: 0 0 auto; font: 700 13px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 6px 12px; text-decoration: none; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; }
+  .tabs [aria-current="true"] { background: var(--ink); color: var(--white); }
+  .shead { display: flex; flex-direction: column; gap: 6px; }
+  .shead .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+  .stat { font: 700 11px var(--body); letter-spacing: .04em; border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; background: var(--marker); color: var(--ink); }
+  .gchip { font: 700 11px var(--body); color: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; }
+  .gchip.A { background: var(--gA); } .gchip.B { background: var(--gB); }
+  .match { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
+  .match.mine { border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+  .match .vs { font: 400 17px var(--disp); line-height: 1.15; }
+  .match .vs small { font: 500 12px var(--body); color: var(--muted); }
+  .match .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .match .res { font: 400 15px var(--disp); white-space: nowrap; text-align: right; }
+  .match .go { font: 700 14px var(--body); background: var(--marker); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 44px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); text-decoration: none; display: inline-flex; align-items: center; }
+  .match .go.dran { background: var(--ink); color: var(--marker); }
+  .w { font-weight: 700; }
+  table.tab { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; }
+  table.tab th { font: 700 11px var(--body); color: var(--muted); text-align: right; padding: 6px 6px; border-bottom: 2px solid var(--ink); }
+  table.tab th:nth-child(2), table.tab td:nth-child(2) { text-align: left; }
+  table.tab td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  table.tab tr:last-child td { border-bottom: 0; }
+  table.tab tr.me td { background: #FFF3C4; font-weight: 700; }
+  table.tab tr.cut td { border-bottom: 2px dashed var(--ink); }
+  table.tab td.pk { font: 400 16px var(--disp); }
+  .form { display: inline-flex; gap: 2px; } .form i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-block; }
+  .form i.S { background: var(--natur); } .form i.N { background: var(--err); } .form i.U { background: var(--white); }
+  .ring { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; }
+  .ring .edge { fill: none; stroke: var(--ink); stroke-width: 3; }
+  .ring .edge.open { stroke-dasharray: 6 5; stroke: var(--muted); }
+  .ring .edge.mine { stroke: var(--marker); stroke-width: 7; }
+  .ring .edge.mine.u { stroke: var(--ink); stroke-width: 2; }
+  .ring.draw .edge { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw .7s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ring.draw .edge { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; } }
+  .ring text { font: 700 12px var(--body); fill: var(--ink); }
+  .ring circle.p { fill: var(--white); stroke: var(--ink); stroke-width: 2.5; }
+  .ring circle.p.A { fill: #EDE6FD; } .ring circle.p.B { fill: #FDE9DC; } .ring circle.p.me { fill: var(--marker); }
+  .bracket { display: grid; gap: 10px; }
+  .serie { background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .serie .row { display: flex; justify-content: space-between; gap: 8px; font: 400 17px var(--disp); }
+  .serie .row.win { color: var(--okc); }
+  .serie .games { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .choice-card { border: 3px solid var(--ink); border-radius: 14px; background: var(--white); padding: 12px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; font: inherit; color: inherit; text-align: left; box-shadow: 3px 3px 0 var(--ink); width: 100%; }
+  .choice-card b { font: 400 19px var(--disp); }
+  .choice-card[aria-pressed="true"] { background: var(--marker); }
+  .fpick { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px; cursor: pointer; }
+  .fpick[aria-pressed="true"] { background: var(--marker); border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+  .fpick .thumb { width: 56px; height: 56px; }
+  .fpick .thumb img { width: 100%; height: 100%; object-fit: cover; } .fpick .thumb img.std { object-fit: contain; padding: 3px; }
+  .fresh { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .fresh .m { width: 90px; height: 8px; border: 1.5px solid var(--ink); border-radius: 5px; overflow: hidden; background: var(--white); }
+  .fresh .m i { display: block; height: 100%; }
+  .check { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; font: 700 16px var(--body); background: var(--white); }
+  .fpick[aria-pressed="true"] .check { background: var(--ink); color: var(--marker); }
+  .sticky { position: sticky; bottom: 0; padding: 18px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(238,240,242,0), var(--paper) 16px); }
+  .note { font-size: 13px; background: var(--white); border: 2px solid var(--ink); border-radius: 10px; padding: 6px 10px; margin: 0; }
+  .adm { display: flex; flex-direction: column; gap: 10px; }
+  .adm .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .adm select, .adm input { font: 15px var(--body); }
+  .copy { display: flex; gap: 6px; } .copy input { flex: 1; min-width: 0; font: 13px var(--body); padding: 8px; border: 2px solid var(--ink); border-radius: 10px; }
+  .empty { text-align: center; padding: 24px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .empty .big { font-size: 56px; line-height: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="./">NÖRTI LIGA</a>
+    <nav class="navr"><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a><a class="pill" href="../arena/">Arena</a><a class="pill" href="../sammlung/">Sammlung</a></nav>
+  </header>
+  <main id="app" class="actions" style="gap:14px"><div class="spinner" aria-label="Lädt"></div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../app/common.js"></script>
+<script src="../app/pwa.js"></script>
+<script>
+(async () => {
+  const { api, esc, toast, errMsg, fmtDate } = Noerti;
+  const app = document.getElementById('app');
+  const MODI = [
+    { icon: '⚡', name: 'Live', text: 'Beide gleichzeitig am Handy, 90 Sekunden pro Runde. Dauert etwa 10 Minuten.' },
+    { icon: '🔁', name: 'Nacheinander', text: 'Jeder zieht, wann er Zeit hat – 30 Minuten pro Zug. Gut für zwischendurch: einfach ab und zu reinschauen.' },
+    { icon: '🌙', name: 'Über den Tag', text: 'Ohne Zugzeit, bis heute 23:59 Uhr. Danach zählen die übrigen Lebenspunkte.' }
+  ];
+  const STATUS = { anmeldung: 'ANMELDUNG', regular: 'REGULAR SEASON', playoffs: 'PLAY-OFFS', fertig: 'BEENDET' };
+  const PHASE = { regular: 'Regular Season', hf: 'Halbfinale', finale: 'Finale' };
+  const wd = (d) => new Date(d).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const day = (d) => new Date(d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  const missingSql = (e) => /function|schema cache|relation .* does not exist/i.test(errMsg(e));
+  const sqlHint = '<div class="card"><b>Die Liga ist noch nicht eingerichtet.</b><p class="small muted" style="margin:6px 0 0">SQL-Nachtrag 009 fehlt noch in Supabase.</p></div>';
+  let poll = null, me = null, U = null, sid = null;
+  const stop = () => { clearInterval(poll); poll = null; };
+
+  // ---------- Daten ----------
+  async function laden(id) {
+    U = await api.ligaUebersicht(id || sid || null);
+    if (U && U.saison) sid = U.saison.id;
+    return U;
+  }
+  const meine = () => (U.paarungen || []).filter((p) => p.ich);
+  const offen = (p) => !p.wertung && !(p.duell_status === 'fertig');
+  const gegnerVon = (p) => (p.ich === 'A' ? p.b : p.a);
+  const duellText = (p) => ({ null: 'Noch nicht angefangen', abstimmung: 'Modus-Abstimmung läuft', aufstellung: 'Aufstellung läuft', kampf: 'Kampf läuft', fertig: 'Gespielt' })[p.duell_status] || 'Noch nicht angefangen';
+  function ergebnis(p) {
+    if (p.wertung === 'ausgefallen') return '<span class="muted">ausgefallen</span>';
+    if (!p.wertung) return '';
+    const lp = p.lp_a != null ? ` <small class="muted" style="font-family:var(--body)">${Math.round(p.lp_a * 100)} : ${Math.round(p.lp_b * 100)} % LP</small>` : p.wertung === 'kampflos' ? ' <small class="muted" style="font-family:var(--body)">kampflos</small>' : '';
+    if (!p.winner) return 'Unentschieden' + lp;
+    return `🏆 ${esc(p.winner === 'A' ? p.a : p.b)}${lp}`;
+  }
+
+  // ---------- Start: Saison, meine Kämpfe, Tabelle ----------
+  function saisonKopf() {
+    const s = U.saison, g = U.ich && U.ich.gruppe;
+    const woche = s.status === 'regular' && s.wochen ? `Woche ${Math.min(s.woche_jetzt, s.wochen)} von ${s.wochen}` : '';
+    return `<div class="shead"><h1>${esc(s.name.toUpperCase())}</h1>
+      <div class="meta"><span class="stat">${STATUS[s.status]}</span>${woche ? `<span>${woche}</span>` : ''}${g ? `<span class="gchip ${g}">GRUPPE ${g}</span>` : ''}
+        ${s.status === 'fertig' && s.meister ? `<span>👑 Meister: <b>${esc(s.meister)}</b></span>` : ''}</div>
+      ${(U.saisons || []).length > 1 ? `<div class="tabs">${U.saisons.map((x) => `<button data-s="${x.id}" aria-current="${x.id === s.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+      <div class="tabs"><a href="#start" aria-current="${view() === 'start'}">Übersicht</a><a href="#auslosung" aria-current="${view() === 'auslosung'}">Spielplan</a>
+        ${['playoffs', 'fertig'].includes(s.status) ? `<a href="#playoffs" aria-current="${view() === 'playoffs'}">Play-offs</a>` : ''}</div></div>`;
+  }
+  function matchHtml(p, opts = {}) {
+    const mine = !!p.ich, o = offen(p);
+    const fristVorbei = new Date(p.frist) < new Date();
+    const btn = mine && o && !fristVorbei ? `<a class="go ${p.duell_status === 'kampf' ? 'dran' : ''}" href="#" data-open="${p.id}">${p.duell_status ? 'WEITER' : 'KÄMPFEN'}</a>` : '';
+    const title = mine ? `gegen ${esc(gegnerVon(p))}` : `${esc(p.a)} <small>gegen</small> ${esc(p.b)}`;
+    const ph = p.phase === 'regular' ? (opts.woche ? `Woche ${p.woche}` : '') : `${PHASE[p.phase]}${p.phase === 'hf' ? ' ' + p.serie : ''} · Spiel ${p.nr}`;
+    return `<div class="match ${mine && o ? 'mine' : ''}"><div class="vs">${title}</div>${btn || `<div class="res">${ergebnis(p)}</div>`}
+      <div class="sub">${ph ? `<span>${ph}</span>` : ''}${o ? `<span>${mine ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
+        ${o && p.modus != null ? `<span>${MODI[p.modus].icon} ${MODI[p.modus].name}</span>` : ''}</div></div>`;
+  }
+  function tabelleHtml() {
+    const gruppen = [...new Set(U.tabelle.map((r) => r.gruppe || '–'))];
+    return gruppen.map((g) => {
+      const rows = U.tabelle.filter((r) => (r.gruppe || '–') === g);
+      return `<section class="actions" style="gap:6px"><div style="display:flex;gap:8px;align-items:center">${g !== '–' ? `<span class="gchip ${g}">GRUPPE ${g}</span>` : '<b>Tabelle</b>'}
+          <span class="small muted">Die ersten 2 kommen in die Play-offs</span></div>
+        <table class="tab"><thead><tr><th>#</th><th>Spieler</th><th>Sp</th><th>S-U-N</th><th title="Lebenspunkte-Differenz">LP±</th><th>Pkt</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr class="${r.ich ? 'me' : ''} ${r.platz === 2 && rows.length > 2 ? 'cut' : ''}"><td>${r.platz}</td>
+          <td>${esc(r.name)}<br><span class="form">${[...(r.form || '')].map((c) => `<i class="${c}" title="${c === 'S' ? 'Sieg' : c === 'N' ? 'Niederlage' : 'Unentschieden'}"></i>`).join('')}</span></td>
+          <td>${r.k}</td><td>${r.s}-${r.u}-${r.n}</td><td>${r.lp > 0 ? '+' : ''}${r.lp}</td><td class="pk">${r.pkt}</td></tr>`).join('')}</tbody></table></section>`;
+    }).join('');
+  }
+  async function renderStart() {
+    if (!U.saison) {
+      app.innerHTML = `<div class="card empty"><div class="big">🏆</div><h2>Noch keine Liga</h2><p class="small muted" style="margin:0">Sobald die Spielleitung eine Saison anlegt, bekommst du eine Einladung.</p></div>
+        <a class="btn-text" href="#admin" style="text-align:center">Spielleitung</a>`;
+      return;
+    }
+    const s = U.saison;
+    let body = '';
+    if (s.status === 'anmeldung') {
+      body = `<section class="card actions"><h2>Anmeldung läuft</h2>
+        <p style="margin:0">Start: <b>${day(s.start)}</b>${s.anmeldeschluss ? ` · anmelden bis <b>${day(s.anmeldeschluss)}</b>` : ''} – gekämpft wird <b>${s.team_groesse} gegen ${s.team_groesse}</b>, jede Woche 2 Kämpfe gegen 2 verschiedene Gegner.</p>
+        ${U.ich.dabei ? '<p class="note">✓ Du bist dabei. Die Gruppen werden zum Start ausgelost.</p>' : `<button class="btn-main" id="join">MITMACHEN</button>`}
+        <b>Dabei (${U.teilnehmer.filter((t) => !t.ausgestiegen).length})</b>
+        <div class="small">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name)).join(' · ') || '<span class="muted">Noch niemand.</span>'}</div></section>`;
+    } else {
+      const mm = meine(), now = new Date();
+      const dran = mm.filter(offen).sort((a, b) => new Date(a.frist) - new Date(b.frist));
+      const fertig = mm.filter((p) => !offen(p)).sort((a, b) => b.woche - a.woche || b.id - a.id).slice(0, 4);
+      const wjetzt = s.woche_jetzt;
+      body = `${U.ich.dabei ? `<section class="actions" style="gap:8px"><h2>${dran.length ? 'Deine Kämpfe' : 'Alles gespielt 💪'}</h2>
+          ${dran.length ? dran.map((p) => matchHtml(p, { woche: p.woche !== wjetzt })).join('') : `<p class="small muted" style="margin:0">${U.naechste_auslosung ? `Der nächste Ring wird am <b>${wd(U.naechste_auslosung)} Uhr</b> gezogen.` : 'Für diese Saison stehen keine Kämpfe mehr an.'}</p>`}
+          ${dran.some((p) => !p.duell_status) ? '<p class="small muted" style="margin:0">Macht einen Termin aus (oder auch nicht): Wer zuerst auf KÄMPFEN tippt, startet die Modus-Abstimmung.</p>' : ''}</section>` : '<p class="note">Du spielst in dieser Saison nicht mit.</p>'}
+        ${tabelleHtml()}
+        ${fertig.length ? `<section class="actions" style="gap:8px"><h3>Zuletzt gespielt</h3>${fertig.map((p) => matchHtml(p, { woche: true })).join('')}</section>` : ''}
+        ${s.status === 'regular' && U.regular_offen === 0 ? '<p class="note">Die Regular Season ist durch – gleich geht es mit den Play-offs weiter.</p>' : ''}`;
+    }
+    app.innerHTML = `${saisonKopf()}${body}<a class="btn-text" href="#admin" style="text-align:center">Spielleitung</a>`;
+    bindKopf();
+    const j = app.querySelector('#join'); if (j) j.onclick = () => beitreten(s.code, j);
+    app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
+  }
+  function bindKopf() {
+    app.querySelectorAll('[data-s]').forEach((b) => b.onclick = async () => { sid = +b.dataset.s; await laden(sid); route(); });
+  }
+  async function oeffnen(pid, btn) {
+    btn.style.pointerEvents = 'none';
+    try { const id = await api.ligaDuellOeffnen(pid); location.hash = 'duell=' + id; }
+    catch (e) { btn.style.pointerEvents = ''; toast(errMsg(e), 'err'); }
+  }
+  async function beitreten(code, btn) {
+    if (!me || !me.name) { location.href = '../sammlung/'; return; }
+    btn.disabled = true;
+    try { U = await api.ligaBeitreten(code); toast('✓ Du bist dabei!'); history.replaceState(null, '', location.pathname + (Noerti.MOCK ? '?mock=1' : '') + '#start'); route(); }
+    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); }
+  }
+
+  // ---------- Spielplan: der Ring der Woche ----------
+  function ringSvg(names, edges, draw) {
+    const n = names.length, R = 120, C = 170, pos = {};
+    names.forEach((x, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; pos[x.name] = [C + R * Math.cos(a), C + R * Math.sin(a), a]; });
+    const lines = edges.map((e, i) => { const [x1, y1] = pos[e.a] || [C, C], [x2, y2] = pos[e.b] || [C, C];
+      return `<line class="edge ${e.cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="animation-delay:${i * 0.35}s"></line>`; }).join('');
+    const nodes = names.map((x) => { const [x0, y0, a] = pos[x.name], lx = C + (R + 34) * Math.cos(a), ly = C + (R + 30) * Math.sin(a);
+      const anchor = Math.abs(Math.cos(a)) < 0.3 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+      return `<circle class="p ${x.gruppe || ''} ${x.ich ? 'me' : ''}" cx="${x0}" cy="${y0}" r="13"></circle>
+        <text x="${anchor === 'middle' ? x0 : lx - (anchor === 'start' ? 14 : -14)}" y="${anchor === 'middle' ? ly + 4 : ly + 4}" text-anchor="${anchor}">${esc(x.name.length > 12 ? x.name.slice(0, 11) + '…' : x.name)}</text>`; }).join('');
+    return `<svg class="ring ${draw ? 'draw' : ''}" viewBox="-40 -10 420 360" role="img" aria-label="Paarungen als Ring">${lines}${nodes}</svg>`;
+  }
+  function renderAuslosung(w0) {
+    const s = U.saison;
+    if (s.status === 'anmeldung') { app.innerHTML = `${saisonKopf()}<p class="note">Der Spielplan entsteht zum Start der Saison.</p>`; bindKopf(); return; }
+    const reg = U.paarungen.filter((p) => p.phase === 'regular'), wochen = [...new Set(reg.map((p) => p.woche))].sort((a, b) => a - b);
+    const w = w0 && wochen.includes(w0) ? w0 : wochen.includes(s.woche_jetzt) ? s.woche_jetzt : wochen[wochen.length - 1];
+    if (!w) { app.innerHTML = `${saisonKopf()}<p class="note">Noch keine Paarungen sichtbar.</p>`; bindKopf(); return; }
+    const ps = reg.filter((p) => p.woche === w), meName = U.ich.name;
+    const names = U.teilnehmer.filter((t) => !t.ausgestiegen || ps.some((p) => p.a === t.name || p.b === t.name)).map((t) => ({ name: t.name, gruppe: t.gruppe, ich: t.name === meName }));
+    // Reihenfolge im Kreis: dem Ring folgen, damit die Linien außen herum laufen
+    const order = [], adj = {}; ps.forEach((p) => { (adj[p.a] ||= []).push(p.b); (adj[p.b] ||= []).push(p.a); });
+    let cur = ps.length ? ps[0].a : null; while (cur && !order.includes(cur)) { order.push(cur); cur = (adj[cur] || []).find((x) => !order.includes(x)); }
+    names.sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99));
+    const edges = ps.map((p) => ({ a: p.a, b: p.b, cls: `${p.wertung ? '' : 'open'} ${p.ich ? 'mine' : ''}` }));
+    const KEY = `noerti-liga-ring-${s.id}-${w}`;
+    let gesehen = true; try { gesehen = !!localStorage.getItem(KEY); } catch {}
+    app.innerHTML = `${saisonKopf()}
+      <div class="tabs" role="tablist">${wochen.map((x) => `<button data-w="${x}" aria-current="${x === w}">Woche ${x}${x > s.wochen / 2 && s.wochen > 1 ? ' ↺' : ''}</button>`).join('')}</div>
+      <section class="card actions" style="gap:8px;align-items:center">
+        ${gesehen ? ringSvg(names, edges, false) : `<div class="empty"><div class="big">🎡</div><b>Der Ring für Woche ${w} ist gezogen.</b><button class="btn-main" id="ziehen">RING AUFDECKEN</button></div>`}
+        <p class="small muted" style="margin:0;text-align:center">Jeder kämpft diese Woche gegen seine beiden Nachbarn im Ring${w > s.wochen / 2 ? ' – Rückrunde' : ''}. ${ps[0] ? 'Frist: ' + wd(ps[0].frist) + ' Uhr.' : ''}</p></section>
+      <section class="actions" style="gap:8px">${ps.map((p) => matchHtml(p)).join('')}</section>
+      ${U.naechste_auslosung ? `<p class="small muted" style="margin:0;text-align:center">Nächster Ring: ${wd(U.naechste_auslosung)} Uhr</p>` : ''}`;
+    bindKopf();
+    app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => renderAuslosung(+b.dataset.w));
+    app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
+    const z = app.querySelector('#ziehen'); if (z) z.onclick = () => {
+      try { localStorage.setItem(KEY, '1'); } catch {}
+      z.closest('.empty').outerHTML = ringSvg(names, edges, true);
+    };
+  }
+
+  // ---------- Play-offs ----------
+  function renderPlayoffs() {
+    const po = U.paarungen.filter((p) => p.phase !== 'regular');
+    const serie = (phase, nr) => {
+      const g = po.filter((p) => p.phase === phase && p.serie === nr).sort((a, b) => a.nr - b.nr); if (!g.length) return '';
+      const a = g[0].a, b = g[0].b, wa = g.filter((p) => p.winner === 'A').length, wb = g.filter((p) => p.winner === 'B').length;
+      return `<div class="serie"><span class="small muted">${PHASE[phase]}${phase === 'hf' ? ' ' + nr : ''} · Best-of-3</span>
+        <div class="row ${wa >= 2 ? 'win' : ''}"><span>${esc(a)}</span><span>${wa}</span></div><div class="row ${wb >= 2 ? 'win' : ''}"><span>${esc(b)}</span><span>${wb}</span></div>
+        <div class="games">${g.map((p) => `<span>Spiel ${p.nr}: ${p.wertung ? (p.winner ? esc(p.winner === 'A' ? p.a : p.b) : p.wertung === 'ausgefallen' ? 'ausgefallen' : 'unentschieden') : 'offen'}</span>`).join('')}</div></div>`;
+    };
+    const mine = po.filter((p) => p.ich && offen(p));
+    app.innerHTML = `${saisonKopf()}
+      ${U.saison.meister ? `<div class="card empty"><div class="big">👑</div><h2>${esc(U.saison.meister)}</h2><p class="small muted" style="margin:0">ist Nörti-Meister ${esc(U.saison.name)}!</p></div>` : ''}
+      ${mine.length ? `<section class="actions" style="gap:8px"><h2>Deine Play-off-Spiele</h2>${mine.map((p) => matchHtml(p)).join('')}</section>` : ''}
+      <div class="bracket">${serie('hf', 1)}${serie('hf', 2)}${serie('finale', 1) || '<div class="serie"><span class="small muted">Finale · Best-of-3</span><span>Die beiden Halbfinal-Sieger</span></div>'}</div>
+      <p class="small muted" style="margin:0">Halbfinale über Kreuz: Erster Gruppe A gegen Zweiter Gruppe B und umgekehrt. Wer zuerst 2 Siege hat, ist weiter. Steht es nach Spiel 2 1:1, gibt es ein drittes.</p>`;
+    bindKopf();
+    app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
+  }
+
+  // ---------- Duell vorbereiten: Modus abstimmen, Team aufstellen ----------
+  let gameP = null;
+  const regeln = async () => ((await (gameP ||= Noerti.gameData())).data.regeln || {});
+  async function renderDuell(id, quiet) {
+    let st;
+    try { st = await api.ligaStand(id); }
+    catch (e) { if (quiet) return; app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="#start">Zur Übersicht</a></div>`; return; }
+    if (['kampf', 'fertig'].includes(st.status)) { stop(); location.href = '../arena/?duell=' + encodeURIComponent(id) + (Noerti.MOCK ? '&mock=1' : ''); return; }
+    const opp = st.namen[st.side === 'A' ? 'B' : 'A'];
+    const key = JSON.stringify([st.status, st.modus_ich, st.modus_gegner_da, st.gegner_aufgestellt, !!st.team[st.side]]);
+    if (quiet && app.dataset.key === key) return;
+    app.dataset.key = key;
+    const kopf = `<div class="shead"><span class="small muted">${st.phase === 'regular' ? `Woche ${st.woche}` : `${PHASE[st.phase]} · Spiel ${st.nr}`} · bis ${wd(st.paarung_frist)} Uhr</span>
+      <h1>GEGEN ${esc(opp.toUpperCase())}</h1></div>`;
+    if (st.status === 'abstimmung') {
+      app.innerHTML = `${kopf}<div class="tabs"><span class="stat">① MODUS</span><span class="small muted">② Aufstellung · ③ Kampf</span></div>
+        <section class="actions" style="gap:10px"><h2>Wie wollt ihr spielen?</h2>
+        <p class="small muted" style="margin:0">Beide stimmen ab, ${esc(opp)} sieht deine Wahl nicht. Gespielt wird die <b>langsamere</b> Wahl – live nur, wenn beide live wollen.</p>
+        ${MODI.map((m, i) => `<button class="choice-card" data-m="${i}" aria-pressed="${st.modus_ich === i}"><b>${m.icon} ${m.name}</b><span class="small">${m.text}</span></button>`).join('')}</section>
+        ${st.modus_ich != null ? `<p class="note">✓ Abgestimmt. ${st.modus_gegner_da ? '' : `Warte auf ${esc(opp)} … du kannst die Seite ruhig schließen.`}</p>` : ''}
+        <a class="btn-text" href="#start" style="text-align:center">Zur Übersicht</a>`;
+      app.querySelectorAll('[data-m]').forEach((b) => b.onclick = async () => {
+        app.querySelectorAll('[data-m]').forEach((x) => { x.disabled = true; });
+        try { await api.ligaModus(id, +b.dataset.m); app.dataset.key = ''; renderDuell(id); }
+        catch (e) { toast(errMsg(e), 'err'); app.dataset.key = ''; renderDuell(id); }
+      });
+    } else if (st.status === 'aufstellung') {
+      const m = MODI[st.modus], n = st.team_groesse;
+      const modusZeile = `<p class="note">Gespielt wird <b>${m.icon} ${m.name}</b>${st.modus_gegner != null && st.modus_gegner !== st.modus_ich ? ` (du wolltest ${MODI[st.modus_ich].name}, ${esc(opp)} ${MODI[st.modus_gegner].name})` : ''}. ${m.text}</p>`;
+      if (st.team[st.side]) {
+        app.innerHTML = `${kopf}${modusZeile}<section class="card actions"><h2>Dein Team steht</h2>
+          <div class="small">${st.team[st.side].map((f) => `<b>${esc(f.nickname || typName(f.type_id))}</b> LV ${f.level}`).join(' · ')}</div>
+          <p style="margin:0">${st.gegner_aufgestellt ? 'Gleich geht es los …' : `Warte auf die Aufstellung von ${esc(opp)} … ${st.modus > 0 ? 'Du kannst die Seite schließen.' : ''}`}</p><div class="spinner"></div></section>
+          <a class="btn-text" href="#start" style="text-align:center">Zur Übersicht</a>`;
+      } else {
+        const R = await regeln(), fak = R.frische_noerten_faktor ?? 0.5, kosten = R.frische_kosten ?? 50;
+        const list = st.auswahl || [], pick = new Set(JSON.parse(sessionStorage.getItem('liga-pick-' + id) || '[]').filter((x) => list.some((f) => f.public_id === x)));
+        for (const f of list) { try { f._img = await Noerti.figImage(f); } catch { f._img = { url: '' }; } }
+        const draw = () => {
+          app.innerHTML = `${kopf}<div class="tabs"><span class="small muted">① Modus ✓</span><span class="stat">② AUFSTELLUNG</span><span class="small muted">③ Kampf</span></div>${modusZeile}
+            <section class="actions" style="gap:8px"><h2>Wähle ${n} Nörtis</h2>
+            <p class="small muted" style="margin:0">${esc(opp)} sieht dein Team erst, wenn der Kampf beginnt. Jeder Kampf kostet ${kosten} % Frische; müde Nörtis starten mit weniger Nörten im Krug und erholen sich um ${R.frische_erholung ?? 20} % pro Tag.</p>
+            ${list.map((f) => { const fr = f.frische ?? 100, minus = Math.round((100 - fr) * fak), sel = pick.has(f.public_id);
+              return `<button class="fpick" data-p="${esc(f.public_id)}" aria-pressed="${sel}"><span class="thumb hatch">${f._img.url ? `<img class="${f._img.own ? '' : 'std'}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id)}</span>
+                <span><b>${esc(f.nickname || typName(f.type_id))}</b>${f.starter ? ' ⭐' : ''}<br><span class="small muted">LV ${f.level} · ${esc(typName(f.type_id))}</span>
+                  <span class="fresh"><span class="m"><i style="width:${fr}%;background:${fr > 70 ? 'var(--natur)' : fr > 40 ? 'var(--marker)' : 'var(--err)'}"></i></span>${fr} % frisch${minus ? ` · −${minus} % Nörten` : ''}</span></span>
+                <span class="check">${sel ? '✓' : ''}</span></button>`; }).join('') || '<p class="note">Du hast noch keine Nörtis in deiner Sammlung.</p>'}</section>
+            <div class="sticky"><button class="btn-main" id="go" ${pick.size === n ? '' : 'disabled'}>${pick.size === n ? 'TEAM AUFSTELLEN' : `NOCH ${n - pick.size} WÄHLEN`}</button></div>`;
+          app.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => {
+            const p = b.dataset.p; if (pick.has(p)) pick.delete(p); else if (pick.size < n) pick.add(p); else { toast(`Höchstens ${n} – erst einen abwählen.`); return; }
+            sessionStorage.setItem('liga-pick-' + id, JSON.stringify([...pick])); const y = scrollY; draw(); scrollTo(0, y);
+          });
+          app.querySelector('#go').onclick = async (e) => {
+            e.target.disabled = true;
+            try { await api.ligaAufstellung(id, [...pick]); sessionStorage.removeItem('liga-pick-' + id); app.dataset.key = ''; renderDuell(id); }
+            catch (err) { e.target.disabled = false; toast(errMsg(err), 'err'); }
+          };
+        };
+        draw();
+      }
+    }
+    if (!poll) poll = setInterval(() => { if (view() === 'duell') renderDuell(id, true); else stop(); }, 2500);
+  }
+
+  // ---------- Einladung ----------
+  async function renderEinladung(code) {
+    let x = null;
+    try { x = await api.ligaEinladung(code); } catch (e) { app.innerHTML = missingSql(e) ? sqlHint : `<div class="card warn">${esc(errMsg(e))}</div>`; return; }
+    if (!x) { app.innerHTML = '<div class="card actions"><h2>Einladung nicht gefunden</h2><p class="small muted" style="margin:0">Der Link ist falsch oder die Saison wurde gelöscht.</p><a class="btn" href="./">Zur Liga</a></div>'; return; }
+    app.innerHTML = `<div class="card empty"><div class="big">✉️</div><span class="small muted">Einladung zur</span><h1>${esc(x.name.toUpperCase())}</h1>
+      <p style="margin:0">Start am <b>${day(x.start)}</b>${x.anmeldeschluss ? ` · anmelden bis ${day(x.anmeldeschluss)}` : ''}<br>${x.team_groesse} gegen ${x.team_groesse} · 2 Kämpfe pro Woche · Hin- und Rückrunde · Play-offs</p>
+      <p class="small" style="margin:0">Dabei: ${x.teilnehmer.length ? x.teilnehmer.map(esc).join(' · ') : 'noch niemand'}</p>
+      ${x.ich_dabei ? '<p class="note">✓ Du bist schon dabei.</p><a class="btn-main" href="./">ZUR LIGA</a>'
+        : x.status !== 'anmeldung' ? '<p class="note">Die Anmeldung ist leider schon vorbei.</p><a class="btn" href="./">Zur Liga</a>'
+        : !me || !me.name ? '<p style="margin:0">Zum Mitmachen brauchst du einen Spielernamen – den bekommst du in deiner Sammlung.</p><a class="btn-main" href="../sammlung/">ERST ANMELDEN</a>'
+        : '<button class="btn-main" id="join">MITMACHEN</button>'}</div>`;
+    const j = app.querySelector('#join'); if (j) j.onclick = () => beitreten(code, j);
+  }
+
+  // ---------- Spielleitung ----------
+  const PINK = 'noerti-liga-pin';
+  async function renderAdmin() {
+    const pin = sessionStorage.getItem(PINK) || '';
+    const s = U && U.saison;
+    const nextMonday = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.toISOString().slice(0, 10); })();
+    const link = s ? `${location.origin}${location.pathname}?einladung=${s.code}${Noerti.MOCK ? '&mock=1' : ''}` : '';
+    const ueberfaellig = s ? U.paarungen.filter((p) => !p.wertung && new Date(p.frist) < new Date()) : [];
+    app.innerHTML = `<div class="shead"><h1>SPIELLEITUNG</h1><a class="small" href="#start">← zur Übersicht</a></div>
+      <label class="field">Admin-PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" value="${esc(pin)}"></label>
+      ${s ? `<section class="card adm"><h2>${esc(s.name)} <span class="stat">${STATUS[s.status]}</span></h2>
+        ${s.status === 'anmeldung' ? `<b>Einladungslink</b><div class="copy"><input readonly value="${esc(link)}"><button class="btn" id="copy">Teilen</button></div>
+          <span class="small muted">${U.teilnehmer.filter((t) => !t.ausgestiegen).length} angemeldet: ${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name) + (t.gruppe ? ` (${t.gruppe})` : '')).join(', ') || '–'}</span>
+          <div class="row2"><button class="btn" data-act="gruppen">Gruppen auslosen</button><button class="btn-main" data-act="starten">SAISON STARTEN</button></div>
+          <span class="small muted">Start legt Gruppen (falls noch nicht gelost) und den ganzen Spielplan an. Erster Ring: ${day(s.start)}, 8 Uhr.</span>` : ''}
+        ${s.status === 'regular' ? `<span class="small">Noch ${U.regular_offen} Paarungen offen.</span><button class="btn-main" data-act="playoffs">PLAY-OFFS STARTEN</button>
+          <span class="small muted">Erst wenn alle Spiele gewertet sind. Überfällige unten werten.</span>` : ''}
+        ${ueberfaellig.length ? `<b>Frist vorbei – bitte werten</b>${ueberfaellig.map((p) => `<div class="match"><div class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</div><div class="res small">${p.phase === 'regular' ? 'Woche ' + p.woche : PHASE[p.phase]}</div>
+          <div class="sub" style="gap:6px"><button class="btn" data-w="${p.id}:A">${esc(p.a)} gewinnt</button><button class="btn" data-w="${p.id}:B">${esc(p.b)} gewinnt</button><button class="btn" data-w="${p.id}:-">Ausgefallen</button></div></div>`).join('')}` : ''}
+        ${s.status !== 'fertig' ? `<details><summary class="small">Spieler steigt aus …</summary><div class="actions" style="gap:6px;margin-top:8px"><select id="raus">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => `<option>${esc(t.name)}</option>`).join('')}</select>
+          <button class="btn" data-act="raus">Austragen</button><span class="small muted">Offene Spiele werden gestrichen, seine Ergebnisse zählen in der Tabelle nicht mehr.</span></div></details>` : ''}
+      </section>` : ''}
+      <section class="card adm"><h2>Neue Saison</h2>
+        <label class="field">Name<input id="nname" value="Saison ${((U && U.saisons) || []).length + 1}" maxlength="40"></label>
+        <div class="row2"><label class="field">Anmeldung bis<input id="nschluss" type="date"></label><label class="field">Start (Montag)<input id="nstart" type="date" value="${nextMonday}"></label></div>
+        <label class="field">Teamgröße<select id="nteam"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select></label>
+        <button class="btn-main" data-act="neu">SAISON ANLEGEN</button></section>`;
+    const P = () => { const v = app.querySelector('#pin').value.trim(); sessionStorage.setItem(PINK, v); if (!v) throw new Error('Bitte die Admin-PIN eingeben'); return v; };
+    const run = async (btn, fn, msg) => {
+      btn.disabled = true;
+      try { await fn(P()); if (msg) toast(msg); await laden(sid); renderAdmin(); }
+      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachtrag 009 fehlt noch in Supabase' : errMsg(e), 'err'); }
+    };
+    const cp = app.querySelector('#copy'); if (cp) cp.onclick = async () => {
+      try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {}
+    };
+    app.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => {
+      const a = b.dataset.act;
+      if (a === 'gruppen') run(b, (pin) => api.ligaGruppen(s.id, pin), 'Gruppen ausgelost');
+      if (a === 'starten') { if (confirm(`${s.name} jetzt starten? Danach kann sich niemand mehr anmelden.`)) run(b, (pin) => api.ligaStarten(s.id, pin), 'Saison gestartet'); }
+      if (a === 'playoffs') run(b, (pin) => api.ligaPlayoffs(s.id, pin), 'Play-offs gestartet');
+      if (a === 'raus') { const n = app.querySelector('#raus').value; if (confirm(`${n} aus der Saison austragen?`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); }
+      if (a === 'neu') run(b, async (pin) => {
+        const x = await api.ligaSaisonAnlegen({ name: app.querySelector('#nname').value.trim(), schluss: app.querySelector('#nschluss').value || null, start: app.querySelector('#nstart').value, team: +app.querySelector('#nteam').value }, pin);
+        sid = x.id;
+      }, 'Saison angelegt');
+    });
+    app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => {
+      const [pid, w] = b.dataset.w.split(':');
+      run(b, (pin) => api.ligaWerten(+pid, w === '-' ? null : w, pin), 'Gewertet');
+    });
+  }
+
+  // ---------- Router ----------
+  let types = [];
+  const typName = (id) => (types.find((t) => t.id === id) || {}).name || 'Typ ' + id;
+  const view = () => (location.hash.replace('#', '').split('=')[0] || 'start');
+  async function route() {
+    stop(); app.dataset.key = '';
+    const v = view();
+    try {
+      if (v === 'duell') return await renderDuell(location.hash.split('=')[1]);
+      if (!U) await laden();
+      if (v === 'admin') return await renderAdmin();
+      if (!U.saison) return renderStart();
+      if (v === 'auslosung') return renderAuslosung();
+      if (v === 'playoffs') return renderPlayoffs();
+      return renderStart();
+    } catch (e) {
+      app.innerHTML = missingSql(e) ? sqlHint : `<div class="card"><p class="warn" style="margin:0">Die Liga konnte nicht laden: ${esc(errMsg(e))}</p></div>`;
+    }
+  }
+  window.addEventListener('hashchange', async () => { if (view() !== 'duell') { try { await laden(); } catch {} } route(); });
+
+  try { me = await api.me(); } catch {}
+  try { types = await Noerti.types(); } catch {}
+  if (!me || !me.name) {
+    const code = new URLSearchParams(location.search).get('einladung');
+    if (code) return renderEinladung(code);
+    app.innerHTML = `<div class="card empty"><div class="big">🏆</div><h2>Nörti Liga</h2><p style="margin:0">Für die Liga brauchst du einen Spielernamen. Melde dich in deiner Sammlung an – danach geht's hier weiter.</p>
+      <a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a></div>`;
+    return;
+  }
+  const code = new URLSearchParams(location.search).get('einladung');
+  if (code) return renderEinladung(code);
+  route();
+})();
+</script>
+</body>
+</html>

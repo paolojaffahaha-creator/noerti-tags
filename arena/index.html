@@ -398,7 +398,7 @@
   let types = [], game = null, F = null, STD = {}, timer = null;   // F = laufender Kampf {s, phase, side, pending, setup, last}
   const typeName = (id) => (types.find((t) => t.id === id) || {}).name || 'Typ ' + id;
 
-  const saveF = () => { try { F ? localStorage.setItem(FIGHT, JSON.stringify(F)) : localStorage.removeItem(FIGHT); } catch {} };
+  const saveF = () => { if (F && F.online) return; try { F ? localStorage.setItem(FIGHT, JSON.stringify(F)) : localStorage.removeItem(FIGHT); } catch {} };
   const loadF = () => { try { return JSON.parse(localStorage.getItem(FIGHT)); } catch { return null; } };
 
   // Tempo der Kampfanimation (1 = normal, 2 = doppelt so schnell) – wird auf diesem Handy gemerkt
@@ -522,7 +522,7 @@
       <div class="sizes" role="group" aria-label="Teamgröße">${[1, 2, 3].map((n) => `<button data-size="${n}" aria-pressed="${l.size === n}">${n} gegen ${n}</button>`).join('')}</div>
       ${settingsHtml(l)}
       ${team('A')}<div class="vs">VS</div>${team('B')}
-      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><a class="btn-text" href="../bestenliste/" style="text-decoration:underline">🏆 Bestenliste</a>
+      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><a class="btn-text" href="../liga/" style="text-decoration:underline">🏟️ Liga</a><a class="btn-text" href="../bestenliste/" style="text-decoration:underline">🏆 Bestenliste</a>
       ${filled ? '<button class="btn-text" id="clear" style="text-decoration:underline">Aufstellung leeren</button>' : ''}</div>
       <div class="sticky actions">${ready ? '' : `<p class="todo">${todo.join(' · ')}</p>`}<button class="btn-main" id="go" ${ready ? '' : 'disabled'}>KAMPF STARTEN</button></div>`;
     const lb = app.querySelector('#last'); if (lb) lb.onclick = () => restoreLast(last, lb);
@@ -907,13 +907,14 @@
     app.innerHTML = `<div class="pickhead"><span class="tchip t${side}" style="background:var(--t${side})">${esc(s.teams[side].name.toUpperCase())} WÄHLT</span>
         <span class="small muted" style="flex:1;text-align:right">Runde ${s.runde} / ${s.maxRunden}</span>
         <button class="help" id="help" aria-label="Wer schlägt wen? Regeln anzeigen">?</button></div>
+      ${F.online ? onlineZeile() : ''}
       ${stage(s, side, chosen ? { [side]: bubbleText(chosen) } : null, true)}
       <div class="tank" aria-label="Nörten von ${esc(f.name)}: ${now} von ${max}">
         ${mug(after, max, 22)}<span class="meter">${meter(now, after, max)}</span>
         <b>${after === now ? `${now} Nörten` : `${now} → ${after}${delta < 0 ? ' (Ø)' : ''}`}</b></div>
       ${first ? `<p class="small" style="margin:0;text-align:center">Neu hier? <a href="#" id="help2">So funktioniert „Wer schlägt wen“</a></p>` : ''}
       ${body}
-      ${chosen ? `<div class="sticky confirm"><button class="btn-main" id="lock">${esc(chosen.t.replace(/^\p{Extended_Pictographic}️?\s*/u, '').toUpperCase())} FESTLEGEN<small>${side === firstSide(s) ? `danach ist ${esc(s.teams[other(side)].name)} dran` : 'danach wird aufgedeckt'}</small></button></div>` : ''}`;
+      ${chosen ? `<div class="sticky confirm"><button class="btn-main" id="lock">${esc(chosen.t.replace(/^\p{Extended_Pictographic}️?\s*/u, '').toUpperCase())} FESTLEGEN<small>${F.online ? (F.st.gegner_gewaehlt ? 'danach wird aufgedeckt' : `geht verdeckt an ${esc(s.teams[other(side)].name)}`) : side === firstSide(s) ? `danach ist ${esc(s.teams[other(side)].name)} dran` : 'danach wird aufgedeckt'}</small></button></div>` : ''}`;
     const rerender = () => { const y = scrollY; renderPick(); scrollTo(0, y); };
     app.querySelector('#help').onclick = helpSheet;
     const h2 = app.querySelector('#help2'); if (h2) h2.onclick = (e) => { e.preventDefault(); helpSheet(); };
@@ -934,6 +935,7 @@
     };
     const lock = app.querySelector('#lock'); if (lock) lock.onclick = () => {
       if (!K.gueltig(s, side, F.choice)) { toast('Diese Aktion geht gerade nicht.', 'err'); return; }
+      if (F.online) { zugSenden(lock); return; }
       F.pending[side] = F.choice; F.choice = null; F.cat = null;
       if (side === firstSide(s)) { F.side = other(side); F.phase = 'hand'; F.undo = Date.now() + 5000; }   // 5 s „Doch anders“
       else F.phase = 'count';                                                             // Countdown, dann Aufdecken
@@ -980,7 +982,7 @@
     const ch = (x) => `<div class="choice t${x}"><span class="who">${esc(d.teams[x].name)}</span><b>${esc(labels[x].t)}</b>${labels[x].d ? `<span class="d">${esc(labels[x].d)}</span>` : ''}</div>`;
     app.innerHTML = `${roundBar({ runde, maxRunden: d.maxRunden, regeln: d.regeln, groesse: d.groesse }, 'Aufdecken!')}
       <div class="reveal2">${ch('A')}<span class="vs">VS</span>${ch('B')}</div>${vd ? `<div class="verdict">${esc(vd)}</div>` : ''}
-      ${stage(d, 'A', bub).replace('class="stage ', 'class="stage mid ')}
+      ${stage(d, F.online ? F.me : 'A', bub).replace('class="stage ', 'class="stage mid ')}
       <div class="dialog" id="dlg" aria-live="polite"></div>
       <div class="actions" style="gap:0"><button class="btn-main" id="next" ${F.played ? '' : 'disabled'}>WEITER</button>
       <div class="revbar">${F.played ? '<span></span>' : '<button class="skip" id="skip">Animation überspringen</button>'}
@@ -1118,6 +1120,7 @@
   }
 
   function after() {
+    if (F.online) { seenSet(F.id, F.revealN); F.key = null; F.phase = null; return onlineLaden(true); }
     const s = F.s;
     if (s.over) { F.phase = 'ende'; }
     else if (s.needSwitch.length) { F.phase = 'ersetzen'; F.side = s.needSwitch[0]; }
@@ -1164,7 +1167,7 @@
     if (r.error) return `<div class="card actions"><p class="warn" style="margin:0">Ergebnis nicht gespeichert: ${esc(r.error)}</p><button class="btn" id="retry">Nochmal versuchen</button></div>`;
     const b = r.bilanz && F.setup.spieler && F.setup.spieler.A && F.setup.spieler.B
       ? `<div class="card bilanz">${esc(F.setup.spieler.A)} ${r.bilanz.A} : ${r.bilanz.B} ${esc(F.setup.spieler.B)}${r.bilanz.u ? `<div class="small muted" style="font-family:var(--body)">${r.bilanz.u} × unentschieden</div>` : ''}</div>` : '';
-    return b + ['A', 'B'].map((side) => `<section class="card actions" style="gap:10px"><b>${esc(F.s.teams[side].name)}</b>${F.s.teams[side].figs.map((f, fi) => {
+    return b + (F.online ? [F.me, other(F.me)] : ['A', 'B']).map((side) => `<section class="card actions" style="gap:10px"><b>${esc(F.s.teams[side].name)}</b>${F.s.teams[side].figs.map((f, fi) => {
       const x = r.figures.find((y) => y.public_id === f.key); if (!x) return '';
       const li = Noerti.levelInfo(x.xp, x.level), up = x.level > x.level_before;
       const ul = up ? unlocks(f.type_id, x.level_before, x.level) : [];
@@ -1183,6 +1186,7 @@
       </div>`; }).join('')}</section>`).join('');
   }
   async function sendReport() {
+    if (F.online) return onlineReport();
     const s = F.s;
     try {
       const m = { id: F.id, a: meldeListe('A'), b: meldeListe('B'), winner: s.winner, rounds: Math.max(1, s.runde - 1), reason: s.grund || 'ko', spieler: F.setup.spieler || null,
@@ -1208,6 +1212,7 @@
   // Nach dem Melden: Level-up-Fenster für jede Figur, die aufgestiegen ist (Wahlen gleich darin, wenn die Seriennummer bekannt ist)
   async function levelFeier() {
     for (const side of ['A', 'B']) for (const [fi, f] of F.s.teams[side].figs.entries()) {
+      if (F.online && side !== F.me) continue;      // online feiert jeder nur seine eigenen Nörtis
       const x = F.report.figures.find((y) => y.public_id === f.key), sf = F.setup[side].figs[fi], serial = F.serials[side][fi];
       if (!x || x.level <= x.level_before) continue;
       await Noerti.feier.kette(x.level_before, x.level, { data: game.data, typeId: f.type_id, img: (STD[f.type_id] || {}).url || f.img || '', name: f.name,
@@ -1224,10 +1229,11 @@
     if (!F.buzzed) { F.buzzed = true; buzz(w ? [60, 40, 60, 40, 220] : 120); }
     app.innerHTML = `<div class="win card ink"><div class="crown">${w ? '🏆' : '🤝'}</div>
         <h1>${w ? esc(s.teams[w].name.toUpperCase()) + ' GEWINNT!' : 'UNENTSCHIEDEN!'}</h1>
-        <p class="muted" style="margin:0">${s.grund === 'runden' ? `Nach ${s.runde - 1} Runden zählen die übrigen Lebenspunkte.` : `Nach ${s.runde - 1} Runden.`}</p></div>
+        <p class="muted" style="margin:0">${GRUND[s.grund] ? GRUND[s.grund](s) : s.grund === 'runden' ? `Nach ${s.runde - 1} Runden zählen die übrigen Lebenspunkte.` : `Nach ${s.runde - 1} Runden.`}</p></div>
       ${xpBlock()}
-      <div class="actions"><button class="btn-main" id="again" ${F.report && !F.report.error ? '' : 'disabled'}>REVANCHE</button>
-        <button class="btn" id="lobby">Aufstellung ändern</button><a class="btn" href="../bestenliste/">Bestenliste</a></div>`;
+      ${F.online ? `<div class="actions"><a class="btn-main" href="../liga/">ZUR LIGA</a><a class="btn" href="../sammlung/">Meine Sammlung</a></div>
+        <p class="small muted" style="margin:0;text-align:center">Neue Belohnungen wählst du in deiner Sammlung.</p>` : `<div class="actions"><button class="btn-main" id="again" ${F.report && !F.report.error ? '' : 'disabled'}>REVANCHE</button>
+        <button class="btn" id="lobby">Aufstellung ändern</button><a class="btn" href="../bestenliste/">Bestenliste</a></div>`}`;
     const rt = app.querySelector('#retry'); if (rt) rt.onclick = () => { F.report = null; renderEnde(); };
     app.querySelectorAll('[data-rw]').forEach((b) => b.onclick = () => {
       const side = b.dataset.rw[0], fi = +b.dataset.rw.slice(1), sf = F.setup[side].figs[fi];
@@ -1238,6 +1244,7 @@
         saveF(); renderEnde();
       });
     });
+    if (F.online) { if (!F.report) sendReport(); return; }
     app.querySelector('#again').onclick = () => { newFight(F.setup, F.serials); saveF(); render(); };   // Revanche: live bleibt (Scan max. 2 h alt)
     app.querySelector('#lobby').onclick = () => { if (F.report && !F.report.error || confirm('Das Ergebnis ist noch nicht gespeichert. Trotzdem weiter?')) { F = null; saveF(); renderLobby(); } };
     if (!F.report) sendReport();
@@ -1253,20 +1260,152 @@
     });
   }
 
+  // ---------- Online-Liga: Duell gegen einen anderen Spieler, jeder auf seinem Handy ----------
+  // Der Server kennt nur die Züge; beide Handys rechnen den Kampf mit demselben Würfel-Seed nach (K.schritt).
+  // Schon gesehene Runden merkt sich dieses Handy, neue werden nacheinander aufgedeckt.
+  const DUELL = new URLSearchParams(location.search).get('duell');
+  let poll = null, tick = null, endeP = null, versatz = 0;
+  const seenGet = (id) => { try { return +localStorage.getItem('noerti-liga-seen-' + id) || 0; } catch { return 0; } };
+  const seenSet = (id, n) => { try { localStorage.setItem('noerti-liga-seen-' + id, String(n)); } catch {} };
+  const GRUND = {
+    aufgabe: () => 'Dreimal die Zugzeit verpasst – der Kampf gilt als aufgegeben.',
+    zeit: (s) => `Der Tag ist um – nach ${s.runde - 1} Runden zählen die übrigen Lebenspunkte.`,
+    gewertet: () => 'Von der Spielleitung gewertet.'
+  };
+  const jetzt = () => Date.now() + versatz;     // Serverzeit (Handyuhren gehen gern falsch)
+  function fristText(st) {
+    if (st.status !== 'kampf') return '';
+    if (st.modus === 2) return st.ende_tag ? `🌙 Zeit bis heute ${new Date(st.ende_tag).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr – danach zählen die übrigen LP` : '';
+    if (!st.frist) return '';
+    const ms = new Date(st.frist).getTime() - jetzt();
+    if (ms <= 0) return '⏱ Zeit um – wird gleich gewertet …';
+    const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
+    return st.modus === 0 ? `⏱ noch ${m}:${String(sec).padStart(2, '0')} für diese Runde` : `⏱ Zugzeit bis ${new Date(st.frist).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr (noch ${m} min)`;
+  }
+  function onlineZeile() {
+    const st = F.st, opp = st.namen[other(F.me)];
+    return `<div class="todo" id="ostat"><span id="frist">${esc(fristText(st))}</span>${st.gegner_gewaehlt ? `<br><b>${esc(opp)} hat schon gewählt</b>` : ''}</div>`;
+  }
+  // Fristanzeige jede Sekunde; der Server wird regelmäßig gefragt (Gegner fertig? Frist verpasst?)
+  function onlineTakt() {
+    tick = setInterval(() => {
+      const el = app.querySelector('#frist'); if (el) el.textContent = fristText(F.st);
+      if (F.st.frist && new Date(F.st.frist).getTime() < jetzt() - 1500 && !F.fristGeholt) { F.fristGeholt = true; onlineLaden(true); }
+    }, 1000);
+    poll = setInterval(() => onlineLaden(true), F.phase === 'warten' ? (F.st.modus === 0 ? 2000 : 4000) : 6000);
+  }
+  async function onlineLaden(quiet) {
+    let st;
+    try { st = await api.ligaStand(DUELL); }
+    catch (e) {
+      if (F && F.online && F.phase == null) return onlineAnwenden(F.st);   // offline nach dem Aufdecken: mit dem alten Stand weiter
+      if (quiet) return;
+      app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">Das Duell konnte nicht laden: ${esc(errMsg(e))}</p><a class="btn" href="../liga/">Zur Liga</a></div>`; return;
+    }
+    return onlineAnwenden(st, quiet);
+  }
+  async function onlineAnwenden(st, quiet) {
+    versatz = new Date(st.jetzt).getTime() - Date.now();
+    if (!['kampf', 'fertig'].includes(st.status)) { location.replace('../liga/#duell=' + encodeURIComponent(st.id)); return; }
+    const key = `${st.status}|${st.zuege.length}|${!!st.meine_wahl}|${st.zeit_um}|${F && F.phase === 'pick' ? '' : st.gegner_gewaehlt}`;
+    if (quiet && F && F.online && F.key === key) {       // nichts Neues: nur Anzeige auffrischen, nicht neu aufbauen
+      const had = F.st.gegner_gewaehlt; F.st = st; F.fristGeholt = false;
+      if (F.phase === 'pick' && st.gegner_gewaehlt !== had) { const o = app.querySelector('#ostat'); if (o) o.outerHTML = onlineZeile(); }
+      return;
+    }
+    if (quiet && F && F.online && F.phase === 'reveal') return;         // Aufdecken läuft: danach wird ohnehin neu geladen
+    if (!F || !F.online || F.version == null) game = await Noerti.gameDataVersion(st.game_version);
+    const mk = (side) => ({ name: st.namen[side], figs: (st.team[side] || []).map((f) => ({ key: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {},
+      name: f.nickname || typeName(f.type_id), owner: st.namen[side], frische: f.frische })) });
+    const setup = { A: mk('A'), B: mk('B'), opts: {}, spieler: { ...st.namen } };
+    let s;
+    try { s = K.neu(game.data, setup.A, setup.B, {}); }
+    catch (e) { app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="../liga/">Zur Liga</a></div>`; return; }
+    const seen = Math.min(seenGet(st.id), st.zuege.length);
+    for (const z of st.zuege.slice(0, seen)) { if (s.over) break; K.schritt(s, st.seed, z.A, z.B); }
+    const old = F && F.online && F.id === st.id ? F : null, keepPick = old && old.phase === 'pick';
+    F = { online: true, id: st.id, st, key, s, me: st.side, side: st.side, setup, version: game.version, phase: null, pending: {},
+      serials: { A: setup.A.figs.map(() => null), B: setup.B.figs.map(() => null) },
+      choice: keepPick ? old.choice : null, cat: keepPick ? old.cat : null, report: old ? old.report : null, buzzed: old && old.buzzed, feierGezeigt: old && old.feierGezeigt };
+    endeMelden();
+    onlineWeiter();
+  }
+  // Ganzer Kampf nachgerechnet: schon entschieden? Dann sofort melden – vor der Animation, damit keine Fristen mehr laufen
+  function endeMelden() {
+    const st = F.st;
+    if (st.status !== 'kampf' || endeP) return endeP;
+    const full = K.nachrechnen(game.data, F.setup.A, F.setup.B, {}, st.seed, st.zuege);
+    if (!full.over && st.zeit_um) K.zeitEnde(full);
+    if (!full.over) return null;
+    endeP = api.ligaEnde(st.id, { winner: full.winner, rounds: Math.max(1, full.runde - 1), reason: full.grund || 'ko', lpA: K.lpAnteil(full, 'A'), lpB: K.lpAnteil(full, 'B'),
+      log: { history: full.history, teams: ['A', 'B'].map((x) => full.teams[x].figs.map((f) => ({ type: f.type_id, level: f.level, lp: f.lp, ko: f.ko }))) } });
+    endeP.catch(() => { endeP = null; });
+    return endeP;
+  }
+  async function onlineReport() {
+    try {
+      const r = F.st.ergebnis || (F.st.status === 'fertig' ? {} : await (endeMelden() || Promise.reject(new Error('Der Kampf ist noch nicht entschieden.'))));
+      F.report = { figures: (r && r.figures) || [], bilanz: (r && r.bilanz) || null };
+    } catch (e) { F.report = { error: errMsg(e) }; }
+    if (F.phase === 'ende') renderEnde();
+    if (F.report && F.report.figures && F.report.figures.length && !F.feierGezeigt) { F.feierGezeigt = true; await levelFeier(); }
+  }
+  // Wie geht's weiter: neue Runde aufdecken, Ende, warten oder selbst wählen
+  function onlineWeiter() {
+    const st = F.st, s = F.s, done = seenGet(st.id);
+    if (!s.over && done < st.zuege.length) {
+      const z = st.zuege[done], before = JSON.parse(JSON.stringify(s));
+      const { ev, acts } = K.schritt(s, st.seed, z.A, z.B);
+      const labels = { A: actLabel(before, 'A', acts.A), B: actLabel(before, 'B', acts.B) };
+      for (const x of ['A', 'B']) if (!z[x] || z[x].typ !== acts[x].typ || z[x].i !== acts[x].i) labels[x].d = '⏰ Zeit verpasst – automatisch';
+      F.last = { before, ev, labels, acts, runde: before.runde }; F.phase = 'reveal'; F.played = false; F.revealN = done + 1;
+      return render();
+    }
+    // Der Server hat das letzte Wort (Aufgabe, Wertung durch die Spielleitung – und falls doch einmal anders gerechnet wurde)
+    if (st.status === 'fertig' && (!s.over || s.winner !== st.winner)) { s.over = true; s.winner = st.winner; s.grund = st.reason; s.needSwitch = []; }
+    if (!s.over && st.zeit_um) K.zeitEnde(s);
+    if (s.over) { if (st.ergebnis && !F.report) F.report = { figures: st.ergebnis.figures || [], bilanz: st.ergebnis.bilanz || null }; F.phase = 'ende'; return render(); }
+    F.side = F.me;
+    F.phase = st.meine_wahl && !st.gegner_gewaehlt ? 'warten' : 'pick';
+    render();
+  }
+  async function zugSenden(btn) {
+    btn.disabled = true;
+    try { const st = await api.ligaZug(F.id, F.st.runde, F.choice); F.choice = null; F.cat = null; await onlineAnwenden(st); }
+    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); if (/vorbei|neu laden|läuft nicht/.test(errMsg(e))) onlineLaden(true); }
+  }
+  function renderWarten() {
+    const st = F.st, s = F.s, opp = st.namen[other(F.me)];
+    let mine = null; try { mine = st.meine_wahl ? actLabel(s, F.me, st.meine_wahl) : null; } catch {}
+    app.innerHTML = `${roundBar(s)}
+      ${stage(s, F.me, mine ? { [F.me]: bubbleText(mine) } : null, true)}
+      <div class="card ink actions" style="text-align:center;align-items:center;gap:8px"><div class="spinner"></div><h2>Warte auf ${esc(opp)} …</h2>
+        <p class="small" style="margin:0" id="frist">${esc(fristText(st))}</p></div>
+      ${mine ? `<div class="undo"><span>Deine Wahl: <b>${esc(mine.t)}</b></span><button id="undo">↩ Doch anders</button></div>` : ''}
+      ${st.modus > 0 ? '<p class="small muted" style="margin:0;text-align:center">Du kannst die App ruhig schließen – dein Zug ist gespeichert. Später geht es in der Liga mit „WEITER“ zurück in den Kampf.</p>' : ''}
+      <a class="btn" href="../liga/">Zur Liga</a>`;
+    const u = app.querySelector('#undo'); if (u) u.onclick = () => { F.choice = st.meine_wahl; F.cat = null; F.phase = 'pick'; render(); };
+  }
+
   const abortBtn = document.getElementById('abort');
   abortBtn.onclick = () => { if (F) quit(); };
   function render() {
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); timer = null; clearInterval(poll); poll = null; clearInterval(tick); tick = null;
     window.scrollTo(0, 0);
     const inFight = !!F && F.phase !== 'ende';
-    abortBtn.hidden = !inFight; document.getElementById('navsamm').hidden = inFight;   // im Kampf: Abbrechen statt Sammlung (Platz im Kopf)
+    abortBtn.hidden = !inFight || !!F.online; document.getElementById('navsamm').hidden = inFight && !F.online;   // im Kampf: Abbrechen statt Sammlung (Platz im Kopf)
     if (!F) return renderLobby();
-    ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde })[F.phase]();
+    ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde, warten: renderWarten })[F.phase]();
+    if (F.online && (F.phase === 'pick' || F.phase === 'warten')) onlineTakt();
   }
 
   // ---------- Start ----------
   try { [types, game, STD] = await Promise.all([Noerti.types(), Noerti.gameData(), Noerti.stdImages()]); }
   catch (e) { app.innerHTML = `<div class="card">Die Arena konnte nicht laden: ${esc(errMsg(e))}</div>`; return; }
+  if (DUELL) {           // Online-Duell der Liga: Kampf kommt vom Server, die lokale Arena bleibt unangetastet
+    const n = document.getElementById('navsamm'); n.href = '../liga/'; n.textContent = '🏆 Liga';
+    await onlineLaden(); return;
+  }
   F = loadF();
   if (F && (!F.s || !F.phase || !F.s.maxRunden || !F.id || !F.s.opts)) F = null;   // !opts = Kampf aus v1 → verwerfen
   render();

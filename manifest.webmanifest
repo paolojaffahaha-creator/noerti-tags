@@ -19,6 +19,7 @@
   ],
   "shortcuts": [
     { "name": "Arena", "short_name": "Arena", "url": "./arena/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Nörti Liga", "short_name": "Liga", "url": "./liga/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Meine Sammlung", "short_name": "Sammlung", "url": "./sammlung/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Bestenliste", "short_name": "Bestenliste", "url": "./bestenliste/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "So geht's", "short_name": "Anleitung", "url": "./anleitung/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] }

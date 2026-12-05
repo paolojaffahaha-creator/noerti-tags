@@ -121,9 +121,12 @@
     aktionen.sort((x, y) => KAT.indexOf(x.kat) - KAT.indexOf(y.kat));
     const lpBasis = opts.lp ?? standard(R, 'kampf_lp'), noBasis = opts.noerten ?? standard(R, 'kampf_noerten');
     const lpMax = Math.max(1, Math.round(lpBasis * b.lpF)), noMax = Math.max(10, Math.round(noBasis * b.noF));
+    // Frische (Online-Liga): müde Figuren starten mit weniger Nörten – fehlende Frische × frische_noerten_faktor (Vorgabe ½)
+    const frische = f.frische == null ? 100 : clamp(Number(f.frische) || 0, 0, 100);
+    const noStart = Math.max(0, Math.round(noMax * (1 - (100 - frische) / 100 * (R.frische_noerten_faktor ?? 0.5))));
     return {
       key: f.key, name: f.name, type_id: f.type_id, level: clamp(f.level || 1, 1, 20), img: f.img || null, owner: f.owner || null,
-      lpMax, lp: lpMax, noertenMax: noMax, noerten: noMax, tempo: b.tempo, aktionen, fx: [], ko: false, offen: b.offen.length
+      lpMax, lp: lpMax, noertenMax: noMax, noerten: noStart, frische, tempo: b.tempo, aktionen, fx: [], ko: false, offen: b.offen.length
     };
   }
   const standard = (R, k) => { const l = R[k] || [{ wert: 100 }]; return (l[R.kampf_standard ?? 1] || l[0]).wert; };
@@ -423,6 +426,49 @@
     return { typ: 'aktion', i: list[Math.floor(rng() * list.length)].i };
   }
 
+  // ---------- Online-Duell: beide Handys rechnen denselben Kampf ----------
+  // Würfel aus Seed + Runde (mulberry32): gleiche Züge → gleiche Würfe auf beiden Geräten, auch nach dem Neuladen.
+  function rng(seed, runde) {
+    let a = ((Number(seed) >>> 0) ^ Math.imul(runde | 0, 0x9E3779B1)) >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // Verpasste Frist (oder ungültige Wahl): verteidigen, sonst auftanken, sonst irgendeine bezahlbare Aktion
+  function fristAktion(s, side) {
+    const ok = optionen(s, side).aktionen.filter((x) => x.ok);
+    const x = ok.find((y) => y.a.kat === 'verteidigung') || ok.find((y) => y.a.kat === 'auftanken') || ok[0];
+    return { typ: 'aktion', i: x.i };
+  }
+  const aufloesen = (s, side, w) => (w && (w.typ === 'aktion' || w.typ === 'wechseln') && gueltig(s, side, { typ: w.typ, i: w.i }) ? { typ: w.typ, i: w.i } : fristAktion(s, side));
+  // K.o.-Ersatz online: automatisch die erste Figur von der Bank (bei 2 gegen 2 gibt es ohnehin nur eine)
+  function autoErsetzen(s) { for (const side of [...s.needSwitch]) ersetzen(s, side, bank(s, side)[0].i); }
+  // Eine Online-Runde: Wahlen auflösen, mit dem Würfel der Runde rechnen, K.o. automatisch ersetzen
+  function schritt(s, seed, wahlA, wahlB) {
+    autoErsetzen(s);
+    const acts = { A: aufloesen(s, 'A', wahlA), B: aufloesen(s, 'B', wahlB) };
+    const ev = runde(s, acts.A, acts.B, rng(seed, s.runde));
+    if (!s.over) autoErsetzen(s);
+    return { ev, acts };
+  }
+  // Ganzen Kampf aus den Zügen nachrechnen; Züge nach dem Kampfende (z. B. Fristen) werden ignoriert
+  function nachrechnen(data, teamA, teamB, opts, seed, zuege) {
+    const s = neu(data, teamA, teamB, opts);
+    for (const z of zuege || []) { if (s.over) break; schritt(s, seed, z.A, z.B); }
+    return s;
+  }
+  // Übrige LP eines Teams in Prozent (0–1) – für Rundenlimit, Zeitende und die LP-Differenz der Liga
+  const lpAnteil = (s, side) => { const fs = s.teams[side].figs; return fs.reduce((x, f) => x + f.lp, 0) / fs.reduce((x, f) => x + f.lpMax, 0); };
+  // Zeit um ("über den Tag"): wer prozentual mehr LP hat, gewinnt
+  function zeitEnde(s) {
+    const a = lpAnteil(s, 'A'), b = lpAnteil(s, 'B');
+    s.over = true; s.winner = a > b ? 'A' : b > a ? 'B' : null; s.grund = 'zeit'; s.needSwitch = [];
+    return s.winner;
+  }
+
   // ---------- Kennzahlen für Editor und Karten ----------
   function erwartung(a0) {
     const a = aktionBauen(a0, []), p = a.wuerfe.chance / 100, w = a.wuerfe;
@@ -445,6 +491,7 @@
     return { ev, max, nichts, avg, chance: a.wuerfe.chance, proNoerti: a.kosten > 0 ? ev / a.kosten : null };
   }
 
-  const api = { FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel };
+  const api = { FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel,
+    rng, fristAktion, aufloesen, autoErsetzen, schritt, nachrechnen, lpAnteil, zeitEnde };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NoertiKampf = api;
 })(typeof window !== 'undefined' ? window : globalThis);

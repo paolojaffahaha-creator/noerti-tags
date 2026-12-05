@@ -3464,6 +3464,11 @@
     "ausweichen_pro_tempo": 5,
     "auftanken_getroffen_faktor": 0,
     "verteidigung_fehlschlag_faktor": 1,
-    "auftanken_gegen_verteidigen_faktor": 1.4
+    "auftanken_gegen_verteidigen_faktor": 1.4,
+    "frische_kosten": 50,
+    "frische_erholung": 20,
+    "frische_noerten_faktor": 0.5,
+    "liga_frist_live": 90,
+    "liga_frist_nacheinander": 1800
   }
 }
