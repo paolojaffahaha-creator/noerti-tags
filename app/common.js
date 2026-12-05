@@ -177,7 +177,7 @@
       ligaEinladung: (code) => rpc('liga_einladung', { p_code: code }),
       ligaBeitreten: (code) => rpc('liga_beitreten', { p_code: code }),
       ligaDuellOeffnen: (p) => rpc('liga_duell_oeffnen', { p_paarung: p }),
-      ligaStand: (d) => rpc('liga_stand', { p_duell: d }),
+      ligaStand: (d, ohneFristen) => rpc('liga_stand', ohneFristen ? { p_duell: d, p_fristen: false } : { p_duell: d }),
       ligaModus: (d, m) => rpc('liga_modus', { p_duell: d, p_modus: m }),
       ligaAufstellung: (d, ids) => rpc('liga_aufstellung', { p_duell: d, p_ids: ids }),
       ligaZug: (d, runde, wahl) => rpc('liga_zug', { p_duell: d, p_runde: runde, p_wahl: wahl }),
@@ -187,7 +187,11 @@
       ligaStarten: (s, pin) => rpc('liga_saison_starten', { p_saison: s, p_pin: pin }),
       ligaPlayoffs: (s, pin) => rpc('liga_playoffs_starten', { p_saison: s, p_pin: pin }),
       ligaWerten: (p, w, pin) => rpc('liga_werten', { p_paarung: p, p_winner: w, p_pin: pin }),
-      ligaRaus: (s, name, pin) => rpc('liga_spieler_raus', { p_saison: s, p_name: name, p_pin: pin })
+      ligaRaus: (s, name, pin) => rpc('liga_spieler_raus', { p_saison: s, p_name: name, p_pin: pin }),
+      // Anpfiff (Nachtrag 011)
+      ligaSaisonAnpfiff: (x, pin) => rpc('liga_saison_anpfiff', { p_name: x.name, p_anpfiff: x.anpfiff, p_pin: pin, p_team: x.team || 2 }),
+      ligaAnpfiffSetzen: (s, t, pin) => rpc('liga_anpfiff_setzen', { p_saison: s, p_anpfiff: t, p_pin: pin }),
+      ligaEroeffnungGesehen: (s) => rpc('liga_eroeffnung_gesehen', { p_saison: s })
     };
   }
 
@@ -239,9 +243,37 @@
         s.liga.paarungen.push(P(w, a, b, res));
       }));
     }
-    const L = () => { const s = load(); if (!s.liga) { seed(s); save(s); } return s; };
+    // ?anpfiff=bald (Anpfiff in 20 s, du noch nicht dabei) · ?anpfiff=jetzt (Anpfiff gerade vorbei, du bist dabei)
+    const SZ = (() => { try { return new URLSearchParams(location.search).get('anpfiff'); } catch { return null; } })();
+    const startMontag = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + (8 - (d.getDay() || 7)) % 7); return d; };
+    function seedAnpfiff(s, sz) {
+      Object.assign(s.names, NEU);
+      const anpfiff = Date.now() + (sz === 'jetzt' ? -60000 : 20000);
+      s.liga = { next: 1, duelle: {}, szenario: sz, saisons: [{ id: 1, name: 'Saison 1', code: 'TEST42', status: 'anmeldung', team_groesse: 2, anpfiff: iso(anpfiff),
+        anmeldeschluss: iso(anpfiff), start: iso(startMontag(anpfiff)), wochen: null, meister: null, ziehung: null }],
+        teilnehmer: { 1: [...(sz === 'jetzt' ? ['me'] : []), 'leif', 'kalle', 'tami', 'mo', 'jojo', 'ronja'].map((k) => ({ k, gruppe: null, ausgestiegen: false, gesehen: false })) }, paarungen: [] };
+    }
+    function gruppenLosen(s, x) {
+      const T = s.liga.teilnehmer[x.id].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
+      const order = T.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(([, t]) => t);
+      order.forEach((t, i) => { t.gruppe = i % 2 ? 'B' : 'A'; }); x.ziehung = order.map((t) => t.k);
+    }
+    function starten(s, x) {
+      if (x.status !== 'anmeldung') fail('Die Saison läuft schon');
+      const T = s.liga.teilnehmer[x.id].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
+      if (!x.ziehung || T.some((t) => !t.gruppe || !x.ziehung.includes(t.k))) gruppenLosen(s, x);
+      const ks = T.map((t) => t.k).sort(() => Math.random() - 0.5), st = new Date(x.start).getTime();
+      for (const e of ringPlan(ks.length)) { const sw = Math.random() < 0.5;
+        let sb = at(st, (e.w - 1) * 7, 8); if (e.w === 1 && x.anpfiff) sb = Math.min(sb, new Date(x.anpfiff).getTime());
+        s.liga.paarungen.push({ id: s.liga.next++, saison: x.id, phase: 'regular', woche: e.w, serie: 0, nr: 1, a: ks[sw ? e.y : e.x], b: ks[sw ? e.x : e.y],
+          sichtbar_ab: sb, frist: at(st, (e.w - 1) * 7 + 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null }); }
+      x.status = 'regular'; x.wochen = Math.max(...s.liga.paarungen.filter((q) => q.saison === x.id).map((q) => q.woche));
+    }
+    const anpfiffPruefen = (s, x) => { if (x && x.status === 'anmeldung' && x.anpfiff && new Date(x.anpfiff) <= Date.now()
+      && s.liga.teilnehmer[x.id].filter((t) => !t.ausgestiegen).length >= 2) { starten(s, x); save(s); } };
+    const L = () => { const s = load(); if (SZ && (!s.liga || s.liga.szenario !== SZ)) { seedAnpfiff(s, SZ); save(s); } else if (!s.liga) { seed(s); save(s); } return s; };
     const saisonJson = (s, x) => ({ ...x, meister: x.meister ? nameOf(s, x.meister) : null,
-      woche_jetzt: x.status === 'anmeldung' ? 0 : Math.max(0, Math.floor((montag(Date.now()) - montag(new Date(x.start))) / (7 * DAY)) + 1) });
+      ziehung: undefined, woche_jetzt: x.status === 'anmeldung' ? 0 : Math.max(1, Math.floor((montag(Date.now()) - montag(new Date(x.start))) / (7 * DAY)) + 1) });
     function tabelle(s, sid) {
       const T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen), keys = T.map((t) => t.k);
       const rows = T.map((t) => {
@@ -259,9 +291,11 @@
     function uebersicht(s, sid) {
       const x = s.liga.saisons.find((y) => y.id === sid) || s.liga.saisons[s.liga.saisons.length - 1];
       if (!x) return { saison: null, admin: true };
-      const T = s.liga.teilnehmer[x.id] || [], now = Date.now();
+      anpfiffPruefen(s, x);
+      const T = s.liga.teilnehmer[x.id] || [], now = Date.now(), ichT = T.find((t) => t.k === 'me');
       return { saison: saisonJson(s, x), saisons: s.liga.saisons.map(({ id, name, status }) => ({ id, name, status })).reverse(), admin: true,
-        ich: { name: nameOf(s, 'me'), dabei: T.some((t) => t.k === 'me' && !t.ausgestiegen), gruppe: (T.find((t) => t.k === 'me') || {}).gruppe || null },
+        ich: { name: nameOf(s, 'me'), dabei: T.some((t) => t.k === 'me' && !t.ausgestiegen), gruppe: (ichT || {}).gruppe || null, eroeffnung_gesehen: ichT ? !!ichT.gesehen : null },
+        ziehung: x.status === 'anmeldung' || !x.ziehung ? null : x.ziehung.map((k) => ({ name: nameOf(s, k), gruppe: (T.find((t) => t.k === k) || {}).gruppe })),
         teilnehmer: T.map((t) => ({ name: nameOf(s, t.k), gruppe: t.gruppe, ausgestiegen: t.ausgestiegen, figuren: Object.values(s.figures).filter((f) => f.owner === t.k).length })),
         tabelle: tabelle(s, x.id).map(({ key, ...r }) => r),
         paarungen: s.liga.paarungen.filter((p) => p.saison === x.id && p.sichtbar_ab <= now).map((p) => { const d = p.duell && s.liga.duelle[p.duell];
@@ -281,7 +315,7 @@
       if (d.status === 'aufstellung' && d.team_A && d.team_B) {
         d.frische = {}; d.snap = {};    // Schnappschuss wie in der Datenbank: Level/Wahlen beim Aufstellen, nicht die von nach dem Kampf
         for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial]; const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
-        d.status = 'kampf'; d.runde_seit = now; d.ende_tag = d.modus === 2 ? at(now, 0, 23, 59) : null;
+        d.status = 'kampf'; d.runde_seit = now; d.ende_tag = d.modus === 2 ? (at(now, 0, 23, 59) - now < 6 * 3600000 ? at(now, 1, 23, 59) : at(now, 0, 23, 59)) : null;
       }
       // Zugfrist verpasst (live 90 s, nacheinander 30 min): fehlende Wahl = Frist, die Engine verteidigt dann
       const fristS = d.modus === 0 ? 90 : 1800;
@@ -300,12 +334,12 @@
       const team = (side) => (d['team_' + side] || null) && d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined }));
       const fristS = d.modus === 0 ? 90 : 1800;
       return { id: d.id, paarung: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, side: d.side, namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) },
-        status: d.status, seed: d.seed, game_version: d.game_version, team_groesse: d.n, modus: d.modus ?? null,
+        status: d.status, seed: null, game_version: d.game_version, team_groesse: d.n, modus: d.modus ?? null,
         modus_ich: d['modus_' + d.side] ?? null, modus_gegner_da: d['modus_' + opp] != null, modus_gegner: d.modus != null ? d['modus_' + opp] : null,
         team: { [d.side]: team(d.side), [opp]: ['kampf', 'fertig'].includes(d.status) ? team(opp) : null }, gegner_aufgestellt: !!d['team_' + opp],
         auswahl: ['abstimmung', 'aufstellung'].includes(d.status) ? Object.values(s.figures).filter((f) => f.owner === 'me').sort((a, b) => b.level - a.level)
           .map((f) => ({ ...figJson(s, f), images: f.images, updated_at: f.updated_at || 'x', frische: frischeOf(f) })) : null,
-        zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
+        zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
         frist: d.status === 'kampf' && d.modus !== 2 ? iso(d.runde_seit + fristS * 1000) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
         zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 }, paarung_frist: iso(p.frist),
         winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, ergebnis: d.ergebnis || null, jetzt: iso(Date.now()) };
@@ -327,11 +361,11 @@
     }
     return {
       async ligaUebersicht(id) { await wait(); const s = L(); return uebersicht(s, id); },
-      async ligaEinladung(code) { const s = L(), x = s.liga.saisons.find((y) => y.code === String(code).toUpperCase()); if (!x) return null;
+      async ligaEinladung(code) { const s = L(), x = s.liga.saisons.find((y) => y.code === String(code).toUpperCase()); if (!x) return null; anpfiffPruefen(s, x);
         const T = s.liga.teilnehmer[x.id] || []; return { ...saisonJson(s, x), teilnehmer: T.filter((t) => !t.ausgestiegen).map((t) => nameOf(s, t.k)), ich_dabei: T.some((t) => t.k === 'me') }; },
       async ligaBeitreten(code) { await wait(); const s = L(), x = s.liga.saisons.find((y) => y.code === String(code).toUpperCase()) || fail('Einladung nicht gefunden');
-        if (!s.me || !s.me.name) fail('Erst einen Spielernamen wählen'); if (x.status !== 'anmeldung') fail('Die Anmeldung ist vorbei');
-        const T = (s.liga.teilnehmer[x.id] ||= []); if (!T.some((t) => t.k === 'me')) T.push({ k: 'me', gruppe: null, ausgestiegen: false }); save(s); return uebersicht(s, x.id); },
+        if (!s.me || !s.me.name) fail('Erst einen Spielernamen wählen'); if (x.status !== 'anmeldung' || (x.anpfiff && new Date(x.anpfiff) <= Date.now())) fail('Die Anmeldung ist vorbei');
+        const T = (s.liga.teilnehmer[x.id] ||= []); if (!T.some((t) => t.k === 'me')) T.push({ k: 'me', gruppe: null, ausgestiegen: false, gesehen: false }); save(s); return uebersicht(s, x.id); },
       async ligaDuellOeffnen(pid) { await wait(); const s = L(), p = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
         if (p.a !== 'me' && p.b !== 'me') fail('Nur die beiden Spieler dieser Paarung');
         if (!p.duell) { const id = 'mock-' + pid + '-' + Date.now().toString(36), x = s.liga.saisons.find((y) => y.id === p.saison);
@@ -347,7 +381,7 @@
         const fs = ids.map((pid) => Object.values(s.figures).find((f) => f.public_id === pid && f.owner === 'me')); if (fs.some((f) => !f)) fail('Nur Nörtis aus deiner Sammlung');
         d['team_' + d.side] = fs.map((f) => f.serial); d.since = Date.now() - 1500; const r = stand(s, d); save(s); return r; },
       async ligaZug(id, runde, wahl) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
-        if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); const n = fertige(d);
+        if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); if (d.ende_tag && Date.now() > d.ende_tag) fail('Der Tag ist um – jetzt zählen die übrigen Lebenspunkte'); const n = fertige(d);
         if (runde !== n + 1) fail('Diese Runde ist schon vorbei – bitte neu laden');
         const cur = (d.zuege[n] ||= {}); cur[d.side] = { typ: wahl.typ, i: wahl.i }; cur.at = Date.now();
         if (cur.A && cur.B) d.runde_seit = Date.now(); const r = stand(s, d); save(s); return r; },
@@ -362,17 +396,17 @@
         const y = { id: Math.max(...s.liga.saisons.map((z) => z.id)) + 1, name: x.name, code: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'anmeldung', team_groesse: x.team || 2,
           anmeldeschluss: x.schluss || null, start: x.start, wochen: null, meister: null };
         s.liga.saisons.push(y); s.liga.teilnehmer[y.id] = []; save(s); return saisonJson(s, y); },
-      async ligaGruppen(sid, p) { await wait(); pin(p); const s = L(), T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
-        T.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).forEach(([, t], i) => { t.gruppe = i < Math.ceil(T.length / 2) ? 'A' : 'B'; }); save(s);
-        return T.map((t) => ({ name: nameOf(s, t.k), gruppe: t.gruppe })); },
-      async ligaStarten(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); if (x.status !== 'anmeldung') fail('Die Saison läuft schon');
-        const T = s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen); if (T.length < 2) fail('Mindestens 2 Teilnehmer');
-        if (T.some((t) => !t.gruppe)) T.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).forEach(([, t], i) => { t.gruppe = i < Math.ceil(T.length / 2) ? 'A' : 'B'; });
-        const ks = T.map((t) => t.k).sort(() => Math.random() - 0.5), st = new Date(x.start).getTime();
-        for (const e of ringPlan(ks.length)) { const sw = Math.random() < 0.5;
-          s.liga.paarungen.push({ id: s.liga.next++, saison: sid, phase: 'regular', woche: e.w, serie: 0, nr: 1, a: ks[sw ? e.y : e.x], b: ks[sw ? e.x : e.y],
-            sichtbar_ab: at(st, (e.w - 1) * 7, 8), frist: at(st, (e.w - 1) * 7 + 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null }); }
-        x.status = 'regular'; x.wochen = Math.max(...s.liga.paarungen.filter((q) => q.saison === sid).map((q) => q.woche)); save(s); return saisonJson(s, x); },
+      async ligaGruppen(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); gruppenLosen(s, x); save(s);
+        return s.liga.teilnehmer[sid].filter((t) => !t.ausgestiegen).map((t) => ({ name: nameOf(s, t.k), gruppe: t.gruppe })); },
+      async ligaStarten(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); starten(s, x); save(s); return saisonJson(s, x); },
+      async ligaSaisonAnpfiff(x, p) { await wait(); pin(p); const s = L(); if (!x.anpfiff) fail('Bitte den Anpfiff angeben');
+        const y = { id: Math.max(0, ...s.liga.saisons.map((z) => z.id)) + 1, name: x.name, code: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'anmeldung', team_groesse: x.team || 2,
+          anpfiff: iso(x.anpfiff), anmeldeschluss: iso(x.anpfiff), start: iso(startMontag(x.anpfiff)), wochen: null, meister: null, ziehung: null };
+        s.liga.saisons.push(y); s.liga.teilnehmer[y.id] = []; save(s); return saisonJson(s, y); },
+      async ligaAnpfiffSetzen(sid, t, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid);
+        if (!x || x.status !== 'anmeldung') fail('Den Anpfiff kann man nur vor dem Start ändern');
+        Object.assign(x, { anpfiff: iso(t), anmeldeschluss: iso(t), start: iso(startMontag(t)) }); save(s); return saisonJson(s, x); },
+      async ligaEroeffnungGesehen(sid) { const s = L(), t = (s.liga.teilnehmer[sid] || []).find((y) => y.k === 'me'); if (t) t.gesehen = true; save(s); return { ok: !!t }; },
       async ligaPlayoffs(sid, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid); if (x.status !== 'regular') fail('Play-offs starten nach der Regular Season');
         const t = tabelle(s, sid), top = (g, n) => (t.find((r) => r.gruppe === g && r.platz === n) || {}).key, w = x.wochen + 1;
         const po = (serie, nr, a, b) => s.liga.paarungen.push({ id: s.liga.next++, saison: sid, phase: 'hf', woche: w, serie, nr, a, b, sichtbar_ab: Date.now() - 1000,

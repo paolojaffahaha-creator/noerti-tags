@@ -1163,6 +1163,8 @@
   }
   function xpBlock() {
     const r = F.report;
+    if (r && r.streit) return '<div class="card"><p style="margin:0;text-align:center">⚖️ <b>Ergebnis umstritten</b> – die beiden Handys haben unterschiedlich gerechnet. Die Spielleitung wertet den Kampf.</p></div>';
+    if (r && r.wartet) return `<div class="card actions" style="text-align:center;align-items:center"><div class="spinner"></div><p class="small" style="margin:0">✓ Ergebnis gemeldet. XP und Tabelle zählen, sobald <b>${esc(F.st.namen[other(F.me)])}</b> den Kampf auch gesehen hat${r.bis ? ` – spätestens ${new Date(r.bis).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr` : ''}.</p></div>`;
     if (!r) return '<div class="card"><div class="spinner" style="margin:10px auto"></div><p class="small muted" style="margin:0;text-align:center">Ergebnis wird gespeichert …</p></div>';
     if (r.error) return `<div class="card actions"><p class="warn" style="margin:0">Ergebnis nicht gespeichert: ${esc(r.error)}</p><button class="btn" id="retry">Nochmal versuchen</button></div>`;
     const b = r.bilanz && F.setup.spieler && F.setup.spieler.A && F.setup.spieler.B
@@ -1244,7 +1246,11 @@
         saveF(); renderEnde();
       });
     });
-    if (F.online) { if (!F.report) sendReport(); return; }
+    if (F.online) {
+      if (!F.report) sendReport();
+      else if (F.report.wartet && !poll) poll = setInterval(() => onlineLaden(true), 8000);   // bis der Gegner bestätigt
+      return;
+    }
     app.querySelector('#again').onclick = () => { newFight(F.setup, F.serials); saveF(); render(); };   // Revanche: live bleibt (Scan max. 2 h alt)
     app.querySelector('#lobby').onclick = () => { if (F.report && !F.report.error || confirm('Das Ergebnis ist noch nicht gespeichert. Trotzdem weiter?')) { F = null; saveF(); renderLobby(); } };
     if (!F.report) sendReport();
@@ -1268,14 +1274,18 @@
   const seenGet = (id) => { try { return +localStorage.getItem('noerti-liga-seen-' + id) || 0; } catch { return 0; } };
   const seenSet = (id, n) => { try { localStorage.setItem('noerti-liga-seen-' + id, String(n)); } catch {} };
   const GRUND = {
-    aufgabe: () => 'Dreimal die Zugzeit verpasst – der Kampf gilt als aufgegeben.',
+    aufgabe: (s) => (s.winner ? 'Dreimal die Zugzeit verpasst – der Kampf gilt als aufgegeben.' : 'Beide haben dreimal die Zugzeit verpasst – der Kampf fällt aus (keine Punkte, keine XP).'),
     zeit: (s) => `Der Tag ist um – nach ${s.runde - 1} Runden zählen die übrigen Lebenspunkte.`,
     gewertet: () => 'Von der Spielleitung gewertet.'
   };
   const jetzt = () => Date.now() + versatz;     // Serverzeit (Handyuhren gehen gern falsch)
   function fristText(st) {
     if (st.status !== 'kampf') return '';
-    if (st.modus === 2) return st.ende_tag ? `🌙 Zeit bis heute ${new Date(st.ende_tag).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr – danach zählen die übrigen LP` : '';
+    if (st.modus === 2) {
+      if (!st.ende_tag) return '';
+      const e = new Date(st.ende_tag), heute = new Date(jetzt()).toDateString() === e.toDateString();
+      return `🌙 Zeit bis ${heute ? 'heute' : 'morgen'} ${e.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr – danach zählen die übrigen LP`;
+    }
     if (!st.frist) return '';
     const ms = new Date(st.frist).getTime() - jetzt();
     if (ms <= 0) return '⏱ Zeit um – wird gleich gewertet …';
@@ -1284,7 +1294,8 @@
   }
   function onlineZeile() {
     const st = F.st, opp = st.namen[other(F.me)];
-    return `<div class="todo" id="ostat"><span id="frist">${esc(fristText(st))}</span>${st.gegner_gewaehlt ? `<br><b>${esc(opp)} hat schon gewählt</b>` : ''}</div>`;
+    const meldung = st.meldung_gegner ? `<br><b>⚠️ ${esc(opp)} hat den Kampf schon als beendet gemeldet</b> – bei dir läuft er noch. Ziehst du weiter, wertet die Spielleitung.` : '';
+    return `<div class="todo" id="ostat"><span id="frist">${esc(fristText(st))}</span>${st.gegner_gewaehlt ? `<br><b>${esc(opp)} hat schon gewählt</b>` : ''}${meldung}</div>`;
   }
   // Fristanzeige jede Sekunde; der Server wird regelmäßig gefragt (Gegner fertig? Frist verpasst?)
   function onlineTakt() {
@@ -1294,9 +1305,10 @@
     }, 1000);
     poll = setInterval(() => onlineLaden(true), F.phase === 'warten' ? (F.st.modus === 0 ? 2000 : 4000) : 6000);
   }
-  async function onlineLaden(quiet) {
+  // ohneFristen: beim Öffnen erst nachrechnen und ein schon entschiedenes Ende melden, bevor der Server Fristen verteilt
+  async function onlineLaden(quiet, ohneFristen) {
     let st;
-    try { st = await api.ligaStand(DUELL); }
+    try { st = await api.ligaStand(DUELL, ohneFristen); }
     catch (e) {
       if (F && F.online && F.phase == null) return onlineAnwenden(F.st);   // offline nach dem Aufdecken: mit dem alten Stand weiter
       if (quiet) return;
@@ -1307,7 +1319,7 @@
   async function onlineAnwenden(st, quiet) {
     versatz = new Date(st.jetzt).getTime() - Date.now();
     if (!['kampf', 'fertig'].includes(st.status)) { location.replace('../liga/#duell=' + encodeURIComponent(st.id)); return; }
-    const key = `${st.status}|${st.zuege.length}|${!!st.meine_wahl}|${st.zeit_um}|${F && F.phase === 'pick' ? '' : st.gegner_gewaehlt}`;
+    const key = `${st.status}|${st.zuege.length}|${!!st.meine_wahl}|${st.zeit_um}|${st.streit}|${st.meldung_gegner}|${F && F.phase === 'pick' ? '' : st.gegner_gewaehlt}`;
     if (quiet && F && F.online && F.key === key) {       // nichts Neues: nur Anzeige auffrischen, nicht neu aufbauen
       const had = F.st.gegner_gewaehlt; F.st = st; F.fristGeholt = false;
       if (F.phase === 'pick' && st.gegner_gewaehlt !== had) { const o = app.querySelector('#ostat'); if (o) o.outerHTML = onlineZeile(); }
@@ -1322,7 +1334,7 @@
     try { s = K.neu(game.data, setup.A, setup.B, {}); }
     catch (e) { app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="../liga/">Zur Liga</a></div>`; return; }
     const seen = Math.min(seenGet(st.id), st.zuege.length);
-    for (const z of st.zuege.slice(0, seen)) { if (s.over) break; K.schritt(s, st.seed, z.A, z.B); }
+    for (const z of st.zuege.slice(0, seen)) { if (s.over) break; K.schritt(s, z.w ?? st.seed, z.A, z.B); }
     const old = F && F.online && F.id === st.id ? F : null, keepPick = old && old.phase === 'pick';
     F = { online: true, id: st.id, st, key, s, me: st.side, side: st.side, setup, version: game.version, phase: null, pending: {},
       serials: { A: setup.A.figs.map(() => null), B: setup.B.figs.map(() => null) },
@@ -1334,9 +1346,11 @@
   function endeMelden() {
     const st = F.st;
     if (st.status !== 'kampf' || endeP) return endeP;
+    if (st.streit) return (endeP = Promise.resolve({ streit: true }));
     const full = K.nachrechnen(game.data, F.setup.A, F.setup.B, {}, st.seed, st.zuege);
     if (!full.over && st.zeit_um) K.zeitEnde(full);
     if (!full.over) return null;
+    if (st.meldung_ich) return (endeP = Promise.resolve({ wartet: true, bis: st.bestaetigung_bis }));   // schon gemeldet, wartet auf den Gegner
     endeP = api.ligaEnde(st.id, { winner: full.winner, rounds: Math.max(1, full.runde - 1), reason: full.grund || 'ko', lpA: K.lpAnteil(full, 'A'), lpB: K.lpAnteil(full, 'B'),
       log: { history: full.history, teams: ['A', 'B'].map((x) => full.teams[x].figs.map((f) => ({ type: f.type_id, level: f.level, lp: f.lp, ko: f.ko }))) } });
     endeP.catch(() => { endeP = null; });
@@ -1345,8 +1359,8 @@
   async function onlineReport() {
     try {
       const r = F.st.ergebnis || (F.st.status === 'fertig' ? {} : await (endeMelden() || Promise.reject(new Error('Der Kampf ist noch nicht entschieden.'))));
-      F.report = { figures: (r && r.figures) || [], bilanz: (r && r.bilanz) || null };
-    } catch (e) { F.report = { error: errMsg(e) }; }
+      F.report = r && (r.wartet || r.streit) ? { wartet: !!r.wartet, streit: !!r.streit, bis: r.bis || null } : { figures: (r && r.figures) || [], bilanz: (r && r.bilanz) || null };
+    } catch (e) { F.report = { error: errMsg(e) }; endeP = null; }
     if (F.phase === 'ende') renderEnde();
     if (F.report && F.report.figures && F.report.figures.length && !F.feierGezeigt) { F.feierGezeigt = true; await levelFeier(); }
   }
@@ -1355,7 +1369,7 @@
     const st = F.st, s = F.s, done = seenGet(st.id);
     if (!s.over && done < st.zuege.length) {
       const z = st.zuege[done], before = JSON.parse(JSON.stringify(s));
-      const { ev, acts } = K.schritt(s, st.seed, z.A, z.B);
+      const { ev, acts } = K.schritt(s, z.w ?? st.seed, z.A, z.B);
       const labels = { A: actLabel(before, 'A', acts.A), B: actLabel(before, 'B', acts.B) };
       for (const x of ['A', 'B']) if (!z[x] || z[x].typ !== acts[x].typ || z[x].i !== acts[x].i) labels[x].d = '⏰ Zeit verpasst – automatisch';
       F.last = { before, ev, labels, acts, runde: before.runde }; F.phase = 'reveal'; F.played = false; F.revealN = done + 1;
@@ -1364,7 +1378,15 @@
     // Der Server hat das letzte Wort (Aufgabe, Wertung durch die Spielleitung – und falls doch einmal anders gerechnet wurde)
     if (st.status === 'fertig' && (!s.over || s.winner !== st.winner)) { s.over = true; s.winner = st.winner; s.grund = st.reason; s.needSwitch = []; }
     if (!s.over && st.zeit_um) K.zeitEnde(s);
-    if (s.over) { if (st.ergebnis && !F.report) F.report = { figures: st.ergebnis.figures || [], bilanz: st.ergebnis.bilanz || null }; F.phase = 'ende'; return render(); }
+    if (s.over) {
+      const warWartend = !!(F.report && F.report.wartet);
+      if (st.status === 'fertig' && (!F.report || F.report.wartet || F.report.streit)) F.report = { figures: (st.ergebnis && st.ergebnis.figures) || [], bilanz: (st.ergebnis && st.ergebnis.bilanz) || null };
+      else if (st.streit) F.report = { streit: true };
+      F.phase = 'ende'; render();
+      if (warWartend && F.report.figures && F.report.figures.length && !F.feierGezeigt) { F.feierGezeigt = true; levelFeier(); }   // Gegner hat bestätigt
+      return;
+    }
+    if (st.streit) { F.phase = 'streit'; return render(); }
     F.side = F.me;
     F.phase = st.meine_wahl && !st.gegner_gewaehlt ? 'warten' : 'pick';
     render();
@@ -1372,7 +1394,7 @@
   async function zugSenden(btn) {
     btn.disabled = true;
     try { const st = await api.ligaZug(F.id, F.st.runde, F.choice); F.choice = null; F.cat = null; await onlineAnwenden(st); }
-    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); if (/vorbei|neu laden|läuft nicht/.test(errMsg(e))) onlineLaden(true); }
+    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); if (/vorbei|neu laden|läuft nicht|Tag ist um|gemeldet|umstritten/.test(errMsg(e))) onlineLaden(true); }
   }
   function renderWarten() {
     const st = F.st, s = F.s, opp = st.namen[other(F.me)];
@@ -1387,6 +1409,14 @@
     const u = app.querySelector('#undo'); if (u) u.onclick = () => { F.choice = st.meine_wahl; F.cat = null; F.phase = 'pick'; render(); };
   }
 
+  function renderStreit() {
+    const opp = F.st.namen[other(F.me)];
+    app.innerHTML = `${roundBar(F.s)}
+      <div class="card ink actions" style="text-align:center;align-items:center;gap:8px"><div style="font-size:48px;line-height:1">⚖️</div><h2>Ergebnis umstritten</h2>
+        <p class="small" style="margin:0">${esc(opp)} hat den Kampf als beendet gemeldet, dein Handy rechnet anders. Die Spielleitung wertet ihn.</p></div>
+      <a class="btn" href="../liga/">Zur Liga</a>`;
+  }
+
   const abortBtn = document.getElementById('abort');
   abortBtn.onclick = () => { if (F) quit(); };
   function render() {
@@ -1395,7 +1425,7 @@
     const inFight = !!F && F.phase !== 'ende';
     abortBtn.hidden = !inFight || !!F.online; document.getElementById('navsamm').hidden = inFight && !F.online;   // im Kampf: Abbrechen statt Sammlung (Platz im Kopf)
     if (!F) return renderLobby();
-    ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde, warten: renderWarten })[F.phase]();
+    ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde, warten: renderWarten, streit: renderStreit })[F.phase]();
     if (F.online && (F.phase === 'pick' || F.phase === 'warten')) onlineTakt();
   }
 
@@ -1404,7 +1434,7 @@
   catch (e) { app.innerHTML = `<div class="card">Die Arena konnte nicht laden: ${esc(errMsg(e))}</div>`; return; }
   if (DUELL) {           // Online-Duell der Liga: Kampf kommt vom Server, die lokale Arena bleibt unangetastet
     const n = document.getElementById('navsamm'); n.href = '../liga/'; n.textContent = '🏆 Liga';
-    await onlineLaden(); return;
+    await onlineLaden(false, true); return;
   }
   F = loadF();
   if (F && (!F.s || !F.phase || !F.s.maxRunden || !F.id || !F.s.opts)) F = null;   // !opts = Kampf aus v1 → verwerfen

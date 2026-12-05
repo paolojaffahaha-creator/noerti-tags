@@ -79,9 +79,12 @@
   .adm { display: flex; flex-direction: column; gap: 10px; }
   .adm .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .adm select, .adm input { font: 15px var(--body); }
-  .copy { display: flex; gap: 6px; } .copy input { flex: 1; min-width: 0; font: 13px var(--body); padding: 8px; border: 2px solid var(--ink); border-radius: 10px; }
+  .copy { display: flex; gap: 6px; } .copy .btn { width: auto; flex: 0 0 auto; } .copy input { flex: 1; min-width: 0; font: 13px var(--body); padding: 8px; border: 2px solid var(--ink); border-radius: 10px; }
   .empty { text-align: center; padding: 24px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
   .empty .big { font-size: 56px; line-height: 1; }
+  .cd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; width: 100%; }
+  .cd div { background: var(--ink); color: var(--marker); border-radius: 10px; padding: 8px 0 4px; font: 400 26px var(--disp); font-variant-numeric: tabular-nums; }
+  .cd small { display: block; font: 700 10px var(--body); color: var(--white); }
 </style>
 </head>
 <body>
@@ -95,6 +98,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../app/common.js"></script>
 <script src="../app/pwa.js"></script>
+<script src="eroeffnung.js"></script>
 <script>
 (async () => {
   const { api, esc, toast, errMsg, fmtDate } = Noerti;
@@ -102,7 +106,7 @@
   const MODI = [
     { icon: '⚡', name: 'Live', text: 'Beide gleichzeitig am Handy, 90 Sekunden pro Runde. Dauert etwa 10 Minuten.' },
     { icon: '🔁', name: 'Nacheinander', text: 'Jeder zieht, wann er Zeit hat – 30 Minuten pro Zug. Gut für zwischendurch: einfach ab und zu reinschauen.' },
-    { icon: '🌙', name: 'Über den Tag', text: 'Ohne Zugzeit, bis heute 23:59 Uhr. Danach zählen die übrigen Lebenspunkte.' }
+    { icon: '🌙', name: 'Über den Tag', text: 'Ohne Zugzeit, bis heute 23:59 Uhr (startet der Kampf erst abends, bis morgen 23:59). Danach zählen die übrigen Lebenspunkte.' }
   ];
   const STATUS = { anmeldung: 'ANMELDUNG', regular: 'REGULAR SEASON', playoffs: 'PLAY-OFFS', fertig: 'BEENDET' };
   const PHASE = { regular: 'Regular Season', hf: 'Halbfinale', finale: 'Finale' };
@@ -110,8 +114,23 @@
   const day = (d) => new Date(d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
   const missingSql = (e) => /function|schema cache|relation .* does not exist/i.test(errMsg(e));
   const sqlHint = '<div class="card"><b>Die Liga ist noch nicht eingerichtet.</b><p class="small muted" style="margin:6px 0 0">SQL-Nachtrag 009 fehlt noch in Supabase.</p></div>';
-  let poll = null, me = null, U = null, sid = null;
-  const stop = () => { clearInterval(poll); poll = null; };
+  let poll = null, me = null, U = null, sid = null, cdTimer = null;
+  const stop = () => { clearInterval(poll); poll = null; clearInterval(cdTimer); cdTimer = null; };
+  // Anpfiff (Nachtrag 011): Countdown bis zum Start; bei 0 neu laden → die Saison startet, die Eröffnung kommt
+  const anpfiffText = (s) => s.anpfiff ? `${wd(s.anpfiff)} Uhr` : day(s.start);
+  const cdHtml = (s) => s.anpfiff && new Date(s.anpfiff) > new Date() ? '<div class="cd" id="cd" aria-label="Countdown bis zum Anpfiff"></div>' : '';
+  function countdown(s, onZero) {
+    const el = document.getElementById('cd'); if (!el || !s.anpfiff) return;
+    const ziel = new Date(s.anpfiff).getTime();
+    const tick = () => {
+      let r = Math.max(0, Math.floor((ziel - Date.now()) / 1000));
+      if (!document.body.contains(el)) { clearInterval(cdTimer); return; }
+      const d = Math.floor(r / 86400); r %= 86400; const hh = Math.floor(r / 3600); r %= 3600; const mm = Math.floor(r / 60), ss = r % 60;
+      el.innerHTML = [[d, 'TAGE'], [hh, 'STD'], [mm, 'MIN'], [ss, 'SEK']].map(([v, l]) => `<div>${String(v).padStart(2, '0')}<small>${l}</small></div>`).join('');
+      if (ziel <= Date.now()) { clearInterval(cdTimer); cdTimer = null; setTimeout(onZero, 1200); }
+    };
+    clearInterval(cdTimer); tick(); cdTimer = setInterval(tick, 1000);
+  }
 
   // ---------- Daten ----------
   async function laden(id) {
@@ -122,7 +141,7 @@
   const meine = () => (U.paarungen || []).filter((p) => p.ich);
   const offen = (p) => !p.wertung && !(p.duell_status === 'fertig');
   const gegnerVon = (p) => (p.ich === 'A' ? p.b : p.a);
-  const duellText = (p) => ({ null: 'Noch nicht angefangen', abstimmung: 'Modus-Abstimmung läuft', aufstellung: 'Aufstellung läuft', kampf: 'Kampf läuft', fertig: 'Gespielt' })[p.duell_status] || 'Noch nicht angefangen';
+  const duellText = (p) => p.streit ? '⚖️ Ergebnis umstritten – die Spielleitung wertet' : p.gemeldet ? 'Ergebnis gemeldet – wartet auf Bestätigung' : ({ null: 'Noch nicht angefangen', abstimmung: 'Modus-Abstimmung läuft', aufstellung: 'Aufstellung läuft', kampf: 'Kampf läuft', fertig: 'Gespielt' })[p.duell_status] || 'Noch nicht angefangen';
   function ergebnis(p) {
     if (p.wertung === 'ausgefallen') return '<span class="muted">ausgefallen</span>';
     if (!p.wertung) return '';
@@ -173,9 +192,12 @@
     const s = U.saison;
     let body = '';
     if (s.status === 'anmeldung') {
-      body = `<section class="card actions"><h2>Anmeldung läuft</h2>
-        <p style="margin:0">Start: <b>${day(s.start)}</b>${s.anmeldeschluss ? ` · anmelden bis <b>${day(s.anmeldeschluss)}</b>` : ''} – gekämpft wird <b>${s.team_groesse} gegen ${s.team_groesse}</b>, jede Woche 2 Kämpfe gegen 2 verschiedene Gegner.</p>
-        ${U.ich.dabei ? '<p class="note">✓ Du bist dabei. Die Gruppen werden zum Start ausgelost.</p>' : `<button class="btn-main" id="join">MITMACHEN</button>`}
+      const vorbei = s.anpfiff && new Date(s.anpfiff) <= new Date();
+      body = `<section class="card actions"><h2>${s.anpfiff ? 'Anpfiff ' + anpfiffText(s) : 'Anmeldung läuft'}</h2>
+        ${cdHtml(s)}
+        <p style="margin:0">${s.anpfiff ? 'Anmelden geht bis zum Anpfiff.' : `Start: <b>${day(s.start)}</b>${s.anmeldeschluss ? ` · anmelden bis <b>${day(s.anmeldeschluss)}</b>` : ''}`} Gekämpft wird <b>${s.team_groesse} gegen ${s.team_groesse}</b>, jede Woche 2 Kämpfe gegen 2 verschiedene Gegner.</p>
+        ${vorbei ? '<p class="note">Der Anpfiff ist vorbei – die Saison startet, sobald mindestens 2 Spieler dabei sind.</p>'
+          : U.ich.dabei ? `<p class="note">✓ Du bist dabei. ${s.anpfiff ? 'Zum Anpfiff werden die Gruppen am Glücksrad ausgelost – schau rein!' : 'Die Gruppen werden zum Start ausgelost.'}</p>` : `<button class="btn-main" id="join">MITMACHEN</button>`}
         <b>Dabei (${U.teilnehmer.filter((t) => !t.ausgestiegen).length})</b>
         <div class="small">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name)).join(' · ') || '<span class="muted">Noch niemand.</span>'}</div></section>`;
     } else {
@@ -192,6 +214,7 @@
     }
     app.innerHTML = `${saisonKopf()}${body}<a class="btn-text" href="#admin" style="text-align:center">Spielleitung</a>`;
     bindKopf();
+    if (s.status === 'anmeldung') countdown(s, async () => { try { await laden(); } catch {} route(); });
     const j = app.querySelector('#join'); if (j) j.onclick = () => beitreten(s.code, j);
     app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
   }
@@ -222,19 +245,44 @@
         <text x="${anchor === 'middle' ? x0 : lx - (anchor === 'start' ? 14 : -14)}" y="${anchor === 'middle' ? ly + 4 : ly + 4}" text-anchor="${anchor}">${esc(x.name.length > 12 ? x.name.slice(0, 11) + '…' : x.name)}</text>`; }).join('');
     return `<svg class="ring ${draw ? 'draw' : ''}" viewBox="-40 -10 420 360" role="img" aria-label="Paarungen als Ring">${lines}${nodes}</svg>`;
   }
-  function renderAuslosung(w0) {
-    const s = U.saison;
-    if (s.status === 'anmeldung') { app.innerHTML = `${saisonKopf()}<p class="note">Der Spielplan entsteht zum Start der Saison.</p>`; bindKopf(); return; }
-    const reg = U.paarungen.filter((p) => p.phase === 'regular'), wochen = [...new Set(reg.map((p) => p.woche))].sort((a, b) => a - b);
-    const w = w0 && wochen.includes(w0) ? w0 : wochen.includes(s.woche_jetzt) ? s.woche_jetzt : wochen[wochen.length - 1];
-    if (!w) { app.innerHTML = `${saisonKopf()}<p class="note">Noch keine Paarungen sichtbar.</p>`; bindKopf(); return; }
-    const ps = reg.filter((p) => p.woche === w), meName = U.ich.name;
+  function ringDaten(w) {
+    const ps = U.paarungen.filter((p) => p.phase === 'regular' && p.woche === w), meName = U.ich.name;
     const names = U.teilnehmer.filter((t) => !t.ausgestiegen || ps.some((p) => p.a === t.name || p.b === t.name)).map((t) => ({ name: t.name, gruppe: t.gruppe, ich: t.name === meName }));
     // Reihenfolge im Kreis: dem Ring folgen, damit die Linien außen herum laufen
     const order = [], adj = {}; ps.forEach((p) => { (adj[p.a] ||= []).push(p.b); (adj[p.b] ||= []).push(p.a); });
     let cur = ps.length ? ps[0].a : null; while (cur && !order.includes(cur)) { order.push(cur); cur = (adj[cur] || []).find((x) => !order.includes(x)); }
     names.sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99));
     const edges = ps.map((p) => ({ a: p.a, b: p.b, cls: `${p.wertung ? '' : 'open'} ${p.ich ? 'mine' : ''}` }));
+    return { ps, names, edges };
+  }
+
+  // ---------- Eröffnung zum Anpfiff (einmal pro Spieler; nochmal über den Spielplan) ----------
+  const EKEY = () => `noerti-liga-eroeffnung-${U.saison.id}-${U.saison.anpfiff || U.saison.start}`;
+  const eroeffnungFaellig = () => {
+    const s = U.saison; if (!s || s.status !== 'regular' || !U.ich.dabei || !(U.ziehung || []).length || !window.LigaEroeffnung) return false;
+    let lokal = false; try { lokal = !!localStorage.getItem(EKEY()); } catch {}
+    return U.ich.eroeffnung_gesehen === false && !lokal;
+  };
+  function eroeffnung() {
+    const { ps, names, edges } = ringDaten(1), meine = ps.filter((p) => p.ich);
+    LigaEroeffnung.zeigen({
+      saison: U.saison, ziehung: U.ziehung, ich: U.ich.name,
+      ringHtml: ps.length ? ringSvg(names, edges, true) : '', spieleHtml: meine.map((p) => matchHtml(p)).join(''),
+      fristText: ps[0] ? 'bis ' + wd(ps[0].frist) + ' Uhr' : '',
+      onGesehen: () => { try { localStorage.setItem(EKEY(), '1'); localStorage.setItem(`noerti-liga-ring-${U.saison.id}-1`, '1'); } catch {}
+        if (api.ligaEroeffnungGesehen) api.ligaEroeffnungGesehen(U.saison.id).catch(() => {}); },
+      onClose: () => { if (U.ich) U.ich.eroeffnung_gesehen = true; route(); },
+      onOeffnen: (pid) => { const b = document.createElement('a'); oeffnen(pid, b); }
+    });
+  }
+
+  function renderAuslosung(w0) {
+    const s = U.saison;
+    if (s.status === 'anmeldung') { app.innerHTML = `${saisonKopf()}<p class="note">Der Spielplan entsteht zum Start der Saison.</p>`; bindKopf(); return; }
+    const reg = U.paarungen.filter((p) => p.phase === 'regular'), wochen = [...new Set(reg.map((p) => p.woche))].sort((a, b) => a - b);
+    const w = w0 && wochen.includes(w0) ? w0 : wochen.includes(s.woche_jetzt) ? s.woche_jetzt : wochen[wochen.length - 1];
+    if (!w) { app.innerHTML = `${saisonKopf()}<p class="note">Noch keine Paarungen sichtbar.</p>`; bindKopf(); return; }
+    const { ps, names, edges } = ringDaten(w);
     const KEY = `noerti-liga-ring-${s.id}-${w}`;
     let gesehen = true; try { gesehen = !!localStorage.getItem(KEY); } catch {}
     app.innerHTML = `${saisonKopf()}
@@ -243,7 +291,9 @@
         ${gesehen ? ringSvg(names, edges, false) : `<div class="empty"><div class="big">🎡</div><b>Der Ring für Woche ${w} ist gezogen.</b><button class="btn-main" id="ziehen">RING AUFDECKEN</button></div>`}
         <p class="small muted" style="margin:0;text-align:center">Jeder kämpft diese Woche gegen seine beiden Nachbarn im Ring${w > s.wochen / 2 ? ' – Rückrunde' : ''}. ${ps[0] ? 'Frist: ' + wd(ps[0].frist) + ' Uhr.' : ''}</p></section>
       <section class="actions" style="gap:8px">${ps.map((p) => matchHtml(p)).join('')}</section>
-      ${U.naechste_auslosung ? `<p class="small muted" style="margin:0;text-align:center">Nächster Ring: ${wd(U.naechste_auslosung)} Uhr</p>` : ''}`;
+      ${U.naechste_auslosung ? `<p class="small muted" style="margin:0;text-align:center">Nächster Ring: ${wd(U.naechste_auslosung)} Uhr</p>` : ''}
+      ${(U.ziehung || []).length && window.LigaEroeffnung ? '<button class="btn-text" id="eroe" style="text-align:center">🎆 Eröffnung nochmal ansehen</button>' : ''}`;
+    const eb = app.querySelector('#eroe'); if (eb) eb.onclick = eroeffnung;
     bindKopf();
     app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => renderAuslosung(+b.dataset.w));
     app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
@@ -278,7 +328,7 @@
   const regeln = async () => ((await (gameP ||= Noerti.gameData())).data.regeln || {});
   async function renderDuell(id, quiet) {
     let st;
-    try { st = await api.ligaStand(id); }
+    try { st = await api.ligaStand(id, true); }
     catch (e) { if (quiet) return; app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="#start">Zur Übersicht</a></div>`; return; }
     if (['kampf', 'fertig'].includes(st.status)) { stop(); location.href = '../arena/?duell=' + encodeURIComponent(id) + (Noerti.MOCK ? '&mock=1' : ''); return; }
     const opp = st.namen[st.side === 'A' ? 'B' : 'A'];
@@ -343,13 +393,15 @@
     try { x = await api.ligaEinladung(code); } catch (e) { app.innerHTML = missingSql(e) ? sqlHint : `<div class="card warn">${esc(errMsg(e))}</div>`; return; }
     if (!x) { app.innerHTML = '<div class="card actions"><h2>Einladung nicht gefunden</h2><p class="small muted" style="margin:0">Der Link ist falsch oder die Saison wurde gelöscht.</p><a class="btn" href="./">Zur Liga</a></div>'; return; }
     app.innerHTML = `<div class="card empty"><div class="big">✉️</div><span class="small muted">Einladung zur</span><h1>${esc(x.name.toUpperCase())}</h1>
-      <p style="margin:0">Start am <b>${day(x.start)}</b>${x.anmeldeschluss ? ` · anmelden bis ${day(x.anmeldeschluss)}` : ''}<br>${x.team_groesse} gegen ${x.team_groesse} · 2 Kämpfe pro Woche · Hin- und Rückrunde · Play-offs</p>
+      <p style="margin:0">${x.anpfiff ? `Anpfiff <b>${anpfiffText(x)}</b>` : `Start am <b>${day(x.start)}</b>${x.anmeldeschluss ? ` · anmelden bis ${day(x.anmeldeschluss)}` : ''}`}<br>${x.team_groesse} gegen ${x.team_groesse} · 2 Kämpfe pro Woche · Hin- und Rückrunde · Play-offs</p>
+      ${x.status === 'anmeldung' ? cdHtml(x) : ''}
       <p class="small" style="margin:0">Dabei: ${x.teilnehmer.length ? x.teilnehmer.map(esc).join(' · ') : 'noch niemand'}</p>
-      ${x.ich_dabei ? '<p class="note">✓ Du bist schon dabei.</p><a class="btn-main" href="./">ZUR LIGA</a>'
-        : x.status !== 'anmeldung' ? '<p class="note">Die Anmeldung ist leider schon vorbei.</p><a class="btn" href="./">Zur Liga</a>'
+      ${x.ich_dabei ? `<p class="note">✓ Du bist schon dabei.${x.status === 'anmeldung' && x.anpfiff ? ' Zum Anpfiff werden die Gruppen am Glücksrad ausgelost.' : ''}</p><a class="btn-main" href="./">ZUR LIGA</a>`
+        : x.status !== 'anmeldung' || (x.anpfiff && new Date(x.anpfiff) <= new Date()) ? '<p class="note">Die Anmeldung ist leider schon vorbei.</p><a class="btn" href="./">Zur Liga</a>'
         : !me || !me.name ? '<p style="margin:0">Zum Mitmachen brauchst du einen Spielernamen – den bekommst du in deiner Sammlung.</p><a class="btn-main" href="../sammlung/">ERST ANMELDEN</a>'
         : '<button class="btn-main" id="join">MITMACHEN</button>'}</div>`;
     const j = app.querySelector('#join'); if (j) j.onclick = () => beitreten(code, j);
+    if (x.status === 'anmeldung') countdown(x, () => renderEinladung(code));
   }
 
   // ---------- Spielleitung ----------
@@ -357,33 +409,37 @@
   async function renderAdmin() {
     const pin = sessionStorage.getItem(PINK) || '';
     const s = U && U.saison;
-    const nextMonday = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.toISOString().slice(0, 10); })();
+    const lokal = (d) => { const x = new Date(d), z = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}T${z(x.getHours())}:${z(x.getMinutes())}`; };
+    const naechsterSonntag = (() => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(20, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 7); return lokal(d); })();
     const link = s ? `${location.origin}${location.pathname}?einladung=${s.code}${Noerti.MOCK ? '&mock=1' : ''}` : '';
-    const ueberfaellig = s ? U.paarungen.filter((p) => !p.wertung && new Date(p.frist) < new Date()) : [];
+    const ueberfaellig = s ? U.paarungen.filter((p) => !p.wertung && (p.streit || new Date(p.frist) < new Date())) : [];
     app.innerHTML = `<div class="shead"><h1>SPIELLEITUNG</h1><a class="small" href="#start">← zur Übersicht</a></div>
       <label class="field">Admin-PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" value="${esc(pin)}"></label>
       ${s ? `<section class="card adm"><h2>${esc(s.name)} <span class="stat">${STATUS[s.status]}</span></h2>
         ${s.status === 'anmeldung' ? `<b>Einladungslink</b><div class="copy"><input readonly value="${esc(link)}"><button class="btn" id="copy">Teilen</button></div>
           <span class="small muted">${U.teilnehmer.filter((t) => !t.ausgestiegen).length} angemeldet: ${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name) + (t.gruppe ? ` (${t.gruppe})` : '')).join(', ') || '–'}</span>
-          <div class="row2"><button class="btn" data-act="gruppen">Gruppen auslosen</button><button class="btn-main" data-act="starten">SAISON STARTEN</button></div>
-          <span class="small muted">Start legt Gruppen (falls noch nicht gelost) und den ganzen Spielplan an. Erster Ring: ${day(s.start)}, 8 Uhr.</span>` : ''}
+          <label class="field">Anpfiff<input id="apf" type="datetime-local" value="${s.anpfiff ? lokal(s.anpfiff) : ''}"></label>
+          <button class="btn" data-act="anpfiff">${s.anpfiff ? 'Anpfiff ändern' : 'Anpfiff festlegen'}</button>
+          <span class="small muted">${s.anpfiff ? `Zum Anpfiff (${anpfiffText(s)}) startet die Saison von selbst: Gruppen am Glücksrad, Spieltag 1 sofort sichtbar, läuft bis ${day(new Date(new Date(s.start).getTime() + 6 * 86400000))} 22 Uhr.` : 'Ohne Anpfiff startet die Saison erst mit dem Knopf.'}</span>
+          <div class="row2"><button class="btn" data-act="gruppen">Gruppen auslosen</button><button class="btn" data-act="starten">Sofort starten</button></div>
+          <span class="small muted">Nur im Notfall: „Sofort starten“ legt Gruppen (falls noch nicht gelost) und den ganzen Spielplan jetzt an.</span>` : ''}
         ${s.status === 'regular' ? `<span class="small">Noch ${U.regular_offen} Paarungen offen.</span><button class="btn-main" data-act="playoffs">PLAY-OFFS STARTEN</button>
           <span class="small muted">Erst wenn alle Spiele gewertet sind. Überfällige unten werten.</span>` : ''}
-        ${ueberfaellig.length ? `<b>Frist vorbei – bitte werten</b>${ueberfaellig.map((p) => `<div class="match"><div class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</div><div class="res small">${p.phase === 'regular' ? 'Woche ' + p.woche : PHASE[p.phase]}</div>
+        ${ueberfaellig.length ? `<b>Bitte werten (Frist vorbei oder umstritten)</b>${ueberfaellig.map((p) => `<div class="match"><div class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</div><div class="res small">${p.streit ? '⚖️ umstritten · ' : p.duell_status === 'kampf' ? 'läuft noch · ' : ''}${p.phase === 'regular' ? 'Woche ' + p.woche : PHASE[p.phase]}</div>
           <div class="sub" style="gap:6px"><button class="btn" data-w="${p.id}:A">${esc(p.a)} gewinnt</button><button class="btn" data-w="${p.id}:B">${esc(p.b)} gewinnt</button><button class="btn" data-w="${p.id}:-">Ausgefallen</button></div></div>`).join('')}` : ''}
         ${s.status !== 'fertig' ? `<details><summary class="small">Spieler steigt aus …</summary><div class="actions" style="gap:6px;margin-top:8px"><select id="raus">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => `<option>${esc(t.name)}</option>`).join('')}</select>
           <button class="btn" data-act="raus">Austragen</button><span class="small muted">Offene Spiele werden gestrichen, seine Ergebnisse zählen in der Tabelle nicht mehr.</span></div></details>` : ''}
       </section>` : ''}
       <section class="card adm"><h2>Neue Saison</h2>
         <label class="field">Name<input id="nname" value="Saison ${((U && U.saisons) || []).length + 1}" maxlength="40"></label>
-        <div class="row2"><label class="field">Anmeldung bis<input id="nschluss" type="date"></label><label class="field">Start (Montag)<input id="nstart" type="date" value="${nextMonday}"></label></div>
+        <label class="field">Anpfiff (Anmeldung bis dahin offen)<input id="nanpfiff" type="datetime-local" value="${naechsterSonntag}"></label>
         <label class="field">Teamgröße<select id="nteam"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select></label>
         <button class="btn-main" data-act="neu">SAISON ANLEGEN</button></section>`;
     const P = () => { const v = app.querySelector('#pin').value.trim(); sessionStorage.setItem(PINK, v); if (!v) throw new Error('Bitte die Admin-PIN eingeben'); return v; };
     const run = async (btn, fn, msg) => {
       btn.disabled = true;
       try { await fn(P()); if (msg) toast(msg); await laden(sid); renderAdmin(); }
-      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachtrag 009 fehlt noch in Supabase' : errMsg(e), 'err'); }
+      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachträge 009–011 fehlen noch in Supabase' : errMsg(e), 'err'); }
     };
     const cp = app.querySelector('#copy'); if (cp) cp.onclick = async () => {
       try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {}
@@ -394,8 +450,11 @@
       if (a === 'starten') { if (confirm(`${s.name} jetzt starten? Danach kann sich niemand mehr anmelden.`)) run(b, (pin) => api.ligaStarten(s.id, pin), 'Saison gestartet'); }
       if (a === 'playoffs') run(b, (pin) => api.ligaPlayoffs(s.id, pin), 'Play-offs gestartet');
       if (a === 'raus') { const n = app.querySelector('#raus').value; if (confirm(`${n} aus der Saison austragen?`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); }
+      if (a === 'anpfiff') { const v = app.querySelector('#apf').value; if (!v) { toast('Bitte Datum und Uhrzeit wählen', 'err'); return; }
+        run(b, (pin) => api.ligaAnpfiffSetzen(s.id, new Date(v).toISOString(), pin), 'Anpfiff gespeichert'); }
       if (a === 'neu') run(b, async (pin) => {
-        const x = await api.ligaSaisonAnlegen({ name: app.querySelector('#nname').value.trim(), schluss: app.querySelector('#nschluss').value || null, start: app.querySelector('#nstart').value, team: +app.querySelector('#nteam').value }, pin);
+        const v = app.querySelector('#nanpfiff').value; if (!v) throw new Error('Bitte den Anpfiff wählen');
+        const x = await api.ligaSaisonAnpfiff({ name: app.querySelector('#nname').value.trim(), anpfiff: new Date(v).toISOString(), team: +app.querySelector('#nteam').value }, pin);
         sid = x.id;
       }, 'Saison angelegt');
     });
@@ -417,6 +476,7 @@
       if (!U) await laden();
       if (v === 'admin') return await renderAdmin();
       if (!U.saison) return renderStart();
+      if (eroeffnungFaellig()) { renderStart(); return eroeffnung(); }
       if (v === 'auslosung') return renderAuslosung();
       if (v === 'playoffs') return renderPlayoffs();
       return renderStart();

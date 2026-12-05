@@ -3469,6 +3469,8 @@
     "frische_erholung": 20,
     "frische_noerten_faktor": 0.5,
     "liga_frist_live": 90,
-    "liga_frist_nacheinander": 1800
+    "liga_frist_nacheinander": 1800,
+    "liga_bestaetigung_std": 12,
+    "liga_tag_min_std": 6
   }
 }

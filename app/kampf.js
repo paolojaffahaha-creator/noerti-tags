@@ -454,10 +454,11 @@
     if (!s.over) autoErsetzen(s);
     return { ev, acts };
   }
-  // Ganzen Kampf aus den Zügen nachrechnen; Züge nach dem Kampfende (z. B. Fristen) werden ignoriert
+  // Ganzen Kampf aus den Zügen nachrechnen; Züge nach dem Kampfende (z. B. Fristen) werden ignoriert.
+  // Würfel: z.w = Würfel der Runde vom Server (Nachtrag 010, erst nach beiden Wahlen bekannt), sonst der alte gemeinsame Seed.
   function nachrechnen(data, teamA, teamB, opts, seed, zuege) {
     const s = neu(data, teamA, teamB, opts);
-    for (const z of zuege || []) { if (s.over) break; schritt(s, seed, z.A, z.B); }
+    for (const z of zuege || []) { if (s.over) break; schritt(s, z.w ?? seed, z.A, z.B); }
     return s;
   }
   // Übrige LP eines Teams in Prozent (0–1) – für Rundenlimit, Zeitende und die LP-Differenz der Liga
