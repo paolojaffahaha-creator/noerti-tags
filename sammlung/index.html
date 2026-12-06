@@ -50,6 +50,7 @@
   .fc.starter-rahmen { transform: none; }
   .fc .stern { position: absolute; top: -9px; left: -7px; transform: rotate(-8deg); font-size: 10px; padding: 0 7px; }
   .starterwahl { display: flex; flex-direction: column; gap: 8px; border-color: #E8A317; }
+  .offer-hint { display: flex; gap: 12px; align-items: center; text-decoration: none; color: var(--ink); background: #FFF6D1; }
   .share { display: flex; gap: 8px; align-items: center; } .share code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; background: var(--paper); border-radius: 8px; padding: 6px 8px; }
 </style>
 </head>
@@ -69,11 +70,11 @@
 <script src="../app/feier.js"></script>
 <script>
 (async () => {
-  const { api, types, esc, klasseChip, toast, sheet, closeSheet, errMsg, ROOT } = Noerti;
+  const { api, types, esc, klasseChip, toast, sheet, closeSheet, errMsg, ROOT, spamHinweis, mailGesendet } = Noerti;
   const app = document.getElementById('app');
   const SORT_KEY = 'noerti-sort';
   let sort = 'level'; try { sort = localStorage.getItem(SORT_KEY) || 'level'; } catch {}
-  let me = null, list = [], away = [], allTypes = [], std = {}, prof = null;
+  let me = null, list = [], away = [], allTypes = [], std = {}, prof = null, offers = 0;
   const fremd = new URLSearchParams(location.search).get('name');   // Sammlung eines anderen Spielers ansehen
   const game = await Noerti.gameData().catch(() => null);
   api.onRecovery(() => pinSheet(true)).catch(() => {});
@@ -88,6 +89,7 @@
     std = await Noerti.stdImages();
     for (const f of list) f._img = await Noerti.figImage(f);
     try { prof = await api.myProfile(); } catch { prof = null; }
+    try { offers = await api.offerCount(); } catch { offers = 0; }
     render();
   }
 
@@ -103,6 +105,7 @@
     const owned = new Set(pc.figuren.map((f) => f.type_id));
     app.innerHTML = `<section style="display:flex;flex-direction:column;gap:4px"><h1 class="disp">Sammlung von ${esc(pc.name)}</h1>
         <span class="muted"><b style="color:var(--ink)">${pc.figuren.length}</b> ${pc.figuren.length === 1 ? 'Figur' : 'Figuren'} · <b style="color:var(--ink)">${owned.size} von ${allTypes.length || 12}</b> Typen</span></section>
+      ${pc.figuren.length ? `<a class="btn-main" href="../tausch/?an=${encodeURIComponent(pc.name)}">🤝 TAUSCHANGEBOT MACHEN</a>` : ''}
       <div class="grid">${pc.figuren.map((f) => card(f, `../f/?p=${encodeURIComponent(f.public_id)}`)).join('')}</div>`;
   }
   function card(f, href) {
@@ -148,6 +151,7 @@
       <details><summary class="small">Keine PIN? Anmelde-Link per E-Mail</summary>
         <form id="signin" style="margin-top:8px"><input id="sie" type="email" autocomplete="email" placeholder="deine@email.de" aria-label="E-Mail" required><button class="btn">Link senden</button></form>
         <form id="forgot" style="margin-top:8px"><input id="fe" type="email" autocomplete="email" placeholder="deine@email.de" aria-label="E-Mail für neue PIN" required><button class="btn">PIN vergessen</button></form>
+        <div style="margin-top:8px">${spamHinweis()}</div>
       </details>
     </div>`;
   }
@@ -155,7 +159,8 @@
     const f = app.querySelector('#signin'); if (!f) return;
     f.onsubmit = async (ev) => {
       ev.preventDefault();
-      try { await api.signInEmail(f.querySelector('#sie').value.trim()); toast('Link ist unterwegs – schau in dein Postfach.'); }
+      const em = f.querySelector('#sie').value.trim();
+      try { await api.signInEmail(em); mailGesendet(em, 'Dein Anmelde-Link ist unterwegs'); }
       catch (e) { toast(errMsg(e), 'err'); }
     };
     const p = app.querySelector('#pinin');
@@ -168,7 +173,8 @@
     const fg = app.querySelector('#forgot');
     if (fg) fg.onsubmit = async (ev) => {
       ev.preventDefault();
-      try { await api.resetPin(fg.querySelector('#fe').value.trim()); toast('Link für eine neue PIN ist unterwegs.'); } catch (e) { toast(errMsg(e), 'err'); }
+      const em = fg.querySelector('#fe').value.trim();
+      try { await api.resetPin(em); mailGesendet(em, 'Der Link für eine neue PIN ist unterwegs'); } catch (e) { toast(errMsg(e), 'err'); }
     };
   }
 
@@ -224,7 +230,9 @@
         <b class="disp" style="font-size:20px">Wähle deinen Starter-Nörti</b>
         <span class="small">Einmal und für immer: Er bekommt doppelte XP, ein Start-Geschenk von ${(game && game.data.regeln.starter_geschenk) || 90} XP und einen goldenen Rahmen.</span>
         <button class="btn-main" id="pickstarter">STARTER AUSSUCHEN</button></div>` : ''}
+      ${offers ? `<a class="card ink offer-hint" href="../tausch/"><span class="mbadge">${offers}</span><span><b>${offers === 1 ? 'Neues Tauschangebot' : offers + ' neue Tauschangebote'}</b><br><span class="small muted">Ansehen, annehmen oder ablehnen →</span></span></a>` : ''}
       <div class="grid">${cards}${ghosts}</div>
+      ${list.length ? '<a class="btn" href="../tausch/">🤝 Figuren tauschen oder verschenken</a>' : ''}
       ${away.length ? `<section class="card away"><b>Getauscht</b><ul>${away.map((a) => {
         const t = allTypes.find((x) => x.id === a.type_id);
         return `<li><span>${esc(a.nickname || (t ? t.name : a.type_id))} · Lv ${a.level}</span><span class="muted">jetzt bei ${esc(a.new_owner || '?')}</span></li>`;
@@ -259,11 +267,12 @@
   }
 
   function accountBlock() {
-    if (me.anonymous && me.pendingEmail) return `<div class="card acct"><b>Fast geschafft</b><span class="small">Bestätige den Link, den wir an ${esc(me.pendingEmail)} geschickt haben.</span></div>`;
+    if (me.anonymous && me.pendingEmail) return `<div class="card acct"><b>Fast geschafft</b><span class="small">Bestätige den Link, den wir an ${esc(me.pendingEmail)} geschickt haben.</span>${spamHinweis()}</div>`;
     if (me.anonymous) return `<div class="card acct">
       <b>Sammlung sichern</b>
       <span class="small">Verknüpfe eine E-Mail, damit deine Sammlung auch auf dem nächsten Handy da ist. Danach legst du eine PIN fest und meldest dich überall mit <b>${esc(me.name || 'deinem Namen')}</b> + PIN an.</span>
       <form id="link"><input id="le" type="email" autocomplete="email" placeholder="deine@email.de" aria-label="E-Mail" required><button class="btn">Sichern</button></form>
+      ${spamHinweis('Du bekommst gleich einen Bestätigungs-Link.')}
     </div>`;
     const link = `${ROOT}sammlung/?name=${encodeURIComponent(me.name || '')}`;
     return `<div class="card acct"><span class="small">Gesichert mit <b>${esc(me.email || '')}</b> · anmelden mit <b>${esc(me.name || '?')}</b> + PIN</span>
@@ -276,7 +285,7 @@
     if (l) l.onsubmit = async (ev) => {
       ev.preventDefault();
       const email = l.querySelector('#le').value.trim();
-      try { await api.linkEmail(email); me.pendingEmail = email; render(); toast('Bestätigungs-Link verschickt.'); }
+      try { await api.linkEmail(email); me.pendingEmail = email; render(); mailGesendet(email, 'Der Bestätigungs-Link ist unterwegs'); }
       catch (e) { toast(errMsg(e), 'err'); }
     };
     const pb = app.querySelector('#pin'); if (pb) pb.onclick = () => pinSheet(false);

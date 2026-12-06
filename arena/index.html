@@ -347,6 +347,16 @@
   /* ---------- Paket 1 „Sofort spürbar“ (2026-11-22) ---------- */
   /* feste Knopfleiste: deckend statt halb durchsichtig, nichts schimmert durch */
   .sticky { background: linear-gradient(rgba(238,240,242,0), var(--paper) 16px); padding-top: 18px; }
+  .mode { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; width: 100%; font: 14.5px/1.35 var(--body); color: var(--ink);
+    background: var(--marker); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 18px 14px; cursor: pointer; }
+  .mode:not(.off):active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+  .mode .mic { font-size: 32px; line-height: 1; text-align: center; }
+  .mode b { display: block; font: 400 22px/1.1 var(--disp); margin-bottom: 3px; }
+  .mode .go { font: 400 26px var(--disp); }
+  .mode.off { background: repeating-linear-gradient(135deg, #F4F5F7 0 10px, #E7E9EE 10px 20px); color: var(--muted); border-color: #9A9DA6; box-shadow: 5px 5px 0 #9A9DA6; cursor: not-allowed; }
+  .mode.off .mic { filter: grayscale(1); opacity: .55; }
+  .chip.soon { background: #8A8D96; border-color: #8A8D96; font-size: 11px; }
+  .back { align-self: flex-start; padding-left: 0; margin-bottom: -10px; text-decoration: underline; }
   .setsum { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white);
     border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px; min-height: 48px; cursor: pointer; }
   .setsum span { flex: 1; } .setsum u { font-weight: 500; }
@@ -379,7 +389,7 @@
 <div class="wrap">
   <header class="top">
     <a class="logo" href="./">NÖRTI ARENA</a>
-    <nav class="navr"><button class="pill abort" id="abort" hidden aria-label="Kampf abbrechen">✕ Abbrechen</button><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a><a class="pill" id="navsamm" href="../sammlung/">Meine Sammlung</a></nav>
+    <nav class="navr"><button class="pill abort" id="abort" hidden aria-label="Kampf abbrechen">✕ Abbrechen</button><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a></nav>
   </header>
   <main id="app" class="actions" style="gap:14px"><div class="spinner" aria-label="Lädt"></div></main>
 </div>
@@ -518,15 +528,16 @@
     const last = filled ? null : loadLast();
     const lastNames = (side) => last[side].map((e) => esc(e.name)).join(', ');
     app.innerHTML = `
-      <div><h1>ARENA</h1><p class="muted" style="margin:4px 0 0">Stellt eure Teams auf: Figuren scannen (📡 live, volle XP) oder aus der Sammlung eines Spielers holen (📋 halbe XP). Dann wählt jeder verdeckt seinen Zug, und es wird gleichzeitig aufgedeckt.</p><p class="small" style="margin:6px 0 0">Erster Kampf? <a href="../anleitung/#kampf">So läuft ein Kampf →</a></p></div>
+      <button class="btn-text back" id="tostart">← Spielart wählen</button>
+      <div><h1>AUFSTELLUNG</h1><p class="muted" style="margin:4px 0 0">📱 Auf einem Handy · Figuren scannen (📡 live, volle XP) oder aus der Sammlung eines Spielers holen (📋 halbe XP).</p></div>
       ${last ? `<button class="again" id="last"><span class="ic">↺</span><span><b>Wie letztes Mal</b>${lastNames('A')} gegen ${lastNames('B')}</span></button>` : ''}
       <div class="steps" aria-hidden="true"><span class="done">① Teamgröße</span><span class="${ready ? 'done' : 'now'}">② Figuren</span><span class="${ready ? 'now' : ''}">③ Kämpfen</span></div>
       <div class="sizes" role="group" aria-label="Teamgröße">${[1, 2, 3].map((n) => `<button data-size="${n}" aria-pressed="${l.size === n}">${n} gegen ${n}</button>`).join('')}</div>
       ${settingsHtml(l)}
       ${team('A')}<div class="vs">VS</div>${team('B')}
-      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><a class="btn-text" href="../liga/" style="text-decoration:underline">🏟️ Liga</a><a class="btn-text" href="../bestenliste/" style="text-decoration:underline">🏆 Bestenliste</a>
-      ${filled ? '<button class="btn-text" id="clear" style="text-decoration:underline">Aufstellung leeren</button>' : ''}</div>
+      ${filled ? '<div style="display:flex;justify-content:center"><button class="btn-text" id="clear" style="text-decoration:underline">Aufstellung leeren</button></div>' : ''}
       <div class="sticky actions">${ready ? '' : `<p class="todo">${todo.join(' · ')}</p>`}<button class="btn-main" id="go" ${ready ? '' : 'disabled'}>KAMPF STARTEN</button></div>`;
+    app.querySelector('#tostart').onclick = () => { setModus(null); window.scrollTo(0, 0); renderStart(); };
     const lb = app.querySelector('#last'); if (lb) lb.onclick = () => restoreLast(last, lb);
     const so = app.querySelector('#setopen'); if (so) so.onclick = () => { showSet = true; renderLobby(); };
     app.querySelectorAll('[data-size]').forEach((b) => b.onclick = () => {
@@ -543,6 +554,22 @@
     app.querySelectorAll('[data-name]').forEach((i) => i.oninput = () => { l.names[i.dataset.name] = i.value.trim(); lobby.save(l); });
     const c = app.querySelector('#clear'); if (c) c.onclick = () => { lobby.clear(); renderLobby(); };
     app.querySelector('#go').onclick = () => startFight(l);
+  }
+
+  // ---------- Start: erst die Spielart, dann die Aufstellung ----------
+  const MODUS = 'noerti-arena-modus';
+  const getModus = () => { try { return sessionStorage.getItem(MODUS); } catch { return null; } };
+  const setModus = (m) => { try { m ? sessionStorage.setItem(MODUS, m) : sessionStorage.removeItem(MODUS); } catch {} };
+  function renderStart() {
+    F = null; saveF();
+    const l = lobby.load(), filled = l.A.length + l.B.length;
+    app.innerHTML = `
+      <div><h1>ARENA</h1><p class="muted" style="margin:4px 0 0">Zwei Teams mit je 1 bis 3 Figuren. Jeder wählt verdeckt seinen Zug, dann wird gleichzeitig aufgedeckt.</p></div>
+      <button class="mode" id="lokal"><span class="mic" aria-hidden="true">📱</span><span><b>Auf einem Handy</b><span>Zu zweit an diesem Handy, abwechselnd verdeckt wählen${filled ? ' · Aufstellung läuft schon' : ''}</span></span><span class="go" aria-hidden="true">→</span></button>
+      <button class="mode off" disabled><span class="mic" aria-hidden="true">🌐</span><span><b>Online</b><span>Jeder an seinem eigenen Handy, egal wo</span></span><span class="chip soon">BALD</span></button>
+      <p class="small muted" style="margin:-6px 0 0">Online-Duelle gibt es schon in der <a href="../liga/">🏟️ Liga →</a></p>
+      <p class="small" style="margin:0;text-align:center">Erster Kampf? <a href="../anleitung/#kampf">So läuft ein Kampf →</a></p>`;
+    app.querySelector('#lokal').onclick = () => { setModus('lokal'); window.scrollTo(0, 0); renderLobby(); };
   }
 
   // ---------- Kampf-Einstellungen & Belohnungen ----------
@@ -1428,8 +1455,8 @@
     clearTimeout(timer); timer = null; clearInterval(poll); poll = null; clearInterval(tick); tick = null;
     window.scrollTo(0, 0);
     const inFight = !!F && F.phase !== 'ende';
-    abortBtn.hidden = !inFight || !!F.online; document.getElementById('navsamm').hidden = inFight && !F.online;   // im Kampf: Abbrechen statt Sammlung (Platz im Kopf)
-    if (!F) return renderLobby();
+    abortBtn.hidden = !inFight || !!F.online; 
+    if (!F) { const l = lobby.load(); return getModus() === 'lokal' || l.A.length + l.B.length ? renderLobby() : renderStart(); }
     ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde, warten: renderWarten, streit: renderStreit })[F.phase]();
     if (F.online && (F.phase === 'pick' || F.phase === 'warten')) onlineTakt();
   }
@@ -1438,13 +1465,12 @@
   try { [types, game, STD] = await Promise.all([Noerti.types(), Noerti.gameData(), Noerti.stdImages()]); }
   catch (e) { app.innerHTML = `<div class="card">Die Arena konnte nicht laden: ${esc(errMsg(e))}</div>`; return; }
   if (DUELL) {           // Online-Duell der Liga: Kampf kommt vom Server, die lokale Arena bleibt unangetastet
-    const n = document.getElementById('navsamm'); n.href = '../liga/'; n.textContent = '🏆 Liga';
     await onlineLaden(false, true); return;
   }
   F = loadF();
   if (F && (!F.s || !F.phase || !F.s.maxRunden || !F.id || !F.s.opts)) F = null;   // !opts = Kampf aus v1 → verwerfen
   render();
-  window.addEventListener('storage', (e) => { if (e.key === 'noerti-arena-lobby' && !F) renderLobby(); });
+  window.addEventListener('storage', (e) => { if (e.key === 'noerti-arena-lobby' && !F) render(); });
 })();
 </script>
 </body>

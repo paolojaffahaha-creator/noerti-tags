@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tauschen · Nörti Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFD23F">
+<link rel="icon" type="image/png" sizes="32x32" href="../app/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../app/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nörti Arena">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  h1 { margin: 0; font-size: 34px; line-height: 1; }
+  h2 { margin: 0; font: 400 20px var(--disp); }
+  .sec { display: flex; flex-direction: column; gap: 10px; }
+  .offer { display: flex; flex-direction: column; gap: 10px; }
+  .offer.neu { border-width: 3px; box-shadow: 5px 5px 0 var(--ink); }
+  .offer .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .offer .head b { font: 400 18px var(--disp); }
+  .offer .msg { margin: 0; font-size: 14px; background: var(--paper); border-radius: 8px; padding: 6px 10px; font-style: italic; }
+  .sides { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .side { display: flex; flex-direction: column; gap: 6px; }
+  .side > span { font-size: 12px; font-weight: 700; letter-spacing: .05em; color: var(--muted); }
+  .side.get > span { color: var(--okc); }
+  .mini { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .mini .thumb { width: 42px; height: 42px; }
+  .mini b { display: block; font-size: 15px; }
+  .none { font-size: 13px; color: var(--muted); font-style: italic; }
+  .row2 { display: flex; gap: 8px; } .row2 > * { flex: 1; }
+  .status { font-size: 12px; font-weight: 700; border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+  .st-angenommen { background: #DDF3E5; } .st-abgelehnt, .st-ungueltig { background: #FBD4CC; } .st-zurueckgezogen { background: var(--line); } .st-offen { background: var(--marker); }
+  .warn { color: var(--err); font-size: 13px; margin: 0; }
+  .pickgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pf { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white);
+    border: 2.5px solid var(--ink); border-radius: 12px; padding: 6px; cursor: pointer; min-width: 0; }
+  .pf .pic { aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
+  .pf .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .pf .pic.stdbg { background: radial-gradient(circle at 50% 60%, #FFFFFF 0 48%, #EEF0F2 49%); }
+  .pf b { font: 400 15px var(--disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf[aria-pressed="true"] { background: #FFF6D1; box-shadow: 4px 4px 0 var(--ink); outline: 3px solid var(--marker); outline-offset: 1px; }
+  .pf .tick { position: absolute; top: -9px; right: -7px; width: 28px; height: 28px; border-radius: 50%; background: var(--white); border: 2.5px solid var(--ink); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .pf[aria-pressed="true"] .tick { background: var(--okc); color: var(--white); }
+  .summary { font-size: 14px; text-align: center; margin: 0; }
+  .sticky { position: sticky; bottom: 0; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper) 30%); display: flex; flex-direction: column; gap: 8px; }
+  .back { align-self: flex-start; padding-left: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="../arena/">NÖRTI ARENA</a>
+    <nav class="navr"><a class="pill qpill" href="../anleitung/#figur" aria-label="Spielanleitung: So geht's" title="So geht's">?</a></nav>
+  </header>
+  <main id="app" class="actions" style="gap:18px"><div class="spinner" aria-label="Lädt"></div></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../app/common.js"></script>
+<script src="../app/pwa.js"></script>
+<script>
+(async () => {
+  const { api, types, esc, toast, sheet, closeSheet, errMsg, fmtDate } = Noerti;
+  const app = document.getElementById('app');
+  const qs = new URLSearchParams(location.search);
+  let me = null, allTypes = [], offers = [];
+  const tname = (id) => (allTypes.find((t) => t.id === id) || {}).name || 'Typ ' + id;
+  const fname = (f) => f.nickname || tname(f.type_id);
+  const missing009 = (e) => /function|schema cache/i.test(errMsg(e));
+  const STATUS = { offen: 'offen', angenommen: 'angenommen ✓', abgelehnt: 'abgelehnt', zurueckgezogen: 'zurückgezogen', ungueltig: 'ungültig' };
+
+  async function withImg(list) { for (const f of list) f._img = await Noerti.figImage(f).catch(() => ({ url: '' })); return list; }
+  const pic = (f) => f._img && f._img.url ? `<img class="${!f._img.own && f._img.transparent ? 'std' : ''}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id);
+  const mini = (f) => `<a class="mini" href="../f/?p=${encodeURIComponent(f.public_id)}" style="color:inherit;text-decoration:none"><span class="thumb hatch">${pic(f)}</span>
+      <span><b>${esc(fname(f))}${f.starter ? ' ⭐' : ''}</b><span class="small muted">LV ${f.level} · ${esc(tname(f.type_id))}</span></span></a>`;
+  const side = (label, list, cls) => `<div class="side ${cls}"><span>${label}</span>${list.length ? list.map(mini).join('') : '<span class="none">nichts</span>'}</div>`;
+
+  // ---------- Übersicht ----------
+  async function load() {
+    allTypes = await types().catch(() => []);
+    try { me = await api.me(); } catch { me = null; }
+    if (!me || !me.name) {
+      app.innerHTML = `<h1 class="disp">Tauschen</h1><div class="card howto"><b>Erst eine Sammlung anlegen</b>
+        <span>Zum Tauschen brauchst du einen Spielernamen. Halte eine Figur ans Handy und sammle sie ein – oder melde dich in deiner Sammlung mit Name + PIN an.</span>
+        <a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a></div>`;
+      return;
+    }
+    if (qs.get('an') || qs.get('neu')) {     // nur beim ersten Laden (Link aus Sammlung/Figurenseite)
+      const an = qs.get('an'), will = qs.getAll('will');
+      ['an', 'neu', 'will'].forEach((k) => qs.delete(k)); history.replaceState(null, '', './');
+      return an ? offerForm(an, will) : pickPlayer();
+    }
+    try { offers = await api.myOffers(); }
+    catch (e) { app.innerHTML = `<h1 class="disp">Tauschen</h1><div class="card">${missing009(e) ? 'Tauschen kommt gleich – der SQL-Nachtrag 013 fehlt noch in Supabase.' : 'Gerade nicht erreichbar: ' + esc(errMsg(e))}</div>`; return; }
+    for (const o of offers) { await withImg(o.give); await withImg(o.want); }
+    renderList();
+  }
+
+  function offerCard(o) {
+    const inn = o.eingehend, get = inn ? o.give : o.want, give = inn ? o.want : o.give, open = o.status === 'offen';
+    const who = inn ? `Von ${esc(o.von)}` : `An ${esc(o.an)}`;
+    const art = !get.length ? (inn ? 'wünscht sich' : 'Geschenk') : !give.length ? (inn ? 'Geschenk für dich 🎁' : 'Wunsch') : 'Tausch';
+    return `<article class="card offer ${inn && open ? 'neu' : ''}">
+      <div class="head"><span><b>${who}</b> <span class="small muted">· ${art}</span></span><span class="status st-${o.status}">${STATUS[o.status] || o.status}</span></div>
+      ${o.message ? `<p class="msg">„${esc(o.message)}“</p>` : ''}
+      <div class="sides">${side('DU BEKOMMST', get, 'get')}${side('DU GIBST', give, 'give')}</div>
+      ${open && !o.gueltig ? '<p class="warn">Eine der Figuren hat inzwischen den Besitzer gewechselt – das Angebot geht so nicht mehr.</p>' : ''}
+      ${open && inn ? `<div class="row2"><button class="btn" data-no="${o.id}">Ablehnen</button><button class="btn-main" data-yes="${o.id}" ${o.gueltig ? '' : 'disabled'}>ANNEHMEN</button></div>` : ''}
+      ${open && !inn ? `<button class="btn" data-cancel="${o.id}">Angebot zurückziehen</button>` : ''}
+      <span class="small muted">${open ? 'geschickt' : 'erledigt'} am ${esc(fmtDate(o.decided_at || o.created_at))}</span>
+    </article>`;
+  }
+
+  function renderList() {
+    const inOpen = offers.filter((o) => o.eingehend && o.status === 'offen'), outOpen = offers.filter((o) => !o.eingehend && o.status === 'offen');
+    const done = offers.filter((o) => o.status !== 'offen');
+    app.innerHTML = `
+      <section class="sec"><h1 class="disp">Tauschen</h1>
+        <p class="muted" style="margin:0">Mach einem anderen Spieler ein Angebot: Figuren aus deiner Sammlung geben, Figuren aus seiner wünschen – oder einfach verschenken. Erst wenn er annimmt, wechseln die Figuren. Level, XP und Freundebuch bleiben.</p>
+        <button class="btn-main" id="new">＋ NEUES ANGEBOT</button></section>
+      <section class="sec"><h2>Für dich${inOpen.length ? ` (${inOpen.length})` : ''}</h2>${inOpen.length ? inOpen.map(offerCard).join('') : '<p class="small muted" style="margin:0">Gerade keine neuen Angebote.</p>'}</section>
+      ${outOpen.length ? `<section class="sec"><h2>Von dir – wartet auf Antwort</h2>${outOpen.map(offerCard).join('')}</section>` : ''}
+      ${done.length ? `<section class="sec"><h2>Erledigt</h2>${done.map(offerCard).join('')}</section>` : ''}`;
+    app.querySelector('#new').onclick = () => pickPlayer();
+    app.querySelectorAll('[data-yes]').forEach((b) => b.onclick = () => confirmAccept(offers.find((o) => o.id == b.dataset.yes)));
+    app.querySelectorAll('[data-no]').forEach((b) => b.onclick = () => answer(+b.dataset.no, false, b));
+    app.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api.cancelOffer(+b.dataset.cancel); toast('Angebot zurückgezogen.'); load(); } catch (e) { b.disabled = false; toast(errMsg(e), 'err'); }
+    });
+  }
+
+  function confirmAccept(o) {
+    const list = (l) => l.length ? l.map((f) => esc(fname(f))).join(', ') : 'nichts';
+    const el = sheet(`<h2>Tausch annehmen?</h2>
+      <p>Du bekommst <b>${list(o.give)}</b> und gibst <b>${list(o.want)}</b>.</p>
+      <p class="small muted">Danach gehören die Figuren endgültig dem neuen Besitzer. Zurück geht es nur mit einem neuen Tausch. Ein ⭐ Starter bleibt „Starter von …“, verliert aber die doppelten XP.</p>
+      <button class="btn-main" id="ok">JA, TAUSCHEN</button><button class="btn-text" id="no">Abbrechen</button>`);
+    el.querySelector('#no').onclick = closeSheet;
+    el.querySelector('#ok').onclick = (ev) => { closeSheet(); answer(o.id, true, ev.target); };
+  }
+  async function answer(id, yes, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api.answerOffer(id, yes);
+      if (r && r.fehler) toast(r.fehler, 'err'); else toast(yes ? 'Getauscht ✓ – schau in deine Sammlung' : 'Abgelehnt.');
+    } catch (e) { toast(errMsg(e), 'err'); }
+    load();
+  }
+
+  // ---------- Neues Angebot: 1. Spieler ----------
+  function pickPlayer() {
+    window.scrollTo(0, 0);
+    app.innerHTML = `<button class="btn-text back" id="back">← Zurück</button>
+      <section class="sec"><h1 class="disp">Mit wem?</h1>
+        <label class="field">Spielername<input id="pq" autocomplete="off" placeholder="z. B. Leif" maxlength="16"></label>
+        <div class="pick-list" id="plist"><div class="spinner"></div></div></section>`;
+    app.querySelector('#back').onclick = load;
+    const box = app.querySelector('#plist'), q = app.querySelector('#pq');
+    let t = null;
+    const search = async () => {
+      try {
+        const list = (await api.findPlayers(q.value.trim())).filter((p) => p.name.toLowerCase() !== me.name.toLowerCase());
+        box.innerHTML = list.length ? list.map((p) => `<button data-pn="${esc(p.name)}"><span class="thumb" style="background:var(--marker)">${esc(p.name[0].toUpperCase())}</span>
+          <span><b>${esc(p.name)}</b><br><span class="small muted">${p.figuren} ${p.figuren === 1 ? 'Figur' : 'Figuren'}</span></span></button>`).join('')
+          : '<p class="small muted" style="margin:0">Niemand gefunden.</p>';
+        box.querySelectorAll('[data-pn]').forEach((b) => b.onclick = () => offerForm(b.dataset.pn, []));
+      } catch (e) { box.innerHTML = `<p class="warn">${esc(errMsg(e))}</p>`; }
+    };
+    q.oninput = () => { clearTimeout(t); t = setTimeout(search, 200); };
+    search(); q.focus();
+  }
+
+  // ---------- Neues Angebot: 2. Figuren wählen ----------
+  async function offerForm(name, preselect) {
+    window.scrollTo(0, 0);
+    app.innerHTML = '<div class="spinner" aria-label="Lädt"></div>';
+    let theirs = null, mine = [];
+    try { [theirs, mine] = await Promise.all([api.playerCollection(name), api.myCollection()]); }
+    catch (e) { app.innerHTML = `<div class="card">Gerade nicht erreichbar: ${esc(errMsg(e))}</div>`; return; }
+    if (!theirs) { toast(`Einen Spieler „${name}“ gibt es nicht.`, 'err'); return pickPlayer(); }
+    if (theirs.name.toLowerCase() === me.name.toLowerCase()) { toast('Mit dir selbst kannst du nicht tauschen.', 'err'); return pickPlayer(); }
+    await withImg(theirs.figuren); await withImg(mine);
+    const want = new Set(preselect.filter((p) => theirs.figuren.some((f) => f.public_id === p))), give = new Set();
+    const grid = (list, set, key) => list.length ? `<div class="pickgrid">${list.map((f) => `<button class="pf" data-${key}="${esc(f.public_id)}" aria-pressed="${set.has(f.public_id)}">
+        <span class="tick" aria-hidden="true">${set.has(f.public_id) ? '✓' : '+'}</span>
+        <span class="pic ${f._img.url && !f._img.own && f._img.transparent ? 'stdbg' : 'hatch'}">${pic(f)}</span>
+        <b>${esc(fname(f))}${f.starter ? ' ⭐' : ''}</b><small>LV ${f.level} · ${esc(tname(f.type_id))}</small></button>`).join('')}</div>`
+      : '<p class="small muted" style="margin:0">Keine Figuren.</p>';
+    const draw = () => {
+      const msg = app.querySelector('#msg') ? app.querySelector('#msg').value : '';
+      const n = (s) => s.size === 1 ? '1 Figur' : s.size + ' Figuren';
+      const sum = !want.size && !give.size ? 'Tippe Figuren an, die du haben oder geben möchtest.'
+        : !want.size ? `Du verschenkst ${n(give)} an ${esc(theirs.name)}.`
+        : !give.size ? `Du wünschst dir ${n(want)} – ohne Gegenleistung.`
+        : `Du gibst ${n(give)} und bekommst ${n(want)}.`;
+      app.innerHTML = `<button class="btn-text back" id="back">← Anderer Spieler</button>
+        <section class="sec"><h1 class="disp">Angebot an ${esc(theirs.name)}</h1></section>
+        <section class="sec"><h2>Das wünschst du dir</h2><span class="small muted">aus der Sammlung von ${esc(theirs.name)}</span>${grid(theirs.figuren, want, 'w')}</section>
+        <section class="sec"><h2>Das gibst du</h2><span class="small muted">aus deiner Sammlung – nur geben heißt verschenken</span>${grid(mine, give, 'g')}</section>
+        <label class="field">Nachricht (optional)<textarea id="msg" maxlength="200" placeholder="z. B. Tauschen wir beim nächsten Treffen?">${esc(msg)}</textarea></label>
+        <div class="sticky"><p class="summary">${sum}</p><button class="btn-main" id="send" ${want.size + give.size ? '' : 'disabled'}>ANGEBOT SCHICKEN</button></div>`;
+      app.querySelector('#back').onclick = pickPlayer;
+      const toggle = (set, id) => { const y = window.scrollY; set.has(id) ? set.delete(id) : set.size >= 5 ? toast('Höchstens 5 Figuren je Seite.', 'err') : set.add(id); draw(); window.scrollTo(0, y); };
+      app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => toggle(want, b.dataset.w));
+      app.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => toggle(give, b.dataset.g));
+      app.querySelector('#send').onclick = async (ev) => {
+        ev.target.disabled = true;
+        try { await api.createOffer(theirs.name, [...give], [...want], app.querySelector('#msg').value); toast(`Angebot an ${theirs.name} geschickt ✓`); load(); }
+        catch (e) { ev.target.disabled = false; toast(missing009(e) ? 'Der SQL-Nachtrag 013 fehlt noch in Supabase.' : errMsg(e), 'err'); }
+      };
+    };
+    draw();
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

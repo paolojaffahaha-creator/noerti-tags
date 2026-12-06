@@ -151,3 +151,35 @@ img.sil { object-fit: contain !important; padding: 8%; filter: brightness(0) !im
 /* Kopfzeile bleibt einzeilig, auch mit Installier-Knopf auf schmalen Handys */
 .top .logo, .navr .pill { white-space: nowrap; }
 @media (max-width: 400px) { .top { gap: 8px; } .navr { gap: 6px; } .top .logo { font-size: 16px; } .navr .pill:not(.qpill) { padding: 4px 10px; } }
+
+/* ---------- Kopfzeile: gelbes Logo mit Menü (common.js → menuBauen) ---------- */
+.menu-wrap { position: relative; flex: 0 1 auto; min-width: 0; }
+.logo-btn { display: inline-flex; align-items: center; gap: 10px; font: 400 23px/1 var(--disp); color: var(--ink); background: var(--marker);
+  border: 3px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--ink); padding: 8px 12px 9px 10px; cursor: pointer; white-space: nowrap; position: relative; }
+.logo-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.logo-btn[aria-expanded="true"] { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.burger { display: inline-flex; flex-direction: column; gap: 4px; }
+.burger i { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--ink); transition: transform .2s, opacity .2s; }
+.logo-btn[aria-expanded="true"] .burger i:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.logo-btn[aria-expanded="true"] .burger i:nth-child(2) { opacity: 0; }
+.logo-btn[aria-expanded="true"] .burger i:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.mbadge { font: 700 12px/1 var(--body); color: var(--white); background: var(--err); border: 2px solid var(--ink); border-radius: 99px; min-width: 22px; padding: 3px 5px; text-align: center; }
+.logo-btn .mbadge { position: absolute; top: -10px; right: -10px; }
+.menu { position: absolute; z-index: 25; top: calc(100% + 10px); left: 0; width: min(300px, calc(100vw - 32px)); background: var(--white);
+  border: 3px solid var(--ink); border-radius: 14px; box-shadow: 5px 5px 0 var(--ink); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.menu[hidden] { display: none; }
+.menu a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: var(--ink); min-height: 52px; }
+.menu a:hover, .menu a:focus-visible { background: #FFF6D1; }
+.menu a[aria-current="page"] { background: var(--marker); }
+.menu .mi { font-size: 20px; width: 30px; text-align: center; }
+.menu b { display: block; font: 400 17px var(--disp); }
+.menu small { display: block; font-size: 12.5px; color: var(--muted); }
+.menu a .mbadge { margin-left: auto; }
+@media (max-width: 400px) { .logo-btn { font-size: 20px; gap: 8px; padding: 7px 10px 8px 9px; } .burger i { width: 18px; } }
+@media (prefers-reduced-motion: reduce) { .burger i { transition: none; } }
+
+/* ---------- Hinweis: Mails im Spam-Ordner ---------- */
+.spam-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; background: #FFF6D1; border: 2px solid var(--ink); border-radius: 10px; padding: 7px 10px; }
+.spam-note > span:first-child { font-size: 17px; line-height: 1.1; }
+.spam-big { display: flex; flex-direction: column; gap: 4px; background: var(--marker); border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; box-shadow: 4px 4px 0 var(--ink); }
+.spam-big > b { font: 400 18px var(--disp); }

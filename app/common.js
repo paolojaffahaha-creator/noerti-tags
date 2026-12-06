@@ -115,6 +115,15 @@
       updateFigure: (s, nick, bio, images) => rpc('update_figure', { p_serial: s, p_nickname: nick, p_bio: bio, p_images: images }),
       myCollection: () => rpc('my_collection'),
       myTradedAway: () => rpc('my_traded_away'),
+      // Tauschangebote (Nachtrag 013) – Figuren immer per öffentlicher ID
+      createOffer: (to, give, want, msg) => rpc('create_offer', { p_to: to, p_give: give, p_want: want, p_message: msg || null }),
+      myOffers: () => rpc('my_offers'),
+      answerOffer: (id, accept) => rpc('answer_offer', { p_id: id, p_accept: !!accept }),
+      cancelOffer: (id) => rpc('cancel_offer', { p_id: id }),
+      async offerCount() {   // ohne Sitzung nichts anlegen, einfach 0
+        const c = await sb(); const { data: { session } } = await c.auth.getSession();
+        return session ? rpc('offer_count') : 0;
+      },
       async upload(pid, file, blob) {
         const { error } = await (await sb()).storage.from('figuren-bilder')
           .upload(`${pid}/${file}`, blob, { upsert: true, contentType: blob.type, cacheControl: '60' });
@@ -467,6 +476,7 @@
         RRRRRRRR: { serial: 'RRRRRRRR', public_id: 'p-r', type_id: '006', owner: 'ronja', nickname: null, bio: '', images: [], xp: 220, level: 4, wins: 2, losses: 1, opponents: 2, owner_since: '2026-11-16T10:00:00Z' },
         SSSSSSSS: { serial: 'SSSSSSSS', public_id: 'p-s', type_id: '002', owner: 'ronja', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' }
       }, blobs: {},
+      offers: [{ id: 1, from: 'mo', to: 'me', give: ['EEEEEEEE'], want: ['DDDDDDDD'], message: 'Schnecki gegen meinen Neuen?', status: 'offen', created_at: '2026-12-05T17:00:00Z' }],
       // Beispiel-Kämpfe fürs Freundebuch
       kaempfe: [
         { at: '2026-11-14T18:00:00Z', winner: 'A', A: ['AAAAAAAA'], B: ['BBBBBBBB'] },
@@ -488,6 +498,11 @@
     const lvOf = (xp) => { let l = 1; while (l < 20 && xp >= xpFuer(l + 1)) l++; return l; };
     const ownerKey = (s, name) => { const k = (name || '').trim().toLowerCase(); if (s.me && s.me.name && s.me.name.toLowerCase() === k) return 'me'; return Object.keys(s.names).find((x) => s.names[x].toLowerCase() === k) || null; };
     const fail = (m) => { throw new Error(m); };
+    const nameOf = (s, k) => (k === 'me' ? s.me && s.me.name : s.names[k]);
+    const mockOffer = (s, o) => ({ id: o.id, status: o.status, message: o.message, created_at: o.created_at, decided_at: o.decided_at || null,
+      eingehend: o.to === 'me', von: nameOf(s, o.from), an: nameOf(s, o.to),
+      give: o.give.map((x) => view(s, s.figures[x])), want: o.want.map((x) => view(s, s.figures[x])),
+      gueltig: o.give.every((x) => s.figures[x].owner === o.from) && o.want.every((x) => s.figures[x].owner === o.to) });
     const self = {
       async getFigure(serial) { await wait(); const s = load(); const f = s.figures[serial.toUpperCase()]; return f ? view(s, f) : null; },
       async me() { const s = load(); return s.me ? { ...s.me } : null; },
@@ -519,7 +534,38 @@
           .map((f) => ({ ...view(s, f), serial: f.serial, traded_in: s.log.some((l) => l.serial === f.serial && l.from) }))
           .sort((a, b) => b.level - a.level || b.xp - a.xp);
       },
-      async myTradedAway() { return []; },
+      async myTradedAway() { const s = load(); return s.log.filter((l) => l.from === 'me' && s.figures[l.serial].owner !== 'me')
+        .map((l) => { const f = s.figures[l.serial]; return { type_id: f.type_id, nickname: f.nickname, level: f.level, new_owner: view(s, f).owner_name, at: l.at }; }); },
+      // Tauschangebote in der Attrappe (eins von Mo wartet schon)
+      async createOffer(to, give, want, msg) {
+        await wait(); const s = load(); if (!s.me || !s.me.name) fail('Erst einen Spielernamen wählen');
+        const o = ownerKey(s, to); if (!o) fail(`Einen Spieler „${to}“ gibt es nicht`); if (o === 'me') fail('Mit dir selbst kannst du nicht tauschen');
+        if (!give.length && !want.length) fail('Wähle mindestens eine Figur');
+        const ser = (pid, own) => { const f = Object.values(s.figures).find((x) => x.public_id === pid && x.owner === own); return f && f.serial; };
+        const g = give.map((p) => ser(p, 'me')), w = want.map((p) => ser(p, o));
+        if (g.some((x) => !x)) fail('Du kannst nur Figuren aus deiner Sammlung anbieten');
+        if (w.some((x) => !x)) fail('Gewünschte Figuren gehören nicht (mehr) zu dieser Sammlung');
+        const off = { id: Date.now(), from: 'me', to: o, give: g, want: w, message: (msg || '').trim() || null, status: 'offen', created_at: new Date().toISOString() };
+        (s.offers ||= []).push(off); save(s); return mockOffer(s, off);
+      },
+      async myOffers() { await wait(); const s = load(); if (!s.me) return [];
+        return (s.offers || []).filter((o) => o.from === 'me' || o.to === 'me').map((o) => mockOffer(s, o))
+          .sort((a, b) => (b.status === 'offen') - (a.status === 'offen') || String(b.decided_at || b.created_at).localeCompare(String(a.decided_at || a.created_at))); },
+      async offerCount() { const s = load(); return s.me ? (s.offers || []).filter((o) => o.to === 'me' && o.status === 'offen').length : 0; },
+      async answerOffer(id, accept) {
+        await wait(); const s = load(), o = (s.offers || []).find((x) => x.id === id && x.to === 'me'); if (!o) fail('Angebot nicht gefunden');
+        if (o.status !== 'offen') fail('Das Angebot ist nicht mehr offen');
+        o.decided_at = new Date().toISOString();
+        if (!accept) { o.status = 'abgelehnt'; save(s); return mockOffer(s, o); }
+        if (!mockOffer(s, o).gueltig) { o.status = 'ungueltig'; save(s); return { ...mockOffer(s, o), fehler: 'Geht nicht mehr: eine der Figuren hat inzwischen den Besitzer gewechselt' }; }
+        const move = (serial, from, to) => { const f = s.figures[serial]; s.log.push({ serial, from, to, at: o.decided_at }); f.owner = to; f.owner_since = o.decided_at; };
+        o.give.forEach((x) => move(x, o.from, o.to)); o.want.forEach((x) => move(x, o.to, o.from)); o.status = 'angenommen';
+        const moved = [...o.give, ...o.want];
+        for (const x of s.offers) if (x !== o && x.status === 'offen' && [...x.give, ...x.want].some((y) => moved.includes(y))) { x.status = 'ungueltig'; x.decided_at = o.decided_at; }
+        save(s); return mockOffer(s, o);
+      },
+      async cancelOffer(id) { await wait(); const s = load(), o = (s.offers || []).find((x) => x.id === id && x.from === 'me' && x.status === 'offen');
+        if (!o) fail('Angebot nicht gefunden oder nicht mehr offen'); o.status = 'zurueckgezogen'; o.decided_at = new Date().toISOString(); save(s); return mockOffer(s, o); },
       async myProfile() { const s = load(); if (!s.me) return null; const st = (s.starter || {}).me;
         return { name: s.me.name, starter: st ? s.figures[st].public_id : null, starter_waehlen: !st && Object.values(s.figures).some((x) => x.owner === 'me') }; },
       async chooseStarter(pid) {
@@ -702,5 +748,52 @@
   const LIVE_TTL = 2 * 3600 * 1000;      // so lange gilt ein Scan als „live“ (doppelte XP, Freundebuch)
   const isLive = (e) => !!(e && e.live && e.serial && Date.now() - (e.liveAt || 0) < LIVE_TTL);
 
-  window.Noerti = { ROOT, MOCK, api, config, types, esc, klasseChip, levelInfo, xpFuer, fmtDate, toast, sheet, closeSheet, errMsg, shrinkImage, gameData, gameDataVersion, ringPlan, lobby, isLive, LIVE_TTL, stdImages, figImage };
+  // ---------- E-Mails: Hinweis auf den Spam-Ordner ----------
+  // Die Mails kommen von „NörtiGang“ über eine Gmail-Adresse (ohne eigene Domain) und landen oft im Spam.
+  const SPAM_TEXT = 'Keine Mail da? Schau im <b>Spam-</b> bzw. <b>Werbung-Ordner</b> nach – die Mails von <b>NörtiGang</b> landen oft dort.';
+  const spamHinweis = (extra) => `<p class="spam-note" role="note"><span aria-hidden="true">📬</span><span>${SPAM_TEXT}${extra ? ' ' + extra : ''}</span></p>`;
+  // Nach dem Abschicken: Fenster statt kurzer Meldung, damit niemand den Hinweis übersieht
+  function mailGesendet(email, was) {
+    sheet(`<h2>Mail ist unterwegs 📬</h2>
+      <p>${esc(was)}${email ? ` an <b>${esc(email)}</b>` : ''}. Tippe in der Mail auf den Link.</p>
+      <div class="spam-big"><b>Wichtig: Spam-Ordner prüfen!</b><span>Die Mail von <b>NörtiGang</b> landet oft im <b>Spam</b> oder unter <b>Werbung</b>. Markiere sie dort als „Kein Spam“, dann kommen die nächsten richtig an. Es kann auch 1–2 Minuten dauern.</span></div>
+      <button class="btn-main" id="mailok">ALLES KLAR</button>`, (el) => { el.querySelector('#mailok').onclick = closeSheet; });
+  }
+
+  // ---------- Kopfzeile: gelbes Logo mit Menü ----------
+  const MENU = [
+    { href: 'arena/', icon: '⚔️', text: 'Arena', sub: 'Kampf starten' },
+    { href: 'liga/', icon: '🏟️', text: 'Liga', sub: 'Online-Saison & Tabelle' },
+    { href: 'sammlung/', icon: '🗂️', text: 'Meine Sammlung', sub: 'Deine Figuren' },
+    { href: 'tausch/', icon: '🤝', text: 'Tauschen', sub: 'Angebote machen & annehmen', badge: true },
+    { href: 'bestenliste/', icon: '🏆', text: 'Bestenliste', sub: 'Die stärksten Figuren' },
+    { href: 'anleitung/', icon: '❓', text: "So geht's", sub: 'Spielanleitung' }
+  ];
+  function menuBauen() {
+    const head = document.querySelector('header.top'), logo = head && head.querySelector('a.logo');
+    if (!logo || !head.querySelector('.navr')) return;     // Werkstatt (Admin) behält ihre eigene Kopfzeile
+    const here = location.href.replace(/[?#].*$/, ''), titel = logo.textContent.trim() || 'NÖRTI ARENA';   // Liga-Seite: „NÖRTI LIGA“
+    const wrap = document.createElement('div'); wrap.className = 'menu-wrap';
+    wrap.innerHTML = `<button class="logo-btn" type="button" aria-expanded="false" aria-controls="hauptmenu" aria-label="Menü öffnen">
+        <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="logo-txt">${esc(titel)}</span><span class="mbadge" hidden></span></button>
+      <nav class="menu" id="hauptmenu" hidden aria-label="Hauptmenü">${MENU.map((m) => {
+        const url = ROOT + m.href, cur = here === url || here === url + 'index.html';
+        return `<a href="${url}"${cur ? ' aria-current="page"' : ''}><span class="mi" aria-hidden="true">${m.icon}</span><span><b>${m.text}</b><small>${m.sub}</small></span>${m.badge ? '<span class="mbadge" hidden></span>' : ''}</a>`;
+      }).join('')}</nav>`;
+    logo.replaceWith(wrap);
+    const btn = wrap.querySelector('.logo-btn'), nav = wrap.querySelector('.menu');
+    const setOpen = (o) => { nav.hidden = !o; btn.setAttribute('aria-expanded', String(o)); btn.setAttribute('aria-label', o ? 'Menü schließen' : 'Menü öffnen'); };
+    btn.onclick = (e) => { e.stopPropagation(); setOpen(nav.hidden); if (!nav.hidden) nav.querySelector('a').focus(); };
+    document.addEventListener('click', (e) => { if (!nav.hidden && !wrap.contains(e.target)) setOpen(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !nav.hidden) { setOpen(false); btn.focus(); } });
+    // Neue Tauschangebote als Zahl am Menü
+    Promise.resolve().then(() => api.offerCount()).then((n) => {
+      if (!n) return;
+      wrap.querySelectorAll('.mbadge').forEach((b) => { b.hidden = false; b.textContent = n > 9 ? '9+' : String(n); });
+      btn.setAttribute('aria-label', `Menü öffnen (${n} neue Tauschangebote)`);
+    }).catch(() => {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menuBauen); else menuBauen();
+
+  window.Noerti = { ROOT, MOCK, api, config, types, esc, klasseChip, levelInfo, xpFuer, fmtDate, toast, sheet, closeSheet, errMsg, shrinkImage, gameData, gameDataVersion, ringPlan, lobby, isLive, LIVE_TTL, stdImages, figImage, spamHinweis, mailGesendet };
 })();
