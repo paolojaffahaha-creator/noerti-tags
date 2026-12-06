@@ -96,7 +96,7 @@
       setName: (n) => rpc('set_display_name', { p_name: n }),
       myProfile: () => rpc('my_profile'),
       chooseStarter: (pid) => rpc('choose_starter', { p_public_id: pid }),
-      findPlayers: (q) => rpc('find_players', { p_q: q || '', p_limit: 10 }),
+      findPlayers: (q, n) => rpc('find_players', { p_q: q || '', p_limit: n || 10 }),
       playerCollection: (name) => rpc('player_collection', { p_name: name }),
       // Anmelden mit Name + PIN über die Edge Function name-login (die E-Mail bleibt auf dem Server)
       async loginName(name, pin) {
@@ -188,6 +188,7 @@
       ligaPlayoffs: (s, pin) => rpc('liga_playoffs_starten', { p_saison: s, p_pin: pin }),
       ligaWerten: (p, w, pin) => rpc('liga_werten', { p_paarung: p, p_winner: w, p_pin: pin }),
       ligaRaus: (s, name, pin) => rpc('liga_spieler_raus', { p_saison: s, p_name: name, p_pin: pin }),
+      ligaRein: (s, name, pin) => rpc('liga_spieler_rein', { p_saison: s, p_name: name, p_pin: pin }),   // Nachtrag 012
       // Anpfiff (Nachtrag 011)
       ligaSaisonAnpfiff: (x, pin) => rpc('liga_saison_anpfiff', { p_name: x.name, p_anpfiff: x.anpfiff, p_pin: pin, p_team: x.team || 2 }),
       ligaAnpfiffSetzen: (s, t, pin) => rpc('liga_anpfiff_setzen', { p_saison: s, p_anpfiff: t, p_pin: pin }),
@@ -305,13 +306,18 @@
         regular_offen: s.liga.paarungen.filter((p) => p.saison === x.id && p.phase === 'regular' && !p.wertung).length };
     }
     const fertige = (d) => d.zuege.filter((z) => z.A && z.B).length;
+    const figZahl = (s, k) => Object.values(s.figures).filter((f) => f.owner === k).length;
+    const saisonN = (s, d) => { const p = s.liga.paarungen.find((x) => x.id === d.paarung); return (s.liga.saisons.find((y) => y.id === p.saison) || {}).team_groesse || 2; };
+    // Nachtrag 012: höchstens so viele, wie jeder der beiden besitzt; steht fest, sobald einer aufgestellt hat
+    const teamN = (s, d) => { if (d.team_A || d.team_B || ['kampf', 'fertig'].includes(d.status)) return d.n;
+      const n = Math.max(1, Math.min(saisonN(s, d), figZahl(s, 'me'), figZahl(s, d.gegner))); if (d.status === 'aufstellung') d.n = n; return n; };
     const teamJson = (s, k, n) => Object.values(s.figures).filter((f) => f.owner === k).sort((a, b) => b.level - a.level || b.xp - a.xp).slice(0, n);
     const figJson = (s, f) => ({ public_id: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {}, nickname: f.nickname, starter: !!(f.owner && (s.starter || {})[f.owner] === f.serial) });
     function gegnerSpielt(s, d) {    // Testmodus: der Gegner stimmt ab, stellt auf und wählt nach kurzer Bedenkzeit
       const opp = d.side === 'A' ? 'B' : 'A', now = Date.now();
       if (d.status === 'abstimmung' && d['modus_' + opp] == null && now - d.created > 1500) d['modus_' + opp] = 0;
       if (d.status === 'abstimmung' && d.modus_A != null && d.modus_B != null) { d.modus = Math.max(d.modus_A, d.modus_B); d.status = 'aufstellung'; d.since = now; }
-      if (d.status === 'aufstellung' && !d['team_' + opp] && now - d.since > 2500) d['team_' + opp] = teamJson(s, d.gegner, d.n).map((f) => f.serial);
+      if (d.status === 'aufstellung' && !d['team_' + opp] && now - d.since > 2500) d['team_' + opp] = teamJson(s, d.gegner, teamN(s, d)).map((f) => f.serial);
       if (d.status === 'aufstellung' && d.team_A && d.team_B) {
         d.frische = {}; d.snap = {};    // Schnappschuss wie in der Datenbank: Level/Wahlen beim Aufstellen, nicht die von nach dem Kampf
         for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial]; const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
@@ -334,7 +340,8 @@
       const team = (side) => (d['team_' + side] || null) && d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined }));
       const fristS = d.modus === 0 ? 90 : 1800;
       return { id: d.id, paarung: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, side: d.side, namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) },
-        status: d.status, seed: null, game_version: d.game_version, team_groesse: d.n, modus: d.modus ?? null,
+        status: d.status, seed: null, game_version: d.game_version, team_groesse: teamN(s, d), team_saison: saisonN(s, d),
+        nur_einer: teamN(s, d) < saisonN(s, d) ? ['me', d.gegner].filter((k) => figZahl(s, k) < saisonN(s, d)).map((k) => nameOf(s, k)) : null, modus: d.modus ?? null,
         modus_ich: d['modus_' + d.side] ?? null, modus_gegner_da: d['modus_' + opp] != null, modus_gegner: d.modus != null ? d['modus_' + opp] : null,
         team: { [d.side]: team(d.side), [opp]: ['kampf', 'fertig'].includes(d.status) ? team(opp) : null }, gegner_aufgestellt: !!d['team_' + opp],
         auswahl: ['abstimmung', 'aufstellung'].includes(d.status) ? Object.values(s.figures).filter((f) => f.owner === 'me').sort((a, b) => b.level - a.level)
@@ -377,7 +384,7 @@
       async ligaModus(id, m) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'abstimmung') fail('Die Abstimmung ist schon vorbei');
         d['modus_' + d.side] = m; d.created = Math.min(d.created, Date.now() - 1000); const r = stand(s, d); save(s); return r; },
       async ligaAufstellung(id, ids) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'aufstellung') fail('Gerade ist keine Aufstellung dran');
-        if (ids.length !== d.n || new Set(ids).size !== d.n) fail(`Bitte genau ${d.n} verschiedene Nörtis wählen`);
+        const n = teamN(s, d); if (ids.length !== n || new Set(ids).size !== n) fail(`Bitte genau ${n} verschiedene Nörtis wählen`);
         const fs = ids.map((pid) => Object.values(s.figures).find((f) => f.public_id === pid && f.owner === 'me')); if (fs.some((f) => !f)) fail('Nur Nörtis aus deiner Sammlung');
         d['team_' + d.side] = fs.map((f) => f.serial); d.since = Date.now() - 1500; const r = stand(s, d); save(s); return r; },
       async ligaZug(id, runde, wahl) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
@@ -416,6 +423,19 @@
       async ligaWerten(pid, w, p) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
         if (q.wertung === 'kampf') fail('Schon gespielt'); Object.assign(q, { winner: w, wertung: w ? 'kampflos' : 'ausgefallen', lp_a: null, lp_b: null, gespielt_at: Date.now() });
         serieCheck(s, q); save(s); return { ok: true }; },
+      async ligaRein(sid, name, p) { await wait(); pin(p); const s = L(), x = s.liga.saisons.find((y) => y.id === sid) || fail('Saison nicht gefunden');
+        const k = name && String(name).trim().toLowerCase() === nameOf(s, 'me').toLowerCase() ? 'me' : Object.keys(s.names).find((q) => s.names[q].toLowerCase() === String(name || '').trim().toLowerCase());
+        if (!k) fail('Keinen Spieler mit diesem Namen gefunden');
+        const T = (s.liga.teilnehmer[sid] ||= []), t = T.find((y) => y.k === k); if (t && !t.ausgestiegen) fail(`${nameOf(s, k)} ist schon dabei`);
+        if (['playoffs', 'fertig'].includes(x.status)) fail('In den Play-offs kann niemand mehr dazukommen');
+        let neu = false;
+        if (x.status === 'regular') {
+          if (s.liga.paarungen.some((q) => q.saison === sid && (q.wertung || (q.duell && ['kampf', 'fertig'].includes((s.liga.duelle[q.duell] || {}).status))))) fail('Es wurde schon gekämpft – nachmelden geht nur bis zum ersten Kampf');
+          s.liga.paarungen = s.liga.paarungen.filter((q) => q.saison !== sid); T.forEach((y) => { y.gruppe = null; y.gesehen = false; });
+          Object.assign(x, { status: 'anmeldung', ziehung: null, wochen: null }); neu = true;
+        }
+        if (t) Object.assign(t, { ausgestiegen: false, gruppe: null }); else T.push({ k, gruppe: null, ausgestiegen: false, gesehen: false });
+        if (neu) starten(s, x); save(s); return { ok: true, name: nameOf(s, k), neu_ausgelost: neu, saison: saisonJson(s, x) }; },
       async ligaRaus(sid, name, p) { await wait(); pin(p); const s = L(), t = s.liga.teilnehmer[sid].find((x) => nameOf(s, x.k).toLowerCase() === String(name).toLowerCase()) || fail('Kein Teilnehmer mit diesem Namen');
         t.ausgestiegen = true; s.liga.paarungen = s.liga.paarungen.filter((q) => !(q.saison === sid && (q.a === t.k || q.b === t.k) && !q.wertung && !q.duell)); save(s); return { ok: true }; }
     };
@@ -441,7 +461,7 @@
         LLLLLLLL: { serial: 'LLLLLLLL', public_id: 'p-l', type_id: '007', owner: 'jojo', nickname: null, bio: '', images: [], xp: 220, level: 4, wins: 2, losses: 1, opponents: 2, owner_since: '2026-11-15T10:00:00Z' },
         MMMMMMMM: { serial: 'MMMMMMMM', public_id: 'p-m', type_id: '009', owner: 'jojo', nickname: null, bio: '', images: [], xp: 150, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
         NNNNNNNN: { serial: 'NNNNNNNN', public_id: 'p-n', type_id: '004', owner: 'tami', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
-        OOOOOOOO: { serial: 'OOOOOOOO', public_id: 'p-o', type_id: '001', owner: 'tami', nickname: null, bio: '', images: [], xp: 40, level: 2, wins: 0, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
+        OOOOOOOO: { serial: 'OOOOOOOO', public_id: 'p-o', type_id: '001', owner: 'kalle', nickname: null, bio: '', images: [], xp: 40, level: 2, wins: 0, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
         PPPPPPPP: { serial: 'PPPPPPPP', public_id: 'p-p', type_id: '003', owner: 'kalle', nickname: null, bio: '', images: [], xp: 150, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
         QQQQQQQQ: { serial: 'QQQQQQQQ', public_id: 'p-q', type_id: '005', owner: 'kalle', nickname: null, bio: '', images: [], xp: 90, level: 3, wins: 1, losses: 1, opponents: 1, owner_since: '2026-11-16T10:00:00Z' },
         RRRRRRRR: { serial: 'RRRRRRRR', public_id: 'p-r', type_id: '006', owner: 'ronja', nickname: null, bio: '', images: [], xp: 220, level: 4, wins: 2, losses: 1, opponents: 2, owner_since: '2026-11-16T10:00:00Z' },

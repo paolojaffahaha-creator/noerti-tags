@@ -117,6 +117,8 @@
   let poll = null, me = null, U = null, sid = null, cdTimer = null;
   const stop = () => { clearInterval(poll); poll = null; clearInterval(cdTimer); cdTimer = null; };
   // Anpfiff (Nachtrag 011): Countdown bis zum Start; bei 0 neu laden → die Saison startet, die Eröffnung kommt
+  // Nachtrag 012: Standard ist die Teamgröße der Saison; wer nur einen Nörti hat, spielt sein Duell 1 gegen 1
+  const teamText = (n) => `<b>${n} gegen ${n}</b>${n > 1 ? ' (wer nur einen Nörti hat, spielt 1 gegen 1)' : ''}`;
   const anpfiffText = (s) => s.anpfiff ? `${wd(s.anpfiff)} Uhr` : day(s.start);
   const cdHtml = (s) => s.anpfiff && new Date(s.anpfiff) > new Date() ? '<div class="cd" id="cd" aria-label="Countdown bis zum Anpfiff"></div>' : '';
   function countdown(s, onZero) {
@@ -195,7 +197,7 @@
       const vorbei = s.anpfiff && new Date(s.anpfiff) <= new Date();
       body = `<section class="card actions"><h2>${s.anpfiff ? 'Anpfiff ' + anpfiffText(s) : 'Anmeldung läuft'}</h2>
         ${cdHtml(s)}
-        <p style="margin:0">${s.anpfiff ? 'Anmelden geht bis zum Anpfiff.' : `Start: <b>${day(s.start)}</b>${s.anmeldeschluss ? ` · anmelden bis <b>${day(s.anmeldeschluss)}</b>` : ''}`} Gekämpft wird <b>${s.team_groesse} gegen ${s.team_groesse}</b>, jede Woche 2 Kämpfe gegen 2 verschiedene Gegner.</p>
+        <p style="margin:0">${s.anpfiff ? 'Anmelden geht bis zum Anpfiff.' : `Start: <b>${day(s.start)}</b>${s.anmeldeschluss ? ` · anmelden bis <b>${day(s.anmeldeschluss)}</b>` : ''}`} Gekämpft wird ${teamText(s.team_groesse)}, jede Woche 2 Kämpfe gegen 2 verschiedene Gegner.</p>
         ${vorbei ? '<p class="note">Der Anpfiff ist vorbei – die Saison startet, sobald mindestens 2 Spieler dabei sind.</p>'
           : U.ich.dabei ? `<p class="note">✓ Du bist dabei. ${s.anpfiff ? 'Zum Anpfiff werden die Gruppen am Glücksrad ausgelost – schau rein!' : 'Die Gruppen werden zum Start ausgelost.'}</p>` : `<button class="btn-main" id="join">MITMACHEN</button>`}
         <b>Dabei (${U.teilnehmer.filter((t) => !t.ausgestiegen).length})</b>
@@ -257,7 +259,7 @@
   }
 
   // ---------- Eröffnung zum Anpfiff (einmal pro Spieler; nochmal über den Spielplan) ----------
-  const EKEY = () => `noerti-liga-eroeffnung-${U.saison.id}-${U.saison.anpfiff || U.saison.start}`;
+  const EKEY = () => `noerti-liga-eroeffnung-${U.saison.id}-${U.saison.anpfiff || U.saison.start}-${(U.ziehung || []).map((z) => z.name).join('|')}`;
   const eroeffnungFaellig = () => {
     const s = U.saison; if (!s || s.status !== 'regular' || !U.ich.dabei || !(U.ziehung || []).length || !window.LigaEroeffnung) return false;
     let lokal = false; try { lokal = !!localStorage.getItem(EKEY()); } catch {}
@@ -332,14 +334,18 @@
     catch (e) { if (quiet) return; app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="#start">Zur Übersicht</a></div>`; return; }
     if (['kampf', 'fertig'].includes(st.status)) { stop(); location.href = '../arena/?duell=' + encodeURIComponent(id) + (Noerti.MOCK ? '&mock=1' : ''); return; }
     const opp = st.namen[st.side === 'A' ? 'B' : 'A'];
-    const key = JSON.stringify([st.status, st.modus_ich, st.modus_gegner_da, st.gegner_aufgestellt, !!st.team[st.side]]);
+    const key = JSON.stringify([st.status, st.modus_ich, st.modus_gegner_da, st.gegner_aufgestellt, !!st.team[st.side], st.team_groesse]);
     if (quiet && app.dataset.key === key) return;
     app.dataset.key = key;
     const kopf = `<div class="shead"><span class="small muted">${st.phase === 'regular' ? `Woche ${st.woche}` : `${PHASE[st.phase]} · Spiel ${st.nr}`} · bis ${wd(st.paarung_frist)} Uhr</span>
       <h1>GEGEN ${esc(opp.toUpperCase())}</h1></div>`;
+    const soloWer = (st.nur_einer || []).map((x) => (x === me.name ? 'du' : esc(x)));
+    const soloAnz = st.team_groesse === 1 ? 'einen Nörti' : st.team_groesse + ' Nörtis';
+    const solo = st.team_saison && st.team_groesse < st.team_saison && !st.team[st.side]
+      ? `<p class="note">👤 Dieses Duell ist <b>${st.team_groesse} gegen ${st.team_groesse}</b>: ${soloWer.join(' und ') || 'einer von euch'} ${soloWer.length > 1 ? 'habt' : soloWer[0] === 'du' ? 'hast' : 'hat'} erst ${soloAnz}. Kommt vor der Aufstellung noch einer dazu, wird es ${st.team_saison} gegen ${st.team_saison}.</p>` : '';
     if (st.status === 'abstimmung') {
       app.innerHTML = `${kopf}<div class="tabs"><span class="stat">① MODUS</span><span class="small muted">② Aufstellung · ③ Kampf</span></div>
-        <section class="actions" style="gap:10px"><h2>Wie wollt ihr spielen?</h2>
+        ${solo}<section class="actions" style="gap:10px"><h2>Wie wollt ihr spielen?</h2>
         <p class="small muted" style="margin:0">Beide stimmen ab, ${esc(opp)} sieht deine Wahl nicht. Gespielt wird die <b>langsamere</b> Wahl – live nur, wenn beide live wollen.</p>
         ${MODI.map((m, i) => `<button class="choice-card" data-m="${i}" aria-pressed="${st.modus_ich === i}"><b>${m.icon} ${m.name}</b><span class="small">${m.text}</span></button>`).join('')}</section>
         ${st.modus_ich != null ? `<p class="note">✓ Abgestimmt. ${st.modus_gegner_da ? '' : `Warte auf ${esc(opp)} … du kannst die Seite ruhig schließen.`}</p>` : ''}
@@ -362,8 +368,8 @@
         const list = st.auswahl || [], pick = new Set(JSON.parse(sessionStorage.getItem('liga-pick-' + id) || '[]').filter((x) => list.some((f) => f.public_id === x)));
         for (const f of list) { try { f._img = await Noerti.figImage(f); } catch { f._img = { url: '' }; } }
         const draw = () => {
-          app.innerHTML = `${kopf}<div class="tabs"><span class="small muted">① Modus ✓</span><span class="stat">② AUFSTELLUNG</span><span class="small muted">③ Kampf</span></div>${modusZeile}
-            <section class="actions" style="gap:8px"><h2>Wähle ${n} Nörtis</h2>
+          app.innerHTML = `${kopf}<div class="tabs"><span class="small muted">① Modus ✓</span><span class="stat">② AUFSTELLUNG</span><span class="small muted">③ Kampf</span></div>${modusZeile}${solo}
+            <section class="actions" style="gap:8px"><h2>Wähle ${n === 1 ? 'deinen Nörti' : n + ' Nörtis'}</h2>
             <p class="small muted" style="margin:0">${esc(opp)} sieht dein Team erst, wenn der Kampf beginnt. Jeder Kampf kostet ${kosten} % Frische; müde Nörtis starten mit weniger Nörten im Krug und erholen sich um ${R.frische_erholung ?? 20} % pro Tag.</p>
             ${list.map((f) => { const fr = f.frische ?? 100, minus = Math.round((100 - fr) * fak), sel = pick.has(f.public_id);
               return `<button class="fpick" data-p="${esc(f.public_id)}" aria-pressed="${sel}"><span class="thumb hatch">${f._img.url ? `<img class="${f._img.own ? '' : 'std'}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id)}</span>
@@ -393,7 +399,7 @@
     try { x = await api.ligaEinladung(code); } catch (e) { app.innerHTML = missingSql(e) ? sqlHint : `<div class="card warn">${esc(errMsg(e))}</div>`; return; }
     if (!x) { app.innerHTML = '<div class="card actions"><h2>Einladung nicht gefunden</h2><p class="small muted" style="margin:0">Der Link ist falsch oder die Saison wurde gelöscht.</p><a class="btn" href="./">Zur Liga</a></div>'; return; }
     app.innerHTML = `<div class="card empty"><div class="big">✉️</div><span class="small muted">Einladung zur</span><h1>${esc(x.name.toUpperCase())}</h1>
-      <p style="margin:0">${x.anpfiff ? `Anpfiff <b>${anpfiffText(x)}</b>` : `Start am <b>${day(x.start)}</b>${x.anmeldeschluss ? ` · anmelden bis ${day(x.anmeldeschluss)}` : ''}`}<br>${x.team_groesse} gegen ${x.team_groesse} · 2 Kämpfe pro Woche · Hin- und Rückrunde · Play-offs</p>
+      <p style="margin:0">${x.anpfiff ? `Anpfiff <b>${anpfiffText(x)}</b>` : `Start am <b>${day(x.start)}</b>${x.anmeldeschluss ? ` · anmelden bis ${day(x.anmeldeschluss)}` : ''}`}<br>${teamText(x.team_groesse)} · 2 Kämpfe pro Woche · Hin- und Rückrunde · Play-offs</p>
       ${x.status === 'anmeldung' ? cdHtml(x) : ''}
       <p class="small" style="margin:0">Dabei: ${x.teilnehmer.length ? x.teilnehmer.map(esc).join(' · ') : 'noch niemand'}</p>
       ${x.ich_dabei ? `<p class="note">✓ Du bist schon dabei.${x.status === 'anmeldung' && x.anpfiff ? ' Zum Anpfiff werden die Gruppen am Glücksrad ausgelost.' : ''}</p><a class="btn-main" href="./">ZUR LIGA</a>`
@@ -427,6 +433,12 @@
           <span class="small muted">Erst wenn alle Spiele gewertet sind. Überfällige unten werten.</span>` : ''}
         ${ueberfaellig.length ? `<b>Bitte werten (Frist vorbei oder umstritten)</b>${ueberfaellig.map((p) => `<div class="match"><div class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</div><div class="res small">${p.streit ? '⚖️ umstritten · ' : p.duell_status === 'kampf' ? 'läuft noch · ' : ''}${p.phase === 'regular' ? 'Woche ' + p.woche : PHASE[p.phase]}</div>
           <div class="sub" style="gap:6px"><button class="btn" data-w="${p.id}:A">${esc(p.a)} gewinnt</button><button class="btn" data-w="${p.id}:B">${esc(p.b)} gewinnt</button><button class="btn" data-w="${p.id}:-">Ausgefallen</button></div></div>`).join('')}` : ''}
+        ${['anmeldung', 'regular'].includes(s.status) ? `<details ${s.status === 'anmeldung' ? 'open' : ''}><summary class="small"><b>Spieler eintragen …</b></summary><div class="actions" style="gap:6px;margin-top:8px">
+          <input id="rein" list="reinliste" placeholder="Spielername" autocomplete="off" style="padding:10px;border:2px solid var(--ink);border-radius:10px"><datalist id="reinliste"></datalist>
+          <button class="btn" data-act="rein">Eintragen</button>
+          <span class="small muted">${s.status === 'anmeldung' ? 'Für alle, die es nicht rechtzeitig über den Einladungslink schaffen. Der Spieler braucht schon einen Namen in seiner Sammlung.'
+            : 'Nach dem Anpfiff geht das nur, solange noch kein Kampf begonnen hat: Gruppen und Spielplan werden dann neu ausgelost und alle sehen die Eröffnung noch einmal.'}</span></div></details>` : ''}
+        ${U.teilnehmer.some((t) => !t.ausgestiegen && t.figuren < s.team_groesse) ? `<span class="small muted">👤 Nur ${s.team_groesse > 2 ? 'wenige' : 'einen'} Nörti: ${U.teilnehmer.filter((t) => !t.ausgestiegen && t.figuren < s.team_groesse).map((t) => `${esc(t.name)} (${t.figuren})`).join(', ')} – deren Duelle werden kleiner gespielt.</span>` : ''}
         ${s.status !== 'fertig' ? `<details><summary class="small">Spieler steigt aus …</summary><div class="actions" style="gap:6px;margin-top:8px"><select id="raus">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => `<option>${esc(t.name)}</option>`).join('')}</select>
           <button class="btn" data-act="raus">Austragen</button><span class="small muted">Offene Spiele werden gestrichen, seine Ergebnisse zählen in der Tabelle nicht mehr.</span></div></details>` : ''}
       </section>` : ''}
@@ -439,7 +451,7 @@
     const run = async (btn, fn, msg) => {
       btn.disabled = true;
       try { await fn(P()); if (msg) toast(msg); await laden(sid); renderAdmin(); }
-      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachträge 009–011 fehlen noch in Supabase' : errMsg(e), 'err'); }
+      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachträge 009–012 fehlen noch in Supabase' : errMsg(e), 'err'); }
     };
     const cp = app.querySelector('#copy'); if (cp) cp.onclick = async () => {
       try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {}
@@ -449,6 +461,9 @@
       if (a === 'gruppen') run(b, (pin) => api.ligaGruppen(s.id, pin), 'Gruppen ausgelost');
       if (a === 'starten') { if (confirm(`${s.name} jetzt starten? Danach kann sich niemand mehr anmelden.`)) run(b, (pin) => api.ligaStarten(s.id, pin), 'Saison gestartet'); }
       if (a === 'playoffs') run(b, (pin) => api.ligaPlayoffs(s.id, pin), 'Play-offs gestartet');
+      if (a === 'rein') { const n = app.querySelector('#rein').value.trim(); if (!n) { toast('Bitte einen Namen eingeben', 'err'); return; }
+        if (s.status === 'regular' && !confirm(`${n} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
+        run(b, async (pin) => { const r = await api.ligaRein(s.id, n, pin); toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : ''}`); }); }
       if (a === 'raus') { const n = app.querySelector('#raus').value; if (confirm(`${n} aus der Saison austragen?`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); }
       if (a === 'anpfiff') { const v = app.querySelector('#apf').value; if (!v) { toast('Bitte Datum und Uhrzeit wählen', 'err'); return; }
         run(b, (pin) => api.ligaAnpfiffSetzen(s.id, new Date(v).toISOString(), pin), 'Anpfiff gespeichert'); }
@@ -458,6 +473,9 @@
         sid = x.id;
       }, 'Saison angelegt');
     });
+    const dl = app.querySelector('#reinliste');
+    if (dl && api.findPlayers) api.findPlayers('', 30).then((xs) => { const dabei = new Set(U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => t.name));
+      dl.innerHTML = (xs || []).filter((x) => !dabei.has(x.name)).map((x) => `<option value="${esc(x.name)}">${x.figuren} Nörti${x.figuren === 1 ? '' : 's'}</option>`).join(''); }).catch(() => {});
     app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => {
       const [pid, w] = b.dataset.w.split(':');
       run(b, (pin) => api.ligaWerten(+pid, w === '-' ? null : w, pin), 'Gewertet');
