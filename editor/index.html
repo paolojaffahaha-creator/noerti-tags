@@ -82,6 +82,7 @@
   .d20 { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; }
   .d20 span { height: 20px; border: 1.5px solid var(--ink); border-radius: 4px; font: 600 9.5px ui-monospace, Consolas, monospace; display: grid; place-items: center; background: #FBD4CC; color: #8a2a1c; }
   .d20 span.ok { background: #BDEBCB; color: #155c32; }
+  .d20 span.st { background: #FFE08A; color: #6b5200; }
   .lines { display: flex; flex-direction: column; gap: 6px; }
   .line { display: grid; gap: 6px; align-items: center; grid-template-columns: 1fr 1fr 36px; }
   .line.fx { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) 36px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px; }
@@ -418,7 +419,7 @@
       verteidigung: `<label class="chk"><input type="checkbox" data-p="${p}.sonder.schild" data-rerender ${so.schild ? 'checked' : ''}> Schild: Wert = Punkte, die insgesamt geschluckt werden (statt %)</label>
         <p class="small muted" style="margin:0">Gelingt der Wurf, gibt es zusätzlich den Konter aus den Kampfregeln (+${data.regeln.konter_treffer} % Treffer, Angreifer −${data.regeln.konter_noerten} Nörten${data.regeln.konter_schaden > 0 ? ` und −${data.regeln.konter_schaden} LP` : ''}). Misslingt er: Schaden × ${fmt(data.regeln.verteidigung_fehlschlag_faktor, 2)}.</p>`,
       ausweichen: `<label class="chk"><input type="checkbox" data-p="${p}.sonder.fest" ${so.fest ? 'checked' : ''}> Feste Chance (Tempo zählt nicht)</label>
-        <label class="chk"><input type="checkbox" data-p="${p}.sonder.halb" ${so.halb ? 'checked' : ''}> Misslingt es: nur halber Schaden statt × ${fmt(data.regeln.getroffen_faktor, 2)}</label>
+        <label class="chk"><input type="checkbox" data-p="${p}.sonder.halb" ${so.halb ? 'checked' : ''}> Misslingt es: nur halber Schaden statt × ${fmt(data.regeln.ausweichen_fehlschlag_faktor ?? data.regeln.getroffen_faktor, 2)}</label>
         <div class="grid"><label class="f">Gegenschlag (Schaden)<input data-p="${p}.sonder.gegenschlag" data-num type="number" min="0" max="50" value="${so.gegenschlag || ''}" placeholder="0"><small>wenn das Ausweichen klappt</small></label></div>`,
       auftanken: `<div class="grid"><label class="f">Heilt zusätzlich LP<input data-p="${p}.sonder.lp" data-num type="number" min="0" max="80" value="${so.lp || ''}" placeholder="0"></label></div>
         <p class="small muted" style="margin:0">Wird man dabei getroffen: ${data.regeln.auftanken_getroffen_faktor > 0 ? `× ${fmt(data.regeln.auftanken_getroffen_faktor, 2)}` : 'alles verschüttet (× 0)'} · verteidigt der Gegner nur: × ${fmt(data.regeln.auftanken_gegen_verteidigen_faktor, 2)}.</p>`
@@ -442,6 +443,7 @@
             ${w.art === 'kette' ? `<label class="f">+ Wert je Glied<input data-p="${p}.wuerfe.steigerung" data-num type="number" min="0" max="20" value="${w.steigerung || 0}"></label>` : ''}</div>` : ''}
           <label class="f">${k === 'ausweichen' ? 'Grundchance %' : 'Erfolgschance je Wurf %'}<input data-p="${p}.wuerfe.chance" data-num type="number" min="5" max="100" step="5" inputmode="numeric" value="${w.chance}"></label>
           <div class="d20" id="d20" aria-hidden="true"></div>
+          ${data.regeln.streifer > 0 ? `<p class="small muted" style="margin:0">Grün = voller Erfolg · Gelb = Streifer (× ${fmt(data.regeln.streifer, 2)}) · Rot = Patzer.</p>` : ''}
         </div>
         ${hasOuts ? `<div class="block"><div class="bh"><b>Ausgänge bei Erfolg</b><span class="small muted">mehrere Zeilen = Glücksrad</span></div>
           <div class="line heads"><span>${unit}</span><span>Anteil %</span><span></span></div>
@@ -469,8 +471,8 @@
   function refreshCalc() {
     const t = T(); if (!t) return;
     const a0 = t.aktionen.find((a) => a.id === selAct); if (!a0) return;
-    const a = norm(a0), e = K.erwartung(a0), k = a.kat;
-    const d = $('#d20'); if (d) d.innerHTML = Array.from({ length: 20 }, (_, i) => `<span class="${i + 1 >= K.need(a.wuerfe.chance) ? 'ok' : ''}">${i + 1}</span>`).join('');
+    const a = norm(a0), e = K.erwartung(a0, data.regeln), k = a.kat;
+    const d = $('#d20'); if (d) d.innerHTML = Array.from({ length: 20 }, (_, i) => `<span class="${i + 1 >= K.need(a.wuerfe.chance) ? 'ok' : (data.regeln.streifer > 0 && i + 1 > (data.regeln.patzer_bis ?? 1)) ? 'st' : ''}">${i + 1}</span>`).join('');
     const st = $('#stack');
     if (st) { const tot = a.ausgaenge.reduce((x, o) => x + Math.max(0, o.anteil), 0) || 1, C = ['#FFE08A', '#BFE8CF', '#C9D8FB', '#F7C6C7', '#E2D6FB'];
       st.innerHTML = a.ausgaenge.map((o, j) => `<div style="flex:${Math.max(0.001, o.anteil)};background:${C[j % 5]}">${Math.round(Math.max(0, o.anteil) / tot * 100)} %: ${o.wert}</div>`).join(''); }
@@ -546,7 +548,7 @@
     const rows = ids.map((id) => {
       const t = data.typen[id];
       const acts = t.aktionen;
-      return acts.map((a, i) => { const e = K.erwartung(a), ab = a.start ? 'Start' : lerntAb(t, a.id) ? 'Lv ' + lerntAb(t, a.id) : 'nie';
+      return acts.map((a, i) => { const e = K.erwartung(a, data.regeln), ab = a.start ? 'Start' : lerntAb(t, a.id) ? 'Lv ' + lerntAb(t, a.id) : 'nie';
         return `<tr>${i === 0 ? `<td rowspan="${acts.length}"><b>${esc(id)} ${esc(figName(id))}</b><br><span class="muted">LP ×${fmt(t.lp_faktor ?? 1, 2)} · N ×${fmt(t.noerten_faktor ?? 1, 2)} · Tempo ${t.tempo}</span></td>` : ''}
         <td><span class="c-${a.kat}" style="color:var(--c);font-weight:700">${KAT[a.kat].label.slice(0, 4)}.</span> ${esc(a.name)} <span class="muted">(${ab})</span></td>
         <td class="n">${esc(KAT[a.kat].big(a))}</td><td class="n">${norm(a).wuerfe.chance} %</td><td class="n">${a.kosten || 0}</td>
@@ -597,10 +599,14 @@
 
   // ---------- Tab: Kampfregeln ----------
   const REGELN = [
-    ['Treffer & Schutz', [['getroffen_faktor', 'Schaden × beim Auftanken / missglücktem Ausweichen', 0.05], ['verteidigung_fehlschlag_faktor', 'Schaden × wenn die Abwehr misslingt', 0.05]]],
+    ['Würfel (gestuft: knapp daneben = Streifer)', [['streifer', 'Streifer wirkt × (0 = aus, 0,5 = halb)', 0.05], ['patzer_bis', 'Patzer bis Augenzahl (1 = nur die 1)']]],
+    ['Treffer & Schutz', [['getroffen_faktor', 'Schaden × beim Auftanken', 0.05], ['abtausch_faktor', 'Schaden × wenn beide angreifen (0 = aus)', 0.05], ['verteidigung_fehlschlag_faktor', 'Schaden × wenn die Abwehr misslingt', 0.05],
+      ['abwehr_bonus', 'Abwehr: Block + % (Schild × 1 + Bonus/50)'], ['abwehr_chance_bonus', 'Abwehr: Wurfchance + %']]],
     ['Konter (gelungene Abwehr)', [['konter_treffer', 'nächste Runde Trefferchance + %'], ['konter_noerten', 'Angreifer verliert Nörten'], ['konter_schaden', 'Angreifer verliert sofort LP']]],
-    ['Auftanken', [['auftanken_getroffen_faktor', 'Ertrag × wenn man getroffen wird', 0.05], ['auftanken_gegen_verteidigen_faktor', 'Ertrag × wenn der Gegner nur verteidigt', 0.05]]],
-    ['Ausweichen', [['ausweichen_pro_tempo', '% pro Tempo-Unterschied'], ['ausweichen_min', 'mindestens %'], ['ausweichen_max', 'höchstens %']]],
+    ['Auftanken', [['auftanken_getroffen_faktor', 'Ertrag × wenn man getroffen wird', 0.05], ['auftanken_streifer_faktor', 'Ertrag × wenn man nur gestreift wird', 0.05], ['auftanken_gegen_verteidigen_faktor', 'Ertrag × wenn der Gegner nur verteidigt', 0.05],
+      ['ruhe_schaden', 'Aufgeladen: nächste Runde Schaden + %']]],
+    ['Ausweichen', [['ausweichen_pro_tempo', '% pro Tempo-Unterschied'], ['ausweichen_min', 'mindestens %'], ['ausweichen_max', 'höchstens %'], ['ausweichen_gegenschlag', 'gelungen: Angreifer verliert LP'],
+      ['ausweichen_streifer_faktor', 'knapp (Streifer): Schaden ×', 0.05], ['ausweichen_fehlschlag_faktor', 'Patzer: Schaden ×', 0.05]]],
     ['Kampf', [['max_runden', 'Max. Runden pro Figur im Team']]],
     ['Pegel (Schaden steigt, damit Kämpfe nicht ewig dauern)', [['pegel_ab_runde', 'ab Runde (0 = aus)'], ['pegel_pct', 'Schaden + % pro Runde'], ['pegel_max', 'höchstens + %']]],
     ['Erfahrung (XP) – rechnet die Datenbank', [['xp_sieg', 'Sieg'], ['xp_niederlage', 'Niederlage'], ['xp_unentschieden', 'Unentschieden'], ['xp_begegnung', 'Bonus: neuer Freund (nur live)'],

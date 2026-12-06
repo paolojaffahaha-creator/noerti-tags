@@ -150,7 +150,7 @@
   @keyframes floatUp { from { transform: translateY(10px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.15); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
   .fx { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: flex; align-items: center; justify-content: center; }
   .stamp { position: absolute; font: 400 34px var(--disp); color: var(--white); background: var(--ink); padding: 4px 16px; border-radius: 10px; transform: rotate(-6deg); animation: stamp .9s ease both; box-shadow: 4px 4px 0 var(--marker); }
-  .stamp.good { background: var(--lp); } .stamp.bad { background: var(--lp-low); } .stamp.gold { background: var(--marker); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+  .stamp.good { background: var(--lp); } .stamp.bad { background: var(--lp-low); } .stamp.gold, .stamp.half { background: var(--marker); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
   @keyframes stamp { 0% { transform: rotate(-6deg) scale(2.4); opacity: 0; } 25% { transform: rotate(-6deg) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(-6deg) scale(1); } }
   /* Würfel */
   .dicebox { background: var(--white); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 10px 12px; width: min(92%, 330px);
@@ -166,10 +166,11 @@
   @keyframes hop { 50% { transform: translateY(-14px) scale(1.05); } }
   .die.land { animation: land .35s ease; }
   @keyframes land { 0% { transform: scale(1.35); } 60% { transform: scale(.92); } }
-  .die.ok .face { fill: #BDEBCB; } .die.fail .face { fill: #FBD4CC; }
+  .die.ok .face { fill: #BDEBCB; } .die.half .face { fill: #FFE08A; } .die.fail .face { fill: #FBD4CC; }
   .strip { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; width: 100%; }
   .strip i { font: 700 9px var(--body); font-style: normal; text-align: center; padding: 3px 0; border-radius: 3px; background: #FBD4CC; color: #8a2a1c; border: 1.5px solid transparent; }
   .strip i.g { background: #BDEBCB; color: #155c32; }
+  .strip i.s { background: #FFE08A; color: #6b5200; }
   .strip i.cur { border-color: var(--ink); transform: scale(1.25); }
   .strip i.res { background: var(--ink); color: var(--white); transform: scale(1.35); }
   .dtext { font-size: 13px; text-align: center; }
@@ -253,6 +254,7 @@
   .hitbar .segs { flex: 1; display: grid; grid-template-columns: repeat(20, 1fr); gap: 1px; max-width: 150px; }
   .hitbar .segs i { height: 8px; border-radius: 2px; background: var(--bad-l); }
   .hitbar .segs i.g { background: var(--okc); }
+  .hitbar .segs i.s { background: #F5D36A; }
   .cost { display: flex; flex-direction: column; align-items: center; font: 400 15px var(--disp); line-height: 1; gap: 2px; min-width: 38px; }
   .cost small { font: 700 10px var(--body); color: var(--muted); }
   .cost.free { color: var(--okc); }
@@ -486,7 +488,7 @@
     const f = K.aktiv(s, side);
     if (a.typ === 'wechseln') return { t: '🔄 Wechsel', d: 'zu ' + s.teams[side].figs[a.i].name, kat: 'wechseln' };
     const x = f.aktionen[a.i], b = big(x, x.wuerfe.chance);
-    return { t: x.name, d: x.kat === 'ausweichen' ? 'ganz oder gar nicht' : `${b.v} ${b.u.toLowerCase()}`, kat: x.kat };
+    return { t: x.name, d: x.kat === 'ausweichen' ? (s.regeln && s.regeln.streifer > 0 ? 'Würfelduell' : 'ganz oder gar nicht') : `${b.v} ${b.u.toLowerCase()}`, kat: x.kat };
   }
 
   // ---------- Aufstellung ----------
@@ -793,9 +795,9 @@
     const t = {
       'angriff|auftanken': `⚔️ schlägt 🍺 – Angriff trifft mit ×${f}, Auftanken ${R.auftanken_getroffen_faktor > 0 ? `bringt nur ×${komma(R.auftanken_getroffen_faktor)}` : 'wird verschüttet'}`,
       'angriff|verteidigung': '🛡️ schlägt ⚔️ – greift die Abwehr, gibt es weniger Schaden und einen Konter',
-      'angriff|angriff': '⚔️ gegen ⚔️ – wer schneller ist, trifft zuerst',
-      'angriff|ausweichen': '💨 gegen ⚔️ – Würfelduell: ganz oder gar nicht',
-      'verteidigung|auftanken': `🍺 schlägt 🛡️ – Auftanken bringt ×${komma(R.auftanken_gegen_verteidigen_faktor)}`,
+      'angriff|angriff': `⚔️ gegen ⚔️ – wer schneller ist, trifft zuerst${R.abtausch_faktor ? ` (Schlagabtausch: ×${komma(R.abtausch_faktor)})` : ''}`,
+      'angriff|ausweichen': R.streifer > 0 ? '💨 gegen ⚔️ – Würfelduell: ausweichen, gestreift oder erwischt' : '💨 gegen ⚔️ – Würfelduell: ganz oder gar nicht',
+      'verteidigung|auftanken': `🍺 schlägt 🛡️ – Auftanken bringt ×${komma(R.auftanken_gegen_verteidigen_faktor)}${R.ruhe_schaden > 0 ? ` und lädt auf: +${R.ruhe_schaden} % Schaden nächste Runde` : ''}`,
       'auftanken|auftanken': 'Beide tanken auf',
       'verteidigung|verteidigung': 'Beide warten ab – nichts passiert',
       'ausweichen|ausweichen': 'Beide weichen aus – nichts passiert',
@@ -819,15 +821,15 @@
       <div class="rules">
         <div><span>🍺</span><span><b>Nörten</b> sind die Ausdauer im Krug: Fast jede Aktion kostet welche, nur Auftanken füllt nach. Fehlen sie, ist die Aktion ausgegraut.</span></div>
         <div><span>🎯</span><span>Jede Figur hat eigene <b>Aktionen</b> in vier Kategorien. Wer wen schlägt, entscheidet die <b>Kategorie</b> – wie stark, entscheidet die Aktion.</span></div>
-        <div><span>⚔️</span><span><b>Angriff</b> trifft beim Auftanken mit ×${f}. Gegen Verteidigung wird abgewehrt – greift die Abwehr, bekommt der Gegner einen Konter.</span></div>
-        <div><span>🛡️</span><span><b>Verteidigung</b> würfelt, ob die Abwehr greift (z. B. −40 % Schaden oder ein Schild, das Punkte schluckt). Greift sie, gibt es einen <b>Konter</b>: +${R.konter_treffer} % Treffer in der nächsten Runde, Angreifer verliert ${R.konter_noerten} Nörten${R.konter_schaden > 0 ? ` und sofort ${R.konter_schaden} LP` : ''}.</span></div>
-        <div><span>🍺</span><span><b>Auftanken</b> füllt den Krug – wie viel, steht auf der Karte. Verteidigt der Gegner nur, gibt es ×${komma(R.auftanken_gegen_verteidigen_faktor)}. Wird man getroffen, ${R.auftanken_getroffen_faktor > 0 ? `nur ×${komma(R.auftanken_getroffen_faktor)}` : 'ist alles verschüttet – kein einziger Nörti'}.</span></div>
-        <div><span>💨</span><span><b>Ausweichen</b> ist die riskante Wahl: Würfelduell gegen einen Angriff (Tempo hilft). Klappt es, geht alles daneben, und bei vielen Figuren <b>stolpert</b> der Angreifer (steht auf der Karte unter „Erfolg“). Sonst gibt es ×${f} Schaden.</span></div>
+        <div><span>⚔️</span><span><b>Angriff</b> trifft beim Auftanken mit ×${f}. Gegen Verteidigung wird abgewehrt – greift die Abwehr, bekommt der Gegner einen Konter.${R.abtausch_faktor ? ` Greifen beide an, gibt es nur ×${komma(R.abtausch_faktor)} (Schlagabtausch).` : ''}</span></div>
+        <div><span>🛡️</span><span><b>Verteidigung</b> würfelt, ob die Abwehr greift (z. B. −40 % Schaden oder ein Schild, das Punkte schluckt)${R.abwehr_bonus > 0 ? ` – plus ${R.abwehr_bonus} % Grundschutz` : ''}. Greift sie, gibt es einen <b>Konter</b>: +${R.konter_treffer} % Treffer in der nächsten Runde, Angreifer verliert ${R.konter_noerten} Nörten${R.konter_schaden > 0 ? ` und sofort ${R.konter_schaden} LP` : ''}.</span></div>
+        <div><span>🍺</span><span><b>Auftanken</b> füllt den Krug – wie viel, steht auf der Karte. Verteidigt der Gegner nur, gibt es ×${komma(R.auftanken_gegen_verteidigen_faktor)}${R.ruhe_schaden > 0 ? ` und man ist <b>aufgeladen</b>: nächste Runde +${R.ruhe_schaden} % Schaden` : ''}. Wird man getroffen, ${R.auftanken_getroffen_faktor > 0 ? `nur ×${komma(R.auftanken_getroffen_faktor)}` : 'ist alles verschüttet – kein einziger Nörti'}${R.streifer > 0 && R.auftanken_streifer_faktor > 0 ? `; nur gestreift: ×${komma(R.auftanken_streifer_faktor)}` : ''}.</span></div>
+        <div><span>💨</span><span><b>Ausweichen</b> ist die riskante Wahl: Würfelduell gegen einen Angriff (Tempo hilft). Klappt es, geht alles daneben${R.ausweichen_gegenschlag > 0 ? `, der Angreifer verliert ${R.ausweichen_gegenschlag} LP` : ''}, und bei vielen Figuren <b>stolpert</b> er (steht auf der Karte unter „Erfolg“). ${R.streifer > 0 ? `Knapp daneben: ×${komma(R.ausweichen_streifer_faktor ?? 1)} Schaden. Patzer: ×${komma(R.ausweichen_fehlschlag_faktor ?? R.getroffen_faktor)}.` : `Sonst gibt es ×${f} Schaden.`}</span></div>
         <div><span>✨</span><span><b>Effekte</b> wirken ab der nächsten Runde und stehen als Plakette im Infokasten.</span></div>
         <div><span>🤝</span><span><b>Reihenfolge:</b> Wer zuletzt gewählt hat, wählt in der nächsten Runde zuerst – so wandert das Handy nur einmal pro Runde.</span></div>
         <div><span>🔄</span><span><b>Wechseln</b> kostet die Runde. Die neue Figur steckt den Angriff dieser Runde ein – bringt aber einen eigenen vollen Krug mit.</span></div>
         ${R.pegel_ab_runde > 0 && R.pegel_pct > 0 ? `<div><span>📈</span><span><b>Pegel:</b> ab Runde ${R.pegel_ab_runde} macht jeder Treffer jede Runde +${R.pegel_pct} % mehr Schaden (höchstens +${R.pegel_max ?? 100} %). Ewig abwarten lohnt sich nicht.</span></div>` : ''}
-        <div><span>🎲</span><span><b>Würfel:</b> 75 % heißt beim W20 „6 oder höher“. Die Leiste zeigt grün, welche Zahlen reichen.</span></div>
+        <div><span>🎲</span><span><b>Würfel:</b> 75 % heißt beim W20 „6 oder höher“. Die Leiste zeigt grün, welche Zahlen reichen.${R.streifer > 0 ? ` Gelb heißt <b>Streifer</b>: knapp daneben wirkt trotzdem ×${komma(R.streifer)}. Nur ${(R.patzer_bis ?? 1) > 1 ? `1 bis ${R.patzer_bis}` : 'die 1'} ist ein echter Patzer.` : ''}</span></div>
       </div>
       <a class="btn" href="../anleitung/" target="_blank" rel="noopener">Ganze Spielanleitung öffnen</a>
       <button class="btn-main" id="hclose">VERSTANDEN</button>`).querySelector('#hclose').onclick = closeSheet;
@@ -838,8 +840,8 @@
       <div class="bar" aria-hidden="true"><div style="width:${Math.min(100, Math.round((s.runde - 1) / s.maxRunden * 100))}%"></div></div></div>`;
   }
   const hitbar = (chance) => {
-    const n = K.need(chance);
-    return `<span class="hitbar"><span class="segs" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => `<i class="${i + 1 >= n ? 'g' : ''}"></i>`).join('')}</span>${chance >= 100 ? 'sicher' : `${chance} %`}</span>`;
+    const n = K.need(chance), R = (game.data && game.data.regeln) || {}, pz = R.streifer > 0 ? (R.patzer_bis ?? 1) : 99;
+    return `<span class="hitbar"><span class="segs" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => `<i class="${i + 1 >= n ? 'g' : i + 1 > pz ? 's' : ''}"></i>`).join('')}</span>${chance >= 100 ? 'sicher' : `${chance} %`}</span>`;
   };
 
   function meter(now, after, max) {
@@ -852,7 +854,7 @@
     const s = F.s, side = F.side, f = K.aktiv(s, side), o = K.optionen(s, side);
     const sel = (a) => F.choice && F.choice.typ === a.typ && F.choice.i === a.i;
     const chosenA = F.choice && F.choice.typ === 'aktion' ? f.aktionen[F.choice.i] : null;
-    const delta = !chosenA ? 0 : chosenA.kat === 'auftanken' ? chosenA.kosten - Math.round(K.erwartung(chosenA).ev) : chosenA.kosten;
+    const delta = !chosenA ? 0 : chosenA.kat === 'auftanken' ? chosenA.kosten - Math.round(K.erwartung(chosenA, game.data.regeln).ev) : chosenA.kosten;
     const max = f.noertenMax, now = f.noerten, after = Math.max(0, Math.min(max, now - delta));
     const chosen = F.choice ? actLabel(s, side, F.choice) : null;
     const first = s.runde === 1 && side === 'A';
@@ -1027,10 +1029,12 @@
     const who = (side) => K.aktiv(d, side).name;
 
     async function dice(e) {
-      const strip = Array.from({ length: 20 }, (_, i) => `<i class="${i + 1 >= e.need ? 'g' : ''}" data-n="${i + 1}">${i + 1}</i>`).join('');
+      const R = d.regeln || {}, st = R.streifer > 0, pz = R.patzer_bis ?? 1;
+      const half = e.q > 0 && e.q < 1;
+      const strip = Array.from({ length: 20 }, (_, i) => `<i class="${i + 1 >= e.need ? 'g' : st && i + 1 > pz ? 's' : ''}" data-n="${i + 1}">${i + 1}</i>`).join('');
       fx.innerHTML = `<div class="dicebox"><div class="dlabel">${esc(who(e.side))} würfelt<b>${esc(e.label)}</b></div>
         <div class="die roll">${D20}<span>?</span></div><div class="strip">${strip}</div>
-        <div class="dtext">Grün = geschafft · braucht <b>${e.need}+</b> (${e.chance} %)</div></div>`;
+        <div class="dtext">Grün = geschafft${st ? ' · Gelb = Streifer' : ''} · braucht <b>${e.need}+</b> (${e.chance} %)</div></div>`;
       const die = fx.querySelector('.die'), num = die.querySelector('span'), cells = fx.querySelectorAll('.strip i'), txt = fx.querySelector('.dtext');
       if (!skip && !REDUCED) for (let k = 0; k < 9 && !skip; k++) {
         const n = 1 + Math.floor(Math.random() * 20); num.textContent = n;
@@ -1038,9 +1042,9 @@
         await spin(40 + k * 7);
       }
       cells.forEach((c) => c.classList.remove('cur'));
-      die.classList.remove('roll'); die.classList.add('land', e.ok ? 'ok' : 'fail'); num.textContent = e.roll;
+      die.classList.remove('roll'); die.classList.add('land', e.ok ? 'ok' : half ? 'half' : 'fail'); num.textContent = e.roll;
       cells[e.roll - 1].classList.add('res');
-      txt.innerHTML = `<b>${e.roll}</b> ${e.ok ? '≥' : '<'} ${e.need} → <b>${e.ok ? 'geschafft!' : 'nicht geschafft!'}</b>`;
+      txt.innerHTML = `<b>${e.roll}</b> ${e.ok ? '≥' : '<'} ${e.need} → <b>${e.ok ? 'geschafft!' : half ? 'knapp – Streifer!' : 'nicht geschafft!'}</b>`;
       await pause(950);
       fx.innerHTML = '';
     }
@@ -1084,10 +1088,11 @@
         say(esc(e.text), true); anim(e.side, 'lunge'); await pause(900);
       } else if (e.t === 'wurf') {
         if (e.chance < 100) await dice(e);
-        if (e.kat === 'ausweichen') { if (e.ok) { anim(e.side, 'dodge'); stamp('AUSGEWICHEN!', 'good'); } else stamp('ERWISCHT!', 'bad'); }
-        else if (e.kat === 'verteidigung') stamp(e.ok ? 'ABGEWEHRT!' : 'DURCH!', e.ok ? 'good' : 'bad');
-        else if (e.kat === 'auftanken') stamp(e.ok ? 'PROST!' : 'VERSCHÜTTET!', e.ok ? 'good' : 'bad');
-        else stamp(e.ok ? 'TREFFER!' : 'DANEBEN!', e.ok ? 'good' : 'bad');
+        const half = !e.ok && e.q > 0;
+        if (e.kat === 'ausweichen') { if (e.ok) { anim(e.side, 'dodge'); stamp('AUSGEWICHEN!', 'good'); } else if (half) { anim(e.side, 'dodge'); stamp('GESTREIFT!', 'half'); } else stamp('ERWISCHT!', 'bad'); }
+        else if (e.kat === 'verteidigung') stamp(e.ok ? 'ABGEWEHRT!' : half ? 'HALB GEHALTEN!' : 'DURCH!', e.ok ? 'good' : half ? 'half' : 'bad');
+        else if (e.kat === 'auftanken') stamp(e.ok ? 'PROST!' : half ? 'HALBER KRUG!' : 'VERSCHÜTTET!', e.ok ? 'good' : half ? 'half' : 'bad');
+        else stamp(e.ok ? 'TREFFER!' : half ? 'STREIFER!' : 'DANEBEN!', e.ok ? 'good' : half ? 'half' : 'bad');
         say(esc(e.text), true); await pause(600);
       } else if (e.t === 'rad') {
         await wheel(e);
@@ -1096,9 +1101,9 @@
         const diff = e.value - f.lp; f.lp = e.value; box(e.side);
         if (diff < 0) { anim(e.side, 'hit'); float(e.side, `−${-diff}`, 'dmg'); if (!skip) buzz(diff <= -20 ? 90 : 40); } else if (diff > 0) { anim(e.side, 'heal'); float(e.side, `+${diff}`, 'heal'); }
         say(esc(e.text), true); await pause(1100);
-      } else if (e.t === 'effekt' || e.t === 'konter') {
+      } else if (e.t === 'effekt' || e.t === 'konter' || e.t === 'aufgeladen') {
         syncMods(); box('A'); box('B');
-        if (e.t === 'konter') stamp('KONTER!', 'gold'); else float(e.side, '✨', 'info');
+        if (e.t === 'konter') stamp('KONTER!', 'gold'); else if (e.t === 'aufgeladen') { stamp('AUFGELADEN!', 'gold'); float(e.side, '⚡', 'info'); } else float(e.side, '✨', 'info');
         say(esc(e.text), true); await pause(1300);
       } else if (e.t === 'ko') {
         f.ko = true; f.lp = 0; box(e.side); spriteEl(e.side).classList.add('koed'); stamp('K.O.!', 'bad'); if (!skip) buzz([80, 60, 180]);

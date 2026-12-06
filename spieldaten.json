@@ -6,17 +6,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -50,7 +50,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -70,7 +70,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -84,7 +84,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -92,7 +92,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -104,7 +104,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -128,7 +128,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -147,18 +147,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -381,17 +377,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -425,7 +421,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -445,7 +441,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -459,7 +455,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -467,7 +463,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -479,7 +475,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -503,7 +499,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -522,18 +518,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -747,17 +739,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -791,7 +783,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -811,7 +803,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -825,7 +817,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -833,7 +825,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -845,7 +837,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -869,7 +861,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -888,18 +880,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -1108,17 +1096,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -1152,7 +1140,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -1172,7 +1160,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -1184,7 +1172,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -1192,7 +1180,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -1204,7 +1192,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -1226,7 +1214,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -1245,18 +1233,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -1474,7 +1458,7 @@
               "anteil": 80
             },
             {
-              "wert": 0,
+              "wert": 10,
               "anteil": 20
             }
           ]
@@ -1510,17 +1494,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -1554,7 +1538,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -1574,7 +1558,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -1588,7 +1572,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -1596,7 +1580,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -1608,7 +1592,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -1634,7 +1618,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -1653,18 +1637,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -1873,17 +1853,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -1917,7 +1897,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -1937,7 +1917,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -1951,7 +1931,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -1959,7 +1939,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -1971,7 +1951,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -1995,7 +1975,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -2009,23 +1989,19 @@
             "art": "verbessern",
             "aktion": "dj_beat",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           }
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -2095,12 +2071,12 @@
           "sonder": {},
           "wuerfe": {
             "art": "einfach",
-            "chance": 90
+            "chance": 80
           },
           "effekte": [],
           "ausgaenge": [
             {
-              "wert": 0,
+              "wert": 8,
               "anteil": 25
             },
             {
@@ -2250,17 +2226,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -2294,7 +2270,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -2314,21 +2290,21 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
           {
             "art": "verbessern",
             "aktion": "sn_superschlag",
-            "feld": "chance",
-            "wert": 5
+            "feld": "wert",
+            "wert": 3
           }
         ],
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -2336,7 +2312,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -2348,7 +2324,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -2370,7 +2346,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -2384,23 +2360,19 @@
             "art": "verbessern",
             "aktion": "sn_ueberschall",
             "feld": "wert",
-            "wert": 3
+            "wert": 5
           }
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -2627,17 +2599,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -2671,7 +2643,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -2691,7 +2663,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -2705,7 +2677,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -2713,7 +2685,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -2725,7 +2697,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -2749,7 +2721,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -2763,23 +2735,19 @@
             "art": "verbessern",
             "aktion": "gl_teddy",
             "feld": "chance",
-            "wert": 5
+            "wert": 10
           }
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -3026,17 +2994,17 @@
         "2": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "3": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "4": [
@@ -3070,7 +3038,7 @@
         "7": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "8": [
@@ -3090,7 +3058,7 @@
           },
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "10": [
@@ -3104,7 +3072,7 @@
         "11": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "12": [
@@ -3112,7 +3080,7 @@
             "art": "verbessern",
             "kat": "angriff",
             "feld": "wert",
-            "wert": 2
+            "wert": 1
           },
           {
             "art": "verbessern",
@@ -3124,7 +3092,7 @@
         "13": [
           {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "14": [
@@ -3148,7 +3116,7 @@
         "16": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           },
           {
             "art": "verbessern",
@@ -3167,18 +3135,14 @@
         ],
         "18": [
           {
-            "art": "tempo",
-            "wert": 1
-          },
-          {
             "art": "noerten_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "19": [
           {
             "art": "lp_faktor",
-            "wert": 0.05
+            "wert": 0.025
           }
         ],
         "20": [
@@ -3253,7 +3217,7 @@
           "effekte": [],
           "ausgaenge": [
             {
-              "wert": 0,
+              "wert": 10,
               "anteil": 20
             },
             {
@@ -3354,7 +3318,7 @@
               "anteil": 65
             },
             {
-              "wert": 0,
+              "wert": 12,
               "anteil": 35
             }
           ]
@@ -3398,15 +3362,15 @@
     "kampf_lp": [
       {
         "name": "Kurz",
-        "wert": 45
+        "wert": 36
       },
       {
         "name": "Normal",
-        "wert": 60
+        "wert": 48
       },
       {
         "name": "Lang",
-        "wert": 90
+        "wert": 72
       }
     ],
     "xp_kurve": [
@@ -3431,7 +3395,7 @@
       3800
     ],
     "pegel_max": 100,
-    "pegel_pct": 15,
+    "pegel_pct": 20,
     "max_runden": 12,
     "xp_begegnung": 20,
     "kampf_noerten": [
@@ -3453,24 +3417,34 @@
     "ausweichen_min": 25,
     "kampf_standard": 1,
     "konter_noerten": 10,
-    "konter_schaden": 8,
+    "konter_schaden": 15,
     "konter_treffer": 20,
-    "pegel_ab_runde": 4,
+    "pegel_ab_runde": 3,
     "starter_faktor": 2,
     "sammlung_faktor": 0.5,
-    "getroffen_faktor": 1.5,
+    "getroffen_faktor": 1.25,
     "starter_geschenk": 90,
     "xp_unentschieden": 20,
     "ausweichen_pro_tempo": 5,
     "auftanken_getroffen_faktor": 0,
     "verteidigung_fehlschlag_faktor": 1,
-    "auftanken_gegen_verteidigen_faktor": 1.4,
+    "auftanken_gegen_verteidigen_faktor": 2,
     "frische_kosten": 50,
     "frische_erholung": 20,
     "frische_noerten_faktor": 0.5,
     "liga_frist_live": 90,
     "liga_frist_nacheinander": 1800,
     "liga_bestaetigung_std": 12,
-    "liga_tag_min_std": 6
+    "liga_tag_min_std": 6,
+    "abwehr_bonus": 35,
+    "abwehr_chance_bonus": 10,
+    "ruhe_schaden": 70,
+    "ausweichen_fehlschlag_faktor": 1.25,
+    "ausweichen_gegenschlag": 6,
+    "abtausch_faktor": 0.8,
+    "streifer": 0.5,
+    "patzer_bis": 1,
+    "auftanken_streifer_faktor": 0.5,
+    "ausweichen_streifer_faktor": 0.9
   }
 }

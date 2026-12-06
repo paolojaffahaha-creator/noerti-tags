@@ -1,7 +1,10 @@
 /* Nörti Arena – Kampf-Engine v2 (ohne Oberfläche). Regeln: 01 Konzept/Stats & Kampfsystem.md → "Kampfsystem v2".
    Jede Figur hat eigene Aktionen in vier Kategorien. Der Kreislauf Angriff > Auftanken > Verteidigung > Angriff gilt für die Kategorie,
    die Aktion liefert die Zahlen (Würfe, Chance, Ausgänge, Effekte, Sonderregeln). Leveln läuft nur über den Level-Pfad des Typs.
-   Alle Zahlen kommen aus den Spieldaten (Editor, format 2). Läuft im Browser (window.NoertiKampf) und in Node (Tests). */
+   Alle Zahlen kommen aus den Spieldaten (Editor, format 2). Läuft im Browser (window.NoertiKampf) und in Node (Tests).
+   Balancing "Lesen schlägt Werte" (2026-12-06): Regeln abwehr_bonus, abwehr_chance_bonus, ruhe_schaden, abtausch_faktor,
+   ausweichen_fehlschlag_faktor, ausweichen_gegenschlag und der gestufte Würfel (streifer, patzer_bis, auftanken_streifer_faktor,
+   ausweichen_streifer_faktor). Fehlen sie in den Spieldaten, rechnet die Engine genau wie vorher (alte Duelle bleiben nachrechenbar). */
 (function (root) {
   'use strict';
   const FORMAT = 2;
@@ -217,6 +220,14 @@
       push({ t: 'wurf', side, kat: a.kat, label: label || a.name, chance, need: need(chance), roll: r, ok, text: ok ? okText : failText });
       return ok;
     };
+    // Gestufter Wurf: geschafft = 1, knapp daneben = Streifer (R.streifer, z. B. 0,5), Patzer (bis R.patzer_bis) = 0
+    const wurfQ = (side, a, chance, label, okText, halbText, failText) => {
+      if (chance >= 100) return 1;
+      const r = d20(rng), nd = need(chance), st = R.streifer || 0, pz = R.patzer_bis ?? 1;
+      const q = r >= nd ? 1 : st > 0 && r > pz ? st : 0;
+      push({ t: 'wurf', side, kat: a.kat, label: label || a.name, chance, need: nd, roll: r, ok: q >= 1, q, text: q >= 1 ? okText : q > 0 ? halbText : failText });
+      return q;
+    };
     const radWurf = (side, a, label) => {
       const x = rad(a, rng);
       if (a.ausgaenge.length > 1) push({ t: 'rad', side, kat: a.kat, label: label || a.name, i: x.i, wert: x.wert, ausgaenge: a.ausgaenge, text: `Glücksrad: ${x.wert}` });
@@ -255,7 +266,7 @@
     const kat = (side) => (A[side] ? A[side].kat : null);
 
     // 3. Angriffe
-    const wasHit = { A: false, B: false }, attacked = { A: false, B: false }, rolled = { A: false, B: false };
+    const streif = { A: false, B: false }, wasHit = { A: false, B: false }, attacked = { A: false, B: false }, rolled = { A: false, B: false };
     let order = ['A', 'B'].filter((x) => kat(x) === 'angriff');
     if (order.length === 2) {
       const pa = A.A.sonder.zuerst ? 1 : 0, pb = A.B.sonder.zuerst ? 1 : 0;
@@ -281,44 +292,49 @@
         if (a.sonder.unausweichlich) {
           push({ t: 'info', side: Y, text: `${a.name} lässt sich nicht ausweichen!` });
           wirken(Y, d, 'fehlschlag');
-          factor = d.sonder.halb ? 0.5 : R.getroffen_faktor;
+          factor = d.sonder.halb ? 0.5 : (R.ausweichen_fehlschlag_faktor ?? R.getroffen_faktor);
         } else {
           const dc = ausweichChance(s, fy, d, fx);
-          const ok = wurf(Y, d, dc, d.name, `${fy.name} weicht aus!`, `${fy.name} wird erwischt!`);
+          const qa = wurfQ(Y, d, dc, d.name, `${fy.name} weicht aus!`, `${fy.name} weicht halb aus!`, `${fy.name} wird erwischt!`), ok = qa >= 1;
           wirken(Y, d, ok ? 'erfolg' : 'fehlschlag');
           if (ok) {
-            if (d.sonder.gegenschlag > 0 && !fy.ko) {
-              fx.lp = Math.max(0, fx.lp - d.sonder.gegenschlag);
-              lpVal(X, fx, `Gegenschlag! ${fx.name} verliert ${d.sonder.gegenschlag} LP.`, d.sonder.gegenschlag); ko(X, fx);
+            const gs = (d.sonder.gegenschlag || 0) + (R.ausweichen_gegenschlag || 0);
+            if (gs > 0 && !fy.ko) {
+              fx.lp = Math.max(0, fx.lp - gs);
+              lpVal(X, fx, `Gegenschlag! ${fx.name} verliert ${gs} LP.`, gs); ko(X, fx);
             }
             wirken(X, a, 'fehlschlag');
             continue;
           }
-          factor = d.sonder.halb ? 0.5 : R.getroffen_faktor;
+          factor = qa > 0 ? (d.sonder.halb ? 0.5 : 1) * (R.ausweichen_streifer_faktor ?? 1) : d.sonder.halb ? 0.5 : (R.ausweichen_fehlschlag_faktor ?? R.getroffen_faktor);
         }
       } else if (d && d.kat === 'verteidigung') {
         rolled[Y] = true;
-        blockOk = wurf(Y, d, d.wuerfe.chance, d.name, 'Abwehr klappt!', 'Abwehr misslingt!');
-        if (blockOk) {
-          const v = radWurf(Y, d), durch = 1 - clamp(a.sonder.durchschlag || 0, 0, 100) / 100;
-          if (d.sonder.schild) schild = Math.round(v * durch); else block = clamp(v, 0, 100) * durch;
+        const qd = wurfQ(Y, d, Math.min(100, d.wuerfe.chance + (R.abwehr_chance_bonus || 0)), d.name, 'Abwehr klappt!', 'Abwehr hält halb!', 'Abwehr misslingt!');
+        blockOk = qd >= 1;
+        if (qd > 0) {
+          // Abwehr-Bonus: +Prozentpunkte auf die Reduktion, Schilde ×(1 + Bonus/50); ein Streifer (qd < 1) hält nur anteilig
+          const v = radWurf(Y, d), durch = 1 - clamp(a.sonder.durchschlag || 0, 0, 100) / 100, ab = R.abwehr_bonus || 0;
+          if (d.sonder.schild) schild = Math.round(v * (1 + ab / 50) * qd * durch); else block = clamp((v + ab) * qd, 0, 100) * durch;
           if (durch < 1) push({ t: 'info', side: X, text: `${a.name} schlägt durch die Abwehr!` });
         } else factor = R.verteidigung_fehlschlag_faktor ?? 1;
         wirken(Y, d, blockOk ? 'erfolg' : 'fehlschlag');
       } else if (d && d.kat === 'auftanken') factor = R.getroffen_faktor;
+      else if (d && d.kat === 'angriff' && R.abtausch_faktor) factor = R.abtausch_faktor;
 
       const schutz = clamp(mod(s, fy, 'schutz'), 0, 100);
       const boost = 1 + (mod(s, fx, 'schaden') + pegel(s)) / 100;
       const n = anzahl(a, rng);
       if (a.wuerfe.art === 'zufall') push({ t: 'info', side: X, text: `${a.name}: ${n} Würfe!` });
-      let hits = 0, total = 0;
+      let hits = 0, total = 0, full = 0;
       for (let h = 0; h < n; h++) {
         const label = n > 1 || a.wuerfe.art === 'kette' ? `${a.name} ${h + 1}/${n}` : a.name;
-        const ok = wurf(X, a, chance, label, 'Treffer!', a.wuerfe.art === 'kette' ? 'Daneben – Kette reißt!' : 'Daneben!');
-        if (!ok) { if (a.wuerfe.art === 'kette') break; continue; }
+        const q = wurfQ(X, a, chance, label, 'Treffer!', a.wuerfe.art === 'kette' ? 'Streifer – Kette endet!' : 'Streifer!', a.wuerfe.art === 'kette' ? 'Daneben – Kette reißt!' : 'Daneben!');
+        if (!q) { if (a.wuerfe.art === 'kette') break; continue; }
+        if (q >= 1) full++;
         const base = radWurf(X, a, label) + (a.wuerfe.art === 'kette' ? (a.wuerfe.steigerung || 0) * hits : 0);
         hits++;
-        let dmg = base * boost * factor * (1 - block / 100) * (1 - schutz / 100);
+        let dmg = base * q * boost * factor * (1 - block / 100) * (1 - schutz / 100);
         dmg = Math.round(dmg + 1e-9);
         if (base > 0 && dmg < 1 && block < 100 && schutz < 100) dmg = 1;
         let absorbed = 0;
@@ -331,10 +347,11 @@
           if (heal > 0) { fx.lp += heal; lpVal(X, fx, `${fx.name} saugt ${heal} LP ab.`); }
         }
         if (fy.lp <= 0) break;
+        if (q < 1 && a.wuerfe.art === 'kette') break;
       }
       wirken(X, a, hits ? 'erfolg' : 'fehlschlag');
       if (hits && a.sonder.rueckstoss > 0) { fx.lp = Math.max(0, fx.lp - a.sonder.rueckstoss); lpVal(X, fx, `Rückstoß: ${fx.name} verliert ${a.sonder.rueckstoss} LP.`, a.sonder.rueckstoss); }
-      if (hits) wasHit[Y] = true;
+      if (full) wasHit[Y] = true; else if (hits) streif[Y] = true;
       if (d && d.kat === 'verteidigung' && blockOk && hits && fy.lp > 0) {
         fy.fx.push({ art: 'chance', wert: R.konter_treffer, von: s.runde + 1, bis: s.runde + 1, quelle: 'Konter' });
         fx.noerten = Math.max(0, fx.noerten - R.konter_noerten);
@@ -359,17 +376,22 @@
       if (a.kat === 'ausweichen' && attacked[side] && !rolled[side]) wirken(side, a, null);
       if (a.kat === 'auftanken') {
         const o = kat(OTHER[side]);
-        const mult = wasHit[side] ? R.auftanken_getroffen_faktor : o === 'verteidigung' && !wechsel[OTHER[side]] ? R.auftanken_gegen_verteidigen_faktor : 1;
+        const mult = wasHit[side] ? R.auftanken_getroffen_faktor : streif[side] ? (R.auftanken_streifer_faktor ?? R.auftanken_getroffen_faktor) : o === 'verteidigung' && !wechsel[OTHER[side]] ? R.auftanken_gegen_verteidigen_faktor : 1;
         const n = anzahl(a, rng);
         let sum = 0, okN = 0;
         for (let h = 0; h < n; h++) {
-          const ok = wurf(side, a, a.wuerfe.chance, n > 1 ? `${a.name} ${h + 1}/${n}` : a.name, 'Prost!', 'Verschüttet!');
-          if (!ok) { if (a.wuerfe.art === 'kette') break; continue; }
-          sum += radWurf(side, a, a.name) + (a.wuerfe.art === 'kette' ? (a.wuerfe.steigerung || 0) * okN : 0); okN++;
+          const q = wurfQ(side, a, a.wuerfe.chance, n > 1 ? `${a.name} ${h + 1}/${n}` : a.name, 'Prost!', 'Halb verschüttet!', 'Verschüttet!');
+          if (!q) { if (a.wuerfe.art === 'kette') break; continue; }
+          sum += q * (radWurf(side, a, a.name) + (a.wuerfe.art === 'kette' ? (a.wuerfe.steigerung || 0) * okN : 0)); okN++;
+          if (q < 1 && a.wuerfe.art === 'kette') break;
         }
         const amount = Math.round(sum * mult + 1e-9), before = f.noerten;
         f.noerten = clamp(f.noerten + amount, 0, f.noertenMax);
         const note = wasHit[side] ? ' (gestört)' : mult > 1 ? ' (in Ruhe!)' : '';
+        if (mult > 1 && R.ruhe_schaden > 0 && okN) {                // in Ruhe getankt → "Aufgeladen": nächste Runde mehr Schaden
+          f.fx.push({ art: 'schaden', wert: R.ruhe_schaden, von: s.runde + 1, bis: s.runde + 1, quelle: 'Aufgeladen' });
+          push({ t: 'aufgeladen', side, text: `${f.name} ist aufgeladen: nächste Runde +${R.ruhe_schaden} % Schaden!` });
+        }
         nVal(side, f, amount > 0 ? `${f.name}: ${a.name} +${f.noerten - before} Nörten${note}.` : `${f.name}: ${a.name} bringt nichts.`);
         if (a.sonder.lp > 0 && okN) {
           const h = Math.min(Math.round(a.sonder.lp * mult), f.lpMax - f.lp);
@@ -471,8 +493,10 @@
   }
 
   // ---------- Kennzahlen für Editor und Karten ----------
-  function erwartung(a0) {
+  // R (optional, Kampfregeln): mit dem gestuften Würfel zählt ein knapper Fehlwurf als Streifer (Anteil R.streifer), nur bis patzer_bis gar nichts.
+  function erwartung(a0, R) {
     const a = aktionBauen(a0, []), p = a.wuerfe.chance / 100, w = a.wuerfe;
+    const sf = R && R.streifer > 0 && p < 1 ? R.streifer : 0, pPatzer = sf ? Math.min(1 - p, (R.patzer_bis ?? 1) / 20) : 1 - p, pStreif = sf ? 1 - p - pPatzer : 0;
     const tot = a.ausgaenge.reduce((x, o) => x + Math.max(0, o.anteil), 0) || 1;
     const avg = a.ausgaenge.reduce((x, o) => x + o.wert * Math.max(0, o.anteil), 0) / tot;
     const mx = Math.max(...a.ausgaenge.map((o) => o.wert)), zeroOut = a.ausgaenge.filter((o) => o.wert <= 0).reduce((x, o) => x + Math.max(0, o.anteil), 0) / tot;
@@ -480,16 +504,16 @@
     let ev = 0, max = 0, nichts = 0;
     if (w.art === 'kette') {
       const n = clamp(w.n || 1, 1, 8);
-      for (let k = 1; k <= n; k++) ev += Math.pow(p, k) * (avg + st * (k - 1));
-      max = n * mx + st * n * (n - 1) / 2; nichts = 1 - p;
+      for (let k = 1; k <= n; k++) ev += Math.pow(p, k - 1) * (p + pStreif * sf) * (avg + st * (k - 1));
+      max = n * mx + st * n * (n - 1) / 2; nichts = pPatzer;
     } else {
       const lo = w.art === 'einfach' ? 1 : clamp(w.n || 1, 1, 8), hi = w.art === 'zufall' ? clamp(Math.max(w.bis || lo, lo), 1, 8) : lo;
       const n = (lo + hi) / 2;
-      ev = n * p * avg; max = hi * mx;
-      const q = 1 - p + p * zeroOut;
+      ev = n * (p + pStreif * sf) * avg; max = hi * mx;
+      const q = pPatzer + (1 - pPatzer) * zeroOut;
       nichts = 0; for (let k = lo; k <= hi; k++) nichts += Math.pow(q, k) / (hi - lo + 1);
     }
-    return { ev, max, nichts, avg, chance: a.wuerfe.chance, proNoerti: a.kosten > 0 ? ev / a.kosten : null };
+    return { ev, max, nichts, avg, chance: a.wuerfe.chance, streifer: pStreif, proNoerti: a.kosten > 0 ? ev / a.kosten : null };
   }
 
   const api = { FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel,
