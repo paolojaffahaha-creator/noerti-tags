@@ -173,6 +173,8 @@
         await c.storage.from('typ-bilder').remove([old]).catch(() => {});
         return rpc('set_type_image', { p_type: typeId, p_file: file, p_transparent: !!transparent });
       },
+      // Spieler verwalten (Nachtrag 014) – Fehler kommen als {error} zurück
+      admin: (fn, pin, args) => rpc('admin_' + fn, { p_pin: pin, ...(args || {}) }).then((r) => { if (r && r.error) throw new Error(r.error); return r; }),
       async removeTypeImage(typeId, pin) {
         const c = await sb();
         let { data: { session } } = await c.auth.getSession();
@@ -679,6 +681,36 @@
         const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
         const s = load(); (s.typImg ||= {})[typeId] = { file: `${typeId}.${blob.type === 'image/png' ? 'png' : 'webp'}`, transparent: !!transparent, url, at: new Date().toISOString() }; save(s);
         return this.typeImages();
+      },
+      // Spieler verwalten: eigene kleine Spielerliste (der Fall „Tom“: Doppelkonto, E-Mail unbestätigt, gesperrt)
+      async admin(fn, pin, a) {
+        await wait(); if (pin !== '4711') fail('Falsche PIN');
+        const s = load(), ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+        s.adm ||= { spieler: [
+          { name: 'Feigenkönig', seit: ago(9000), email: 'feige@example.de', email_bestaetigt: true, email_wartet: null, anonym: false, pin: true, zuletzt_angemeldet: ago(60), admin: true, fehlversuche: 0, versuche: [{ ok: true, at: ago(60) }], angebote_offen: 1,
+            figuren: [{ type_id: '005', nickname: 'DJ Feige', level: 4, xp: 600, wins: 9, losses: 4, public_id: 'p-a', starter: true }, { type_id: '003', nickname: 'Schnecki', level: 6, xp: 1100, wins: 12, losses: 3, public_id: 'p-d', starter: false }] },
+          { name: 'Nörti Tom', seit: ago(5000), email: null, email_bestaetigt: false, email_wartet: 'tom@example.de', anonym: true, pin: false, zuletzt_angemeldet: ago(3000), admin: false, fehlversuche: 5,
+            versuche: [1, 2, 3, 4, 5].map((i) => ({ ok: false, at: ago(i) })), angebote_offen: 0,
+            figuren: [{ type_id: '001', nickname: 'Tommi', level: 3, xp: 120, wins: 2, losses: 1, public_id: 'p-t1', starter: true }, { type_id: '002', nickname: null, level: 1, xp: 10, wins: 0, losses: 1, public_id: 'p-t2', starter: false }] },
+          { name: 'Tom', seit: ago(200), email: 'tom@example.de', email_bestaetigt: true, email_wartet: null, anonym: false, pin: true, zuletzt_angemeldet: ago(180), admin: false, fehlversuche: 0, versuche: [{ ok: true, at: ago(180) }], angebote_offen: 0, figuren: [] },
+          { name: 'Mo', seit: ago(8000), email: null, email_bestaetigt: false, email_wartet: null, anonym: true, pin: false, zuletzt_angemeldet: ago(900), admin: false, fehlversuche: 0, versuche: [], angebote_offen: 1,
+            figuren: [{ type_id: '002', nickname: 'Kicki', level: 3, xp: 170, wins: 5, losses: 2, public_id: 'p-b', starter: true }] }
+        ], unbekannt: [{ name: 'nörte tom', anzahl: 3, zuletzt: ago(7) }, { name: 'north tom', anzahl: 1, zuletzt: ago(12) }], sperre_min: 15, max_fehler: 5 };
+        const L = s.adm.spieler, key = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const find = (n) => L.find((x) => key(x.name) === key(n)) || fail(`Spieler „${n}“ nicht gefunden`);
+        let r;
+        if (fn === 'players') r = s.adm;
+        else if (fn === 'unlock') { const p = find(a.p_name), n = p.fehlversuche; p.fehlversuche = 0; p.versuche = p.versuche.filter((v) => v.ok); r = { geloescht: n }; }
+        else if (fn === 'set_pin') { const p = find(a.p_name); if (String(a.p_new_pin).length < 6) fail('Neue PIN: 6–64 Zeichen');
+          if (!p.email_bestaetigt) fail('Das Konto hat keine bestätigte E-Mail – ohne die klappt Name + PIN nicht. Erst die E-Mail bestätigen lassen.'); p.pin = true; p.fehlversuche = 0; r = { ok: true }; }
+        else if (fn === 'rename') { const p = find(a.p_name), v = String(a.p_new).trim().replace(/\s+/g, ' ');
+          if (v.length < 2 || v.length > 16) fail('Name: 2–16 Zeichen, Buchstaben, Ziffern, Leerzeichen, . _ -');
+          if (L.some((x) => x !== p && key(x.name) === key(v))) fail(`Der Name „${v}“ ist schon vergeben`); p.name = v; r = { name: v }; }
+        else if (fn === 'move_figures') { const f = find(a.p_from), t = find(a.p_to); if (f === t) fail('Das ist derselbe Spieler'); if (!f.figuren.length) fail(`„${f.name}“ hat keine Figuren`);
+          const hat = t.figuren.some((x) => x.starter); r = { figuren: f.figuren.length }; t.figuren.push(...f.figuren.map((x) => ({ ...x, starter: x.starter && !hat }))); f.figuren = []; }
+        else if (fn === 'delete_player') { const p = find(a.p_name); L.splice(L.indexOf(p), 1); r = { figuren: p.figuren.length }; }
+        else fail('Unbekannte Funktion');
+        save(s); return JSON.parse(JSON.stringify(r));
       },
       async removeTypeImage(typeId, pin) { if (!pin) fail('Falsche PIN'); const s = load(); delete (s.typImg || {})[typeId]; save(s); return this.typeImages(); }
     };

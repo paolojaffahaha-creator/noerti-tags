@@ -146,6 +146,22 @@
   .stdprev { width: 120px; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; display: grid; place-items: center; text-align: center;
     background: repeating-conic-gradient(#E9EBEF 0 25%, #FFFFFF 0 50%) 0 0 / 16px 16px; }
   .stdprev.big { width: min(260px, 100%); align-self: center; }
+  /* Spieler verwalten */
+  .pl { border: 2px solid var(--ink); border-radius: 14px; background: var(--white); overflow: hidden; }
+  .pl > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+  .pl > summary::-webkit-details-marker { display: none; }
+  .pl > summary b { font: 400 18px var(--disp); overflow-wrap: anywhere; }
+  .pl[open] > summary { border-bottom: 2px solid var(--ink); background: var(--soft); }
+  .pl .badges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; }
+  .bdg { font: 600 12px var(--body); border: 1.5px solid var(--ink); border-radius: 99px; padding: 1px 8px; background: var(--white); overflow-wrap: anywhere; }
+  .bdg.ok { background: #BDEBCB; } .bdg.no { background: #FBD4CC; } .bdg.warn { background: #FFE08A; } .bdg.info { background: #E2E8F7; }
+  .diag { grid-column: 1 / -1; font-size: 13.5px; border-left: 4px solid var(--c, var(--okc)); padding: 2px 8px; }
+  .diag.bad { --c: var(--err); } .diag.mid { --c: var(--tank); }
+  .pl .body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .pl .figs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .pl .figs > span { font-size: 13px; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 8px; }
+  .pl .tries { font-size: 12.5px; color: var(--muted); }
+  .pl .tries .f { color: var(--err); font-weight: 700; } .pl .tries .s { color: var(--okc); font-weight: 700; }
   .stdprev img { width: 100%; height: 100%; object-fit: cover; display: block; }
   @media (max-width: 420px) { .stdimg { grid-template-columns: 1fr; } }
 </style>
@@ -166,6 +182,7 @@
     <button role="tab" data-tab="balance">Balance-Test</button>
     <button role="tab" data-tab="regeln">Kampfregeln</button>
     <button role="tab" data-tab="versionen">Versionen</button>
+    <button role="tab" data-tab="spieler">Spieler</button>
   </nav>
   <div id="root"><div class="spinner" aria-label="Lädt"></div></div>
 </div>
@@ -249,7 +266,7 @@
 
   let figs = [], base = null, saved = null, data = null, versions = null;
   let tab = ls.get(TAB) || 'figuren', sel = null, selAct = null;
-  if (!['figuren', 'pfad', 'balance', 'regeln', 'versionen'].includes(tab)) tab = 'figuren';
+  if (!['figuren', 'pfad', 'balance', 'regeln', 'versionen', 'spieler'].includes(tab)) tab = 'figuren';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const dirty = () => JSON.stringify(data) !== JSON.stringify(saved);
   const fileName = (id) => (figs.find((f) => f.id === id) || {}).name || id;
@@ -652,7 +669,8 @@
 
   function render() {
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    ({ figuren: renderFiguren, pfad: renderPfad, balance: renderBalance, regeln: renderRegeln, versionen: renderVersionen })[tab]();
+    ({ figuren: renderFiguren, pfad: renderPfad, balance: renderBalance, regeln: renderRegeln, versionen: renderVersionen, spieler: renderSpieler })[tab]();
+    document.querySelector('.savebar').hidden = tab === 'spieler';
     if (tab === 'figuren') refreshCalc();
     persist();
   }
@@ -759,6 +777,139 @@
       if (dirty() && !confirm('Ungespeicherte Änderungen gehen verloren. Trotzdem laden?')) return;
       data = clone(g.data); tab = 'figuren'; render(); N.toast(`Version ${g.version} geladen – mit „Speichern“ wird sie zur aktuellen`);
     }
+  });
+  // ---------- Tab: Spieler (verwalten, Nachtrag 014) ----------
+  let adm = null, admQ = '', admOpen = new Set();
+  const admPin = () => ls.get(PIN_STORE) || '';
+  const ago = (iso) => {
+    if (!iso) return 'nie';
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 48 * 60 ? `vor ${Math.round(m / 60)} Std.` : `am ${N.fmtDate(iso)}`;
+  };
+  // Warum klappt Name + PIN (nicht)? – in der Reihenfolge, in der name-login prüft
+  function diagnose(p) {
+    if (p.fehlversuche >= adm.max_fehler) return ['bad', `Gesperrt: ${p.fehlversuche} falsche PINs in ${adm.sperre_min} Min. Die Anmeldung sagt „Zu viele Versuche“ – Sperre aufheben.`];
+    if (!p.email && p.email_wartet) return ['bad', `E-Mail ${p.email_wartet} ist noch nicht bestätigt. Solange sagt die Anmeldung „keine E-Mail mit PIN eingerichtet“. Link in der Bestätigungs-Mail klicken (Spam-Ordner!), danach in der Sammlung die PIN festlegen.`];
+    if (!p.email) return ['bad', 'Keine E-Mail verknüpft – das Konto lebt nur auf dem Gerät, auf dem es angelegt wurde. Name + PIN geht erst nach „Sammlung sichern“ (E-Mail) und „PIN festlegen“.'];
+    if (!p.email_bestaetigt) return ['bad', `E-Mail ${p.email} ist nicht bestätigt – die Anmeldung schlägt als „falsche PIN“ fehl.`];
+    if (!p.pin) return ['bad', 'E-Mail bestätigt, aber noch keine PIN festgelegt. In der Sammlung „PIN festlegen“ – oder hier eine neue PIN setzen.'];
+    const f = p.versuche.filter((v) => !v.ok).length;
+    if (f) return ['mid', `Name + PIN ist eingerichtet, aber zuletzt ${f}× falsche PIN. Ggf. neue PIN setzen und durchgeben.`];
+    return ['ok', 'Name + PIN ist eingerichtet ✓'];
+  }
+  function playerHtml(p) {
+    const [lvl, txt] = diagnose(p), open = admOpen.has(p.name);
+    const others = adm.spieler.filter((x) => x !== p).map((x) => x.name);
+    const bd = [
+      p.email ? `<span class="bdg ${p.email_bestaetigt ? 'ok' : 'no'}">✉ ${esc(p.email)}${p.email_bestaetigt ? '' : ' (unbestätigt)'}</span>`
+        : p.email_wartet ? `<span class="bdg warn">✉ wartet: ${esc(p.email_wartet)}</span>` : '<span class="bdg no">keine E-Mail</span>',
+      `<span class="bdg ${p.pin ? 'ok' : 'no'}">PIN ${p.pin ? '✓' : '✗'}</span>`,
+      p.fehlversuche ? `<span class="bdg ${p.fehlversuche >= adm.max_fehler ? 'no' : 'warn'}">${p.fehlversuche} Fehlversuch${p.fehlversuche > 1 ? 'e' : ''}</span>` : '',
+      p.anonym ? '<span class="bdg info">nur Gerät</span>' : '',
+      p.admin ? '<span class="bdg info">Admin</span>' : '',
+      p.angebote_offen ? `<span class="bdg info">${p.angebote_offen} Tausch offen</span>` : '',
+      `<span class="bdg">angemeldet ${esc(ago(p.zuletzt_angemeldet))}</span>`
+    ].join('');
+    return `<details class="pl" data-pl="${esc(p.name)}" ${open ? 'open' : ''}>
+      <summary><b>${esc(p.name)}</b><span class="small muted">${p.figuren.length} Figur${p.figuren.length === 1 ? '' : 'en'}</span>
+        <div class="badges">${bd}</div><div class="diag ${lvl === 'ok' ? '' : lvl}">${esc(txt)}</div></summary>
+      <div class="body">
+        <div><b class="small">Figuren</b><div class="figs">${p.figuren.map((f) => `<span>${f.starter ? '★ ' : ''}${esc(f.nickname || figName(f.type_id))} <span class="muted">· ${esc(figName(f.type_id))} · Lv ${f.level} · ${f.xp} XP · ${f.wins}:${f.losses}</span></span>`).join('') || '<span class="small muted">keine</span>'}</div></div>
+        <div class="tries"><b class="small" style="color:var(--ink)">Letzte Anmeldungen mit Name + PIN</b><br>${p.versuche.map((v) => `<span class="${v.ok ? 's' : 'f'}">${v.ok ? '✓' : '✗'}</span> ${esc(ago(v.at))}`).join(' · ') || 'keine (nur die letzten 24 Std. werden gemerkt)'}</div>
+        <div class="small muted">Spieler seit ${esc(N.fmtDate(p.seit))}</div>
+        <div class="row">
+          ${p.fehlversuche ? `<button class="mini" data-adm="unlock">Sperre aufheben</button>` : ''}
+          <button class="mini" data-adm="pin" ${p.email && p.email_bestaetigt ? '' : 'disabled title="Erst E-Mail bestätigen lassen"'}>Neue PIN setzen</button>
+          <button class="mini" data-adm="rename">Umbenennen</button>
+          <button class="mini" data-adm="move" ${p.figuren.length && others.length ? '' : 'disabled'}>Figuren übertragen …</button>
+          <button class="mini danger" data-adm="delete">Spieler löschen</button>
+        </div>
+      </div></details>`;
+  }
+  function spielerList() {
+    const q = admQ.trim().toLowerCase();
+    const list = adm.spieler.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.email || p.email_wartet || '').toLowerCase().includes(q));
+    const unb = adm.unbekannt.length ? `<section class="card actions" style="gap:6px"><b>Anmeldeversuche mit unbekanntem Namen</b>
+      <p class="small muted" style="margin:0">Jemand hat sich mit einem Namen angemeldet, den es nicht gibt – oft Tippfehler oder Autokorrektur (letzte 24 Std.).</p>
+      <div class="sumrow">${adm.unbekannt.map((u) => `<span>„${esc(u.name)}“ · ${u.anzahl}× · ${esc(ago(u.zuletzt))}</span>`).join('')}</div></section>` : '';
+    return `${unb}${list.map(playerHtml).join('') || '<p class="small muted">Kein Spieler gefunden.</p>'}`;
+  }
+  function spielerSummary() {
+    const s = adm.spieler, n = (f) => s.filter(f).length;
+    return `<div class="sumrow"><span><b>${s.length}</b> Spieler</span><span><b>${n((p) => p.email && p.email_bestaetigt && p.pin)}</b> mit Name + PIN</span>
+      <span><b>${n((p) => p.email_wartet && !p.email)}</b> E-Mail unbestätigt</span><span><b>${n((p) => p.fehlversuche >= adm.max_fehler)}</b> gesperrt</span>
+      <span><b>${s.reduce((x, p) => x + p.figuren.length, 0)}</b> Figuren vergeben</span></div>`;
+  }
+  async function renderSpieler() {
+    const pin = admPin();
+    if (!pin) {
+      adm = null;
+      $('#root').innerHTML = `<div class="main"><form class="card ink actions" id="admLogin" style="gap:10px;max-width:420px">
+        <b>Spieler verwalten</b><p class="small muted" style="margin:0">Konten ansehen, Anmelde-Probleme finden, PIN neu setzen, Spieler zusammenlegen oder löschen. Nur mit der Admin-PIN.</p>
+        <label class="field">Admin-PIN<input id="admPin" type="password" inputmode="numeric" autocomplete="off" required></label>
+        <button class="btn-main">ÖFFNEN</button></form></div>`;
+      $('#admLogin').onsubmit = (e) => { e.preventDefault(); const v = $('#admPin').value.trim(); if (v) { ls.set(PIN_STORE, v); renderSpieler(); } };
+      return;
+    }
+    if (!adm) $('#root').innerHTML = '<div class="main"><div class="spinner" aria-label="Lädt"></div></div>';
+    try { adm = await N.api.admin('players', pin); }
+    catch (e) { admFail(e); return; }
+    if (tab !== 'spieler') return;
+    $('#root').innerHTML = `<div class="main">
+      <section class="card actions" style="gap:10px">${spielerSummary()}
+        <div class="row"><input class="in" id="admQ" type="search" placeholder="Spieler oder E-Mail suchen" value="${esc(admQ)}" style="flex:1;min-width:180px">
+        <button class="mini" data-adm="reload">Neu laden</button><button class="mini" data-adm="logout">PIN vergessen</button></div></section>
+      <div id="admList" class="actions" style="gap:10px">${spielerList()}</div>
+      <p class="small muted" style="margin:0">Tipp: Hat jemand zwei Konten (z. B. eins mit Figuren ohne E-Mail, eins mit E-Mail + PIN), die Figuren an das Konto mit E-Mail übertragen, das leere Konto löschen und es danach umbenennen.</p></div>`;
+    $('#admQ').oninput = (e) => { admQ = e.target.value; $('#admList').innerHTML = spielerList(); };
+  }
+  function admFail(e) {
+    const m = N.errMsg(e);
+    if (/^Falsche PIN/.test(m)) ls.set(PIN_STORE, null);
+    N.toast(/function|schema cache/i.test(m) ? 'SQL-Nachtrag 014 fehlt noch in Supabase' : m, 'err');
+    if (tab === 'spieler' && !adm) $('#root').innerHTML = `<div class="main"><p class="card">${esc(/function|schema cache/i.test(m) ? 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).' : m)}</p>
+      <button class="btn" style="width:auto" data-adm="reload">Noch einmal</button></div>`;
+  }
+  async function admDo(fn, args, okMsg) {
+    try { const r = await N.api.admin(fn, admPin(), args); N.closeSheet(); N.toast(okMsg(r)); await keepScrollAsync(renderSpieler); return r; }
+    catch (e) { admFail(e); return null; }
+  }
+  const keepScrollAsync = async (fn) => { const y = scrollY; await fn(); scrollTo(0, y); };
+  function admSheet(html, onGo) {
+    const el = N.sheet(`${html}<button class="btn-main" id="go">OK</button><button class="btn-text" id="no">Abbrechen</button>`);
+    el.querySelector('#no').onclick = N.closeSheet;
+    el.querySelector('#go').onclick = async (ev) => { ev.target.disabled = true; await onGo(el); ev.target.disabled = false; };
+    return el;
+  }
+  root.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.pl) d.open ? admOpen.add(d.dataset.pl) : admOpen.delete(d.dataset.pl); }, true);
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-adm]'); if (!b) return;
+    const a = b.dataset.adm, name = (b.closest('[data-pl]') || {}).dataset?.pl, p = adm && adm.spieler.find((x) => x.name === name);
+    if (a === 'reload') { renderSpieler(); return; }
+    if (a === 'logout') { ls.set(PIN_STORE, null); adm = null; renderSpieler(); return; }
+    if (!p) return;
+    if (a === 'unlock') admDo('unlock', { p_name: p.name }, (r) => `Sperre für ${p.name} aufgehoben (${r.geloescht} Fehlversuche gelöscht)`);
+    else if (a === 'pin') {
+      const el = admSheet(`<h2>Neue PIN für ${esc(p.name)}</h2><p class="small">Die alte PIN gilt danach nicht mehr. Gib die neue PIN ${esc(p.name)} persönlich – sie kann sie in der Sammlung jederzeit ändern.</p>
+        <label class="field">Neue PIN (mind. 6 Zeichen)<input id="np" inputmode="numeric" autocomplete="off" minlength="6" maxlength="64" value="${String(Math.floor(100000 + Math.random() * 900000))}"></label>`,
+        (el) => admDo('set_pin', { p_name: p.name, p_new_pin: el.querySelector('#np').value.trim() }, () => `Neue PIN für ${p.name} gesetzt ✓`));
+      el.querySelector('#np').select();
+    }
+    else if (a === 'rename') admSheet(`<h2>${esc(p.name)} umbenennen</h2><p class="small muted">Danach meldet sich der Spieler mit dem neuen Namen an (gleiche PIN).</p>
+        <label class="field">Neuer Name<input id="nn" maxlength="16" value="${esc(p.name)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`,
+        (el) => admDo('rename', { p_name: p.name, p_new: el.querySelector('#nn').value }, (r) => `${p.name} heißt jetzt ${r.name}`));
+    else if (a === 'move') admSheet(`<h2>Figuren von ${esc(p.name)} übertragen</h2><p class="small">Alle ${p.figuren.length} Figuren wechseln den Besitzer – Level, XP, Name, Fotos und Kämpfe bleiben. Offene Tauschangebote mit diesen Figuren werden ungültig. Ein Starter bleibt Starter, wenn der neue Spieler noch keinen hat.</p>
+        <label class="field">an<select id="to" class="in">${adm.spieler.filter((x) => x !== p).map((x) => `<option>${esc(x.name)}</option>`).join('')}</select></label>`,
+        (el) => { const to = el.querySelector('#to').value; return admDo('move_figures', { p_from: p.name, p_to: to }, (r) => `${r.figuren} Figuren an ${to} übertragen`); });
+    else if (a === 'delete') admSheet(`<h2>${esc(p.name)} löschen?</h2><p class="small">Konto, Profil, Tauschangebote und Anmeldeversuche werden gelöscht. <b>Nicht rückgängig zu machen.</b></p>
+        <label class="chk"><input type="radio" name="rs" value="1" checked> ${p.figuren.length} Figuren in den Auslieferungszustand (Level 1, ohne Name/Fotos/Kämpfe)</label>
+        <label class="chk"><input type="radio" name="rs" value="0"> Figuren nur freigeben (Level, XP, Name bleiben)</label>
+        <label class="field">Zur Sicherheit den Namen eintippen<input id="cn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(p.name)}"></label>`,
+        (el) => {
+          if (el.querySelector('#cn').value.trim().toLowerCase() !== p.name.toLowerCase()) { N.toast('Name stimmt nicht', 'err'); return null; }
+          admOpen.delete(p.name);
+          return admDo('delete_player', { p_name: p.name, p_reset: el.querySelector('[name=rs]:checked').value === '1' }, (r) => `${p.name} gelöscht · ${r.figuren} Figuren frei`);
+        });
   });
   function addAction(k, j, silent) {
     const t = T(), v = j >= 0 ? VORLAGEN[k][j] : null;

@@ -145,7 +145,7 @@
     return `<div class="card acct">
       <b>Schon eine Sammlung?</b>
       <span class="small muted">Melde dich mit deinem Spielernamen und deiner PIN an.</span>
-      <form id="pinin" class="col"><div class="pair"><input id="pn" autocomplete="username" placeholder="Name" aria-label="Spielername" required minlength="2" maxlength="16">
+      <form id="pinin" class="col"><div class="pair"><input id="pn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Name" aria-label="Spielername" required minlength="2" maxlength="16">
         <input id="pp" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN" required minlength="6"></div>
         <button class="btn" style="width:100%">Anmelden</button></form>
       <details><summary class="small">Keine PIN? Anmelde-Link per E-Mail</summary>
@@ -183,6 +183,7 @@
     sheet(`<h2>${recovery ? 'Neue PIN' : 'PIN festlegen'}</h2>
       <p>Mit Name + PIN meldest du dich auf jedem Handy an, ohne E-Mail. Mindestens 6 Zeichen, am besten Ziffern.</p>
       <form id="pf" class="actions">
+        <input type="text" autocomplete="username" value="${esc((me && me.name) || '')}" hidden aria-hidden="true" tabindex="-1">
         <label class="field">PIN<input id="p1" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="64" required></label>
         <label class="field">PIN wiederholen<input id="p2" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="64" required></label>
         <button class="btn-main" type="submit">PIN SPEICHERN</button>
