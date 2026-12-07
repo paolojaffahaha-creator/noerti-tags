@@ -193,7 +193,7 @@
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../app/common.js"></script>
+<script src="../app/common.js?v=2026-12-07"></script>
 <script src="../app/pwa.js"></script>
 <script src="../app/kampf.js"></script>
 <script>
@@ -853,7 +853,7 @@
     }
     if (!adm) $('#root').innerHTML = '<div class="main"><div class="spinner" aria-label="Lädt"></div></div>';
     try { adm = await N.api.admin('players', pin); }
-    catch (e) { admFail(e); return; }
+    catch (e) { adm = null; admFail(e); return; }
     if (tab !== 'spieler') return;
     $('#root').innerHTML = `<div class="main">
       <section class="card actions" style="gap:10px">${spielerSummary()}
@@ -866,8 +866,13 @@
   function admFail(e) {
     const m = N.errMsg(e);
     if (/^Falsche PIN/.test(m)) ls.set(PIN_STORE, null);
-    N.toast(/function|schema cache/i.test(m) ? 'SQL-Nachtrag 014 fehlt noch in Supabase' : m, 'err');
-    if (tab === 'spieler' && !adm) $('#root').innerHTML = `<div class="main"><p class="card">${esc(/function|schema cache/i.test(m) ? 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).' : m)}</p>
+    // Nur echte „Funktion gibt es nicht“-Antworten von Supabase als fehlenden Nachtrag melden, sonst die echte Meldung zeigen
+    const fehlt = (e && e.code === 'PGRST202') || /Could not find the function public\.admin_/i.test(m);
+    const alt = typeof N.api.admin !== 'function';      // alte common.js aus dem Browser-Cache
+    const txt = alt ? 'Die Seite ist noch nicht ganz aktualisiert – bitte neu laden (Strg + F5 bzw. am Handy Seite neu laden).'
+      : fehlt ? 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).' : m;
+    N.toast(txt, 'err');
+    if (tab === 'spieler' && !adm) $('#root').innerHTML = `<div class="main"><p class="card">${esc(txt)}</p>
       <button class="btn" style="width:auto" data-adm="reload">Noch einmal</button></div>`;
   }
   async function admDo(fn, args, okMsg) {
