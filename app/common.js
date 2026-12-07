@@ -717,7 +717,8 @@
         if (fn === 'players') r = s.adm;
         else if (fn === 'unlock') { const p = find(a.p_name), n = p.fehlversuche; p.fehlversuche = 0; p.versuche = p.versuche.filter((v) => v.ok); r = { geloescht: n }; }
         else if (fn === 'set_pin') { const p = find(a.p_name); if (String(a.p_new_pin).length < 6) fail('Neue PIN: 6–64 Zeichen');
-          if (!p.email_bestaetigt) fail('Das Konto hat keine bestätigte E-Mail – ohne die klappt Name + PIN nicht. Erst die E-Mail bestätigen lassen.'); p.pin = true; p.fehlversuche = 0; r = { ok: true }; }
+          if (!p.email_bestaetigt) fail('Das Konto hat keine bestätigte E-Mail – ohne die klappt Name + PIN nicht. Erst die E-Mail bestätigen lassen.'); p.pin = true; p._pin = String(a.p_new_pin); p.fehlversuche = 0; r = { ok: true }; }
+        else if (fn === 'check_pin') { const p = find(a.p_name); r = { passt: !!p.pin && String(a.p_test_pin) === (p._pin || '123456'), pin: p.pin, email_bestaetigt: p.email_bestaetigt, anonym: p.anonym, gesperrt: p.fehlversuche >= 5, pin_geaendert: ago(5) }; }
         else if (fn === 'rename') { const p = find(a.p_name), v = String(a.p_new).trim().replace(/\s+/g, ' ');
           if (v.length < 2 || v.length > 16) fail('Name: 2–16 Zeichen, Buchstaben, Ziffern, Leerzeichen, . _ -');
           if (L.some((x) => x !== p && key(x.name) === key(v))) fail(`Der Name „${v}“ ist schon vergeben`); p.name = v; r = { name: v }; }

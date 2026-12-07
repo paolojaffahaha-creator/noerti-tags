@@ -820,6 +820,7 @@
         <div class="row">
           ${p.fehlversuche ? `<button class="mini" data-adm="unlock">Sperre aufheben</button>` : ''}
           <button class="mini" data-adm="pin" ${p.email && p.email_bestaetigt ? '' : 'disabled title="Erst E-Mail bestätigen lassen"'}>Neue PIN setzen</button>
+          <button class="mini" data-adm="check" ${p.pin ? '' : 'disabled title="Noch keine PIN gesetzt"'}>PIN prüfen</button>
           <button class="mini" data-adm="rename">Umbenennen</button>
           <button class="mini" data-adm="move" ${p.figuren.length && others.length ? '' : 'disabled'}>Figuren übertragen …</button>
           <button class="mini danger" data-adm="delete">Spieler löschen</button>
@@ -870,7 +871,7 @@
     const fehlt = (e && e.code === 'PGRST202') || /Could not find the function public\.admin_/i.test(m);
     const alt = typeof N.api.admin !== 'function';      // alte common.js aus dem Browser-Cache
     const txt = alt ? 'Die Seite ist noch nicht ganz aktualisiert – bitte neu laden (Strg + F5 bzw. am Handy Seite neu laden).'
-      : fehlt ? 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).' : m;
+      : fehlt ? (/check_pin/.test(m) ? 'SQL-Nachtrag 016 fehlt noch in Supabase (08 Backend/supabase/016_admin_pin_pruefen.sql).' : 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).') : m;
     N.toast(txt, 'err');
     if (tab === 'spieler' && !adm) $('#root').innerHTML = `<div class="main"><p class="card">${esc(txt)}</p>
       <button class="btn" style="width:auto" data-adm="reload">Noch einmal</button></div>`;
@@ -895,10 +896,36 @@
     if (!p) return;
     if (a === 'unlock') admDo('unlock', { p_name: p.name }, (r) => `Sperre für ${p.name} aufgehoben (${r.geloescht} Fehlversuche gelöscht)`);
     else if (a === 'pin') {
-      const el = admSheet(`<h2>Neue PIN für ${esc(p.name)}</h2><p class="small">Die alte PIN gilt danach nicht mehr. Gib die neue PIN ${esc(p.name)} persönlich – sie kann sie in der Sammlung jederzeit ändern.</p>
-        <label class="field">Neue PIN (mind. 6 Zeichen)<input id="np" inputmode="numeric" autocomplete="off" minlength="6" maxlength="64" value="${String(Math.floor(100000 + Math.random() * 900000))}"></label>`,
-        (el) => admDo('set_pin', { p_name: p.name, p_new_pin: el.querySelector('#np').value.trim() }, () => `Neue PIN für ${p.name} gesetzt ✓`));
-      el.querySelector('#np').select();
+      // Feld startet leer: Eine vorbelegte, nur markierte Zufalls-PIN wurde beim Hineinklicken nicht ersetzt, sondern
+      // ergänzt („483920“ + „123456“) – Fall „Nörti Tom“. Darum leer + Würfel-Knopf, und danach die gespeicherte PIN anzeigen.
+      const el = admSheet(`<h2>Neue PIN für ${esc(p.name)}</h2><p class="small">Die alte PIN gilt danach nicht mehr. Gib die neue PIN ${esc(p.name)} persönlich – in der Sammlung lässt sie sich jederzeit ändern.</p>
+        <label class="field">Neue PIN (6–64 Zeichen)<input id="np" inputmode="numeric" autocomplete="off" minlength="6" maxlength="64" placeholder="z. B. 6 Ziffern"></label>
+        <button class="mini" id="dice" type="button" style="width:auto">🎲 Zufalls-PIN</button>`,
+        async (el) => {
+          const pin = el.querySelector('#np').value.trim();
+          if (pin.length < 6) { N.toast('Neue PIN: mindestens 6 Zeichen', 'err'); return; }
+          const r = await admDo('set_pin', { p_name: p.name, p_new_pin: pin }, () => `Neue PIN für ${p.name} gesetzt ✓`);
+          if (r) N.sheet(`<h2>PIN für ${esc(p.name)} gespeichert</h2><p class="small">Anmelden in der Sammlung mit Name <b>${esc(p.name)}</b> und dieser PIN:</p>
+            <p style="font:900 2rem/1.2 var(--font-display, inherit);letter-spacing:.15em;margin:4px 0;word-break:break-all">${esc(pin)}</p>
+            <button class="btn-main" id="ok">OK</button>`, (s) => { s.querySelector('#ok').onclick = N.closeSheet; });
+        });
+      const np = el.querySelector('#np');
+      el.querySelector('#dice').onclick = () => { np.value = String(Math.floor(100000 + Math.random() * 900000)); np.focus(); };
+      np.focus();
+    }
+    else if (a === 'check') {
+      const el = admSheet(`<h2>PIN von ${esc(p.name)} prüfen</h2><p class="small">Prüft, ob diese PIN zur gespeicherten passt – ohne Anmeldeversuch, ohne Sperre.</p>
+        <label class="field">PIN<input id="tp" inputmode="numeric" autocomplete="off" maxlength="64"></label><div id="res" class="small"></div>`,
+        async (el) => {
+          try {
+            const r = await N.api.admin('check_pin', admPin(), { p_name: p.name, p_test_pin: el.querySelector('#tp').value.trim() });
+            const warum = [!r.email_bestaetigt && 'keine bestätigte E-Mail', r.anonym && 'Konto nur auf dem Gerät', r.gesperrt && 'gerade gesperrt (Sperre aufheben)'].filter(Boolean);
+            el.querySelector('#res').innerHTML = (r.passt ? '<b style="color:var(--ok, green)">✓ PIN passt.</b>' : '<b style="color:var(--bad, #c0392b)">✗ PIN passt nicht.</b>')
+              + (warum.length ? ` Name + PIN klappt trotzdem nicht: ${esc(warum.join(', '))}.` : r.passt ? ' Anmelden mit Name + PIN sollte klappen.' : ' Am besten neu setzen.')
+              + (r.pin_geaendert ? ` <span class="muted">Konto zuletzt geändert ${esc(ago(r.pin_geaendert))}</span>` : '');
+          } catch (e) { admFail(e); }
+        });
+      el.querySelector('#tp').focus();
     }
     else if (a === 'rename') admSheet(`<h2>${esc(p.name)} umbenennen</h2><p class="small muted">Danach meldet sich der Spieler mit dem neuen Namen an (gleiche PIN).</p>
         <label class="field">Neuer Name<input id="nn" maxlength="16" value="${esc(p.name)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`,
