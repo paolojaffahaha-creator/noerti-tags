@@ -383,6 +383,41 @@
   .revbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .tempo { font: 700 13px var(--body); background: var(--white); color: var(--ink); border: 2px solid var(--ink); border-radius: 99px; padding: 4px 12px; min-height: 36px; cursor: pointer; }
   .tempo[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+
+  /* ---------- Chat unter dem Kampf (2026-12-07): Nachricht → Sprechblase am Nörti ---------- */
+  .chatdock { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(460px, 100%); z-index: 15; background: var(--white);
+    border: 3px solid var(--ink); border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -3px 0 rgba(24,23,28,.12); padding-bottom: env(safe-area-inset-bottom); }
+  .chat-head { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 14px; background: none; border: 0;
+    font: 500 15px var(--body); color: var(--ink); cursor: pointer; text-align: left; }
+  .chat-head > span:first-child { white-space: nowrap; }
+  .chat-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+  .chat-new { background: var(--err); color: var(--white); font: 700 12px var(--body); border-radius: 99px; padding: 0 7px; }
+  .chat-head .chev { margin-left: auto; transition: transform .2s; } .chatdock.open .chev { transform: rotate(180deg); }
+  .chat-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .chat-log { max-height: 24vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 14px; border-top: 2px dashed var(--line); padding-top: 8px; }
+  .cm { margin: 0; padding: 4px 9px; border-radius: 10px; background: var(--tc-l); border-left: 4px solid var(--tc); overflow-wrap: anywhere; }
+  .cm b { margin-right: 4px; }
+  .chat-hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .chat-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chat-quick button { flex: 0 0 auto; font: 600 13px var(--body); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 99px; padding: 4px 10px; min-height: 34px; cursor: pointer; }
+  .chat-als { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  .chat-als button { font: 700 12px var(--body); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 10px; background: var(--white); color: var(--ink); min-height: 32px; cursor: pointer; }
+  .chat-als button[aria-pressed="true"] { background: var(--tc); color: var(--white); }
+  .chat-form { display: flex; gap: 8px; }
+  .chat-form input { flex: 1; min-width: 0; font: 16px var(--body); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; -webkit-user-select: text; user-select: text; }
+  .chat-send { font: 400 18px var(--disp); background: var(--marker); border: 2.5px solid var(--ink); border-radius: 12px; width: 50px; box-shadow: 2px 2px 0 var(--ink); cursor: pointer; color: var(--ink); }
+  .chat-form :disabled { opacity: .5; }
+  body.has-chat .wrap { padding-bottom: calc(var(--chat-h, 50px) + 24px); }
+  body.has-chat .sticky { bottom: var(--chat-h, 50px); }
+  .shout { position: absolute; z-index: 7; max-width: min(165px, 50%); background: var(--white); border: 2.5px solid var(--ink); border-radius: 14px; padding: 5px 10px;
+    font: 700 14px/1.25 var(--body); box-shadow: 3px 3px 0 var(--ink); overflow-wrap: anywhere; pointer-events: none; animation: shoutIn .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .shout::after { content: ""; position: absolute; bottom: 9px; width: 11px; height: 11px; background: var(--white); border: 0 solid var(--ink); transform: rotate(45deg); }
+  .shout.far { transform-origin: right bottom; } .shout.far::after { right: -8px; border-width: 2.5px 2.5px 0 0; }
+  .shout.near { transform-origin: left bottom; } .shout.near::after { left: -8px; border-width: 0 0 2.5px 2.5px; }
+  .shout.still { animation: none; }
+  .shout.weg { opacity: 0; scale: .85; transition: opacity .25s, scale .25s; }
+  @keyframes shoutIn { from { scale: .2; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .shout { animation: none; } .chat-head .chev { transition: none; } }
 </style>
 </head>
 <body>
@@ -392,6 +427,7 @@
     <nav class="navr"><button class="pill abort" id="abort" hidden aria-label="Kampf abbrechen">✕ Abbrechen</button><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a></nav>
   </header>
   <main id="app" class="actions" style="gap:14px"><div class="spinner" aria-label="Lädt"></div></main>
+  <aside class="chatdock" id="chat" hidden aria-label="Chat"></aside>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../app/common.js"></script>
@@ -944,7 +980,7 @@
       ${first ? `<p class="small" style="margin:0;text-align:center">Neu hier? <a href="#" id="help2">So funktioniert „Wer schlägt wen“</a></p>` : ''}
       ${body}
       ${chosen ? `<div class="sticky confirm"><button class="btn-main" id="lock">${esc(chosen.t.replace(/^\p{Extended_Pictographic}️?\s*/u, '').toUpperCase())} FESTLEGEN<small>${F.online ? (F.st.gegner_gewaehlt ? 'danach wird aufgedeckt' : `geht verdeckt an ${esc(s.teams[other(side)].name)}`) : side === firstSide(s) ? `danach ist ${esc(s.teams[other(side)].name)} dran` : 'danach wird aufgedeckt'}</small></button></div>` : ''}`;
-    const rerender = () => { const y = scrollY; renderPick(); scrollTo(0, y); };
+    const rerender = () => { const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); };
     app.querySelector('#help').onclick = helpSheet;
     const h2 = app.querySelector('#help2'); if (h2) h2.onclick = (e) => { e.preventDefault(); helpSheet(); };
     app.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => {
@@ -960,7 +996,7 @@
       const el = sheet(`<h2>Wen einwechseln?</h2><div class="pick-list">${o.wechseln.map((w) => { const b = s.teams[side].figs[w.i];
         return `<button data-i="${w.i}"><span class="thumb hatch">${thumb(b)}</span><span><b>${esc(b.name)}</b><br><span class="small muted">${b.lp}/${b.lpMax} LP · ${b.noerten} Nörten</span></span></button>`; }).join('')}</div>
         <p class="small muted" style="margin:0">Der Wechsel passiert zuerst – die neue Figur steckt einen Angriff dieser Runde ein.</p>`);
-      el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { F.choice = { typ: 'wechseln', i: +b.dataset.i }; closeSheet(); const y = scrollY; renderPick(); scrollTo(0, y); });
+      el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { F.choice = { typ: 'wechseln', i: +b.dataset.i }; closeSheet(); const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); });
     };
     const lock = app.querySelector('#lock'); if (lock) lock.onclick = () => {
       if (!K.gueltig(s, side, F.choice)) { toast('Diese Aktion geht gerade nicht.', 'err'); return; }
@@ -1449,6 +1485,125 @@
       <a class="btn" href="../liga/">Zur Liga</a>`;
   }
 
+  // ---------- Chat unter dem Kampf: Nachricht → das Nörti ruft sie als Sprechblase auf der Bühne ----------
+  // Auf einem Handy bleibt der Chat im Kampf (wählbar, welches Team ruft); im Liga-Duell läuft er über den Server (Nachtrag 015).
+  const CHAT_OFFEN = 'noerti-arena-chat-offen', SHOUT_MAX = 42, SHOUT_MS = 4500;
+  const SPRUECHE = ['Na warte! 😤', 'Glück gehabt! 🍀', 'Autsch! 🤕', 'Prost! 🍺', 'Hehe 😎', 'GG 🤝'];
+  const CH = { id: null, open: false, msgs: [], last: 0, unread: 0, als: null, missing: false, poll: null, shouts: {}, first: true, busy: false, holt: false };
+  try { CH.open = localStorage.getItem(CHAT_OFFEN) === '1'; } catch {}
+  // Zu lang für die Sprechblase? Am Wortende kürzen und „…“ anhängen (Emojis bleiben ganz)
+  const kurz = (t, n = SHOUT_MAX) => { const a = [...t]; if (a.length <= n) return t;
+    let c = a.slice(0, n - 1).join(''); const sp = c.lastIndexOf(' '); if (sp > c.length * 0.6) c = c.slice(0, sp);
+    return c.replace(/[\s,.;:!?-]+$/u, '') + '…'; };
+  const dock = document.getElementById('chat');
+  dock.innerHTML = `<button class="chat-head" id="chatHead" aria-expanded="false" aria-controls="chatBody"><span>💬 <b>Chat</b></span><span class="chat-new" id="chatNew" hidden></span>
+      <span class="chat-last" id="chatLast"></span><span class="chev" aria-hidden="true">▲</span></button>
+    <div class="chat-body" id="chatBody" hidden>
+      <div class="chat-log" id="chatLog" aria-live="polite"></div>
+      <div class="chat-als" id="chatAls"></div>
+      <div class="chat-quick" id="chatQuick">${SPRUECHE.map((t) => `<button type="button" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <form class="chat-form" id="chatForm"><input id="chatIn" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Was soll dein Nörti rufen?" aria-label="Nachricht">
+        <button class="chat-send" aria-label="Senden">➤</button></form>
+    </div>`;
+  const chatIn = dock.querySelector('#chatIn');
+  new ResizeObserver(() => document.body.style.setProperty('--chat-h', dock.offsetHeight + 'px')).observe(dock);
+  const chatName = (side) => (F.online ? F.st.namen[side] : F.s.teams[side].name);
+  const chatFehlt = (e) => (e && e.code === 'PGRST202') || /Could not find the function public\.liga_chat/i.test(errMsg(e));
+  function chatZeichnen() {
+    if (!F) return;
+    dock.classList.toggle('open', CH.open);
+    dock.querySelector('#chatHead').setAttribute('aria-expanded', String(CH.open));
+    dock.querySelector('#chatBody').hidden = !CH.open;
+    const nw = dock.querySelector('#chatNew'); nw.hidden = CH.open || !CH.unread; nw.textContent = CH.unread > 9 ? '9+' : String(CH.unread);
+    const last = CH.msgs[CH.msgs.length - 1];
+    dock.querySelector('#chatLast').textContent = !CH.open && last ? `${chatName(last.side)}: ${last.text}` : '';
+    if (!CH.open) return;
+    const log = dock.querySelector('#chatLog');
+    log.innerHTML = CH.missing ? '<p class="chat-hint">Der Chat ist noch nicht eingerichtet (SQL-Nachtrag 015 fehlt).</p>'
+      : CH.msgs.length ? CH.msgs.map((m) => `<p class="cm t${m.side}"><b>${esc(chatName(m.side))}</b>${esc(m.text)}</p>`).join('')
+      : `<p class="chat-hint">Noch still hier. Schreib was – ${F.online ? 'dein Nörti' : 'das Nörti'} ruft es auf der Bühne.</p>`;
+    log.scrollTop = log.scrollHeight;
+    const als = dock.querySelector('#chatAls');
+    als.hidden = !!F.online;
+    if (!F.online) als.innerHTML = `<span>Es ruft:</span>${['A', 'B'].map((x) => `<button type="button" class="t${x}" data-als="${x}" aria-pressed="${(CH.als || 'A') === x}">${esc(chatName(x))}</button>`).join('')}`;
+    for (const el of dock.querySelectorAll('.chat-form input, .chat-form button, .chat-quick button')) el.disabled = CH.missing;
+  }
+  // Sprechblase(n) auf die Bühne setzen – auch nach jedem Neuaufbau, solange sie noch nicht abgelaufen ist
+  function shoutsZeigen() {
+    const st = app.querySelector('#stage'); if (!st) return;
+    st.querySelectorAll('.shout').forEach((e) => e.remove());
+    const R = st.getBoundingClientRect();
+    for (const side of ['A', 'B']) {
+      const sh = CH.shouts[side], fig = st.querySelector(`.fig[data-side="${side}"]`);
+      if (!sh || sh.until < Date.now() || !fig) continue;
+      const far = fig.classList.contains('far'), r = (fig.querySelector('.sprite') || fig).getBoundingClientRect();
+      const el = document.createElement('div');
+      el.className = `shout ${far ? 'far' : 'near'} ${sh.shown ? 'still' : ''}`; el.textContent = sh.text; el.setAttribute('role', 'status');
+      if (far) { el.style.right = Math.round(R.right - st.clientLeft - r.left + 10) + 'px'; el.style.top = Math.round(Math.max(6, r.top - R.top - st.clientTop + 4)) + 'px'; }
+      else { el.style.left = Math.round(r.right - R.left - st.clientLeft + 10) + 'px'; el.style.bottom = Math.round(Math.max(6, R.bottom - st.clientTop - r.top - 22)) + 'px'; }
+      st.appendChild(el); sh.shown = true;
+      setTimeout(() => { el.classList.add('weg'); setTimeout(() => el.remove(), 300); }, sh.until - Date.now());
+    }
+  }
+  function shout(side, text) { CH.shouts[side] = { text: kurz(text), until: Date.now() + SHOUT_MS }; shoutsZeigen(); }
+  function chatNeu(list, laut) {
+    let neu = false;
+    for (const m of list) {
+      if (m.id <= CH.last) continue;
+      CH.msgs.push(m); CH.last = m.id; neu = true;
+      if (typeof laut === 'function' ? laut(m) : laut) shout(m.side, m.text);
+      if (!CH.first && m.side !== F.me && !CH.open) { CH.unread++; buzz(30); }
+    }
+    if (CH.msgs.length > 60) CH.msgs.splice(0, CH.msgs.length - 60);
+    if (neu) chatZeichnen();
+  }
+  async function chatHolen() {
+    if (!F || !F.online || document.hidden || CH.missing || CH.holt) return;
+    CH.holt = true; const id = F.id;
+    try {
+      const list = await api.ligaChat(id, CH.last);
+      if (!F || F.id !== id) return;
+      // Beim Öffnen rufen nur ganz frische Nachrichten, ältere stehen bloß im Verlauf
+      chatNeu(list || [], CH.first ? (m) => jetzt() - new Date(m.at).getTime() < 8000 : true);
+      CH.first = false;
+    } catch (e) { if (chatFehlt(e)) { CH.missing = true; chatZeichnen(); } }
+    finally { CH.holt = false; }
+  }
+  async function chatSenden(raw) {
+    const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!text || !F || CH.busy) return;
+    if (F.online) {
+      CH.busy = true;
+      try { const m = await api.ligaChatSenden(F.id, text); chatIn.value = ''; chatNeu([m], true); }
+      catch (e) { if (chatFehlt(e)) { CH.missing = true; chatZeichnen(); } else toast(errMsg(e), 'err'); }
+      finally { CH.busy = false; }
+      return;
+    }
+    const side = CH.als || 'A', c = (F.chat ||= []);
+    c.push({ id: (c.length ? c[c.length - 1].id : 0) + 1, side, text, at: new Date().toISOString() });
+    if (c.length > 60) c.splice(0, c.length - 60);
+    CH.msgs = c; chatIn.value = ''; saveF(); shout(side, text); chatZeichnen();
+  }
+  // Nach jedem Bildschirmwechsel: Chat zeigen/verstecken, Verlauf und Sprechblasen auffrischen
+  function chatSync() {
+    const on = !!F && ['hand', 'pick', 'count', 'reveal', 'ersetzen', 'warten', 'ende', 'streit'].includes(F.phase);
+    dock.hidden = !on; document.body.classList.toggle('has-chat', on);
+    if (!on) { clearInterval(CH.poll); CH.poll = null; return; }
+    if (CH.id !== F.id) Object.assign(CH, { id: F.id, msgs: F.online ? [] : (F.chat || []), last: 0, unread: 0, missing: false, first: true, shouts: {}, als: null });
+    if (F.online) { if (!CH.poll) { chatHolen(); CH.poll = setInterval(chatHolen, 3000); } }
+    else if (F.phase === 'pick' || F.phase === 'hand' || !CH.als) CH.als = F.side || 'A';   // wer gerade dran ist, ruft
+    chatZeichnen(); shoutsZeigen();
+  }
+  dock.querySelector('#chatHead').onclick = () => {
+    CH.open = !CH.open; if (CH.open) CH.unread = 0;
+    try { localStorage.setItem(CHAT_OFFEN, CH.open ? '1' : '0'); } catch {}
+    chatZeichnen();
+  };
+  dock.querySelector('#chatForm').onsubmit = (e) => { e.preventDefault(); chatSenden(chatIn.value); };
+  dock.querySelector('#chatQuick').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) chatSenden(b.dataset.q); };
+  dock.querySelector('#chatAls').onclick = (e) => { const b = e.target.closest('[data-als]'); if (b) { CH.als = b.dataset.als; chatZeichnen(); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && F && F.online) chatHolen(); });
+
   const abortBtn = document.getElementById('abort');
   abortBtn.onclick = () => { if (F) quit(); };
   function render() {
@@ -1456,8 +1611,9 @@
     window.scrollTo(0, 0);
     const inFight = !!F && F.phase !== 'ende';
     abortBtn.hidden = !inFight || !!F.online; 
-    if (!F) { const l = lobby.load(); return getModus() === 'lokal' || l.A.length + l.B.length ? renderLobby() : renderStart(); }
+    if (!F) { chatSync(); const l = lobby.load(); return getModus() === 'lokal' || l.A.length + l.B.length ? renderLobby() : renderStart(); }
     ({ hand: renderHand, pick: renderPick, count: renderCount, reveal: renderReveal, ersetzen: renderErsetzen, ende: renderEnde, warten: renderWarten, streit: renderStreit })[F.phase]();
+    chatSync();
     if (F.online && (F.phase === 'pick' || F.phase === 'warten')) onlineTakt();
   }
 

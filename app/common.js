@@ -192,6 +192,9 @@
       ligaModus: (d, m) => rpc('liga_modus', { p_duell: d, p_modus: m }),
       ligaAufstellung: (d, ids) => rpc('liga_aufstellung', { p_duell: d, p_ids: ids }),
       ligaZug: (d, runde, wahl) => rpc('liga_zug', { p_duell: d, p_runde: runde, p_wahl: wahl }),
+      // Chat im Duell (Nachtrag 015)
+      ligaChat: (d, nach) => rpc('liga_chat', { p_duell: d, p_nach: nach || 0 }),
+      ligaChatSenden: (d, text) => rpc('liga_chat_senden', { p_duell: d, p_text: text }),
       ligaEnde: (d, x) => rpc('liga_ende', { p_duell: d, p_winner: x.winner, p_rounds: x.rounds, p_reason: x.reason, p_lp_a: x.lpA, p_lp_b: x.lpB, p_log: x.log || null }),
       ligaSaisonAnlegen: (x, pin) => rpc('liga_saison_anlegen', { p_name: x.name, p_anmeldeschluss: x.schluss || null, p_start: x.start, p_pin: pin, p_team: x.team || 2 }),
       ligaGruppen: (s, pin) => rpc('liga_gruppen_auslosen', { p_saison: s, p_pin: pin }),
@@ -403,6 +406,18 @@
         if (runde !== n + 1) fail('Diese Runde ist schon vorbei – bitte neu laden');
         const cur = (d.zuege[n] ||= {}); cur[d.side] = { typ: wahl.typ, i: wahl.i }; cur.at = Date.now();
         if (cur.A && cur.B) d.runde_seit = Date.now(); const r = stand(s, d); save(s); return r; },
+      // Chat im Testmodus: der Gegner antwortet manchmal nach ein paar Sekunden
+      async ligaChat(id, nach) { const s = L(), d = duell(s, id), c = (d.chat ||= []), opp = d.side === 'A' ? 'B' : 'A';
+        if (d.chatAntwort && Date.now() > d.chatAntwort) { d.chatAntwort = null;
+          const t = ['Na warte!', 'Pff, das war Glück 😤', 'Mein Nörti hat heute richtig Durst 🍺', 'Gleich fliegst du vom Podest!', 'Hehe 😎'];
+          c.push({ id: c.length + 1, side: opp, text: t[Math.floor(Math.random() * t.length)], at: new Date().toISOString() }); save(s); }
+        return c.filter((m) => m.id > (nach || 0)).slice(-60); },
+      async ligaChatSenden(id, text) { await wait(); const s = L(), d = duell(s, id), c = (d.chat ||= []);
+        if (!['kampf', 'fertig'].includes(d.status)) fail('Der Chat ist nur während des Kampfs offen');
+        const t = String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!t) fail('Leere Nachricht'); if (t.length > 200) fail('Höchstens 200 Zeichen');
+        const m = { id: c.length + 1, side: d.side, text: t, at: new Date().toISOString() }; c.push(m);
+        if (Math.random() < 0.6) d.chatAntwort = Date.now() + 2500 + Math.random() * 3000; save(s); return m; },
       async ligaEnde(id, x) { await wait(); const s = L(), d = duell(s, id); if (d.status === 'fertig') return d.ergebnis;
         const r = await M().reportMatch2({ id, a: d.team_A.map((serial) => ({ s: serial })), b: d.team_B.map((serial) => ({ s: serial })), winner: x.winner, rounds: x.rounds,
           spieler: { A: nameOf(s, d.side === 'A' ? 'me' : d.gegner), B: nameOf(s, d.side === 'B' ? 'me' : d.gegner) } });
