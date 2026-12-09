@@ -192,6 +192,7 @@
       ligaModus: (d, m) => rpc('liga_modus', { p_duell: d, p_modus: m }),
       ligaAufstellung: (d, ids) => rpc('liga_aufstellung', { p_duell: d, p_ids: ids }),
       ligaZug: (d, runde, wahl) => rpc('liga_zug', { p_duell: d, p_runde: runde, p_wahl: wahl }),
+      ligaAuszeit: (d) => rpc('liga_auszeit', { p_duell: d }),          // Nachtrag 022: Schachuhr anhalten / weiter
       // Zuschauen und Zurücksetzen (Nachtrag 019)
       ligaZuschauen: (d) => rpc('liga_zuschauen', { p_duell: d }),
       ligaZuruecksetzen: (p, pin, frist) => rpc('liga_duell_zuruecksetzen', { p_paarung: p, p_pin: pin, p_frist: frist || null }),
@@ -333,8 +334,71 @@
     const figJson = (s, f) => ({ public_id: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {}, nickname: f.nickname, starter: !!(f.owner && (s.starter || {})[f.owner] === f.serial) });
     // Zugfrist wie _liga_zugfrist (Nachtrag 019): live 90 s; asynchron ohne, erst 24 h vor Spieltagsende 3 h pro Zug
     const ZUGLIMIT = 24 * 3600000;
+    // Nachtrag 022: Regeln wie in den Spieldaten (Testmodus: gespeicherte Version, sonst Standard)
+    const REG0 = { liga_live_uhr: 1, liga_live_zugzeit: 35, liga_live_bank_max: 30, liga_live_auszeiten: 2, liga_live_auszeit_s: 60, liga_live_einschlafen_max: 3,
+      liga_async_strafe: 1, liga_nachtruhe: 1, liga_straf_intervall_min: 30, liga_strafzonen: [{ ab: 24, zug: 3, von: 2, bis: 2 }, { ab: 6, zug: 1, von: 3, bis: 8 }] };
+    const regM = () => { const g = load().game || []; return { ...REG0, ...((g.length && g[g.length - 1].data && g[g.length - 1].data.regeln) || {}) }; };
+    const uhrAn = (d) => d.modus === 0 && !d.zuschau && regM().liga_live_uhr === 1;
+    const strafAn = (d) => d.modus === 1 && !!d.ende_tag && regM().liga_async_strafe === 1;
+    // Schachuhr: eigene Uhr pro Seite, Zeitbank, Verschlafen → Auftanken, Auszeit hält beide an
+    const uhrD = (d) => (d.uhr ||= { bank: { A: 0, B: 0 }, schlaf: { A: 0, B: 0 }, aus: { A: 0, B: 0 }, pause_bis: 0, pause_von: null });
+    const seiteBis = (d, x) => d.runde_seit + (regM().liga_live_zugzeit + uhrD(d).bank[x]) * 1000;
+    function rundeFertig(s, d, t) {
+      const R = regM(), u = uhrD(d), cur = d.zuege[fertige(d) - 1];
+      for (const x of ['A', 'B']) {
+        if (cur[x].typ === 'frist') { u.bank[x] = 0; u.schlaf[x]++; continue; }
+        const used = Math.max(0, ((cur['at' + x] || t) - d.runde_seit) / 1000);
+        u.bank[x] = Math.round(10 * (used <= R.liga_live_zugzeit ? Math.min(R.liga_live_bank_max, u.bank[x] + (R.liga_live_zugzeit - used) / 2) : Math.max(0, u.bank[x] - (used - R.liga_live_zugzeit)))) / 10;
+        u.schlaf[x] = 0;
+      }
+      d.runde_seit = Math.max(t, u.pause_bis || 0); d.denk = 3000 + Math.random() * 22000;
+      const mx = R.liga_live_einschlafen_max, a = u.schlaf.A >= mx, b = u.schlaf.B >= mx;
+      if (a || b) { const p = s.liga.paarungen.find((x) => x.id === d.paarung), w = a && b ? null : a ? 'B' : 'A';
+        Object.assign(d, { status: 'fertig', winner: w, reason: w ? 'aufgabe' : 'ausfall', rounds: fertige(d) });
+        Object.assign(p, { winner: w, wertung: w ? 'kampf' : 'ausgefallen', gespielt_at: Date.now() }); }
+    }
+    function uhrJson(d) {
+      if (!uhrAn(d) || d.status !== 'kampf') return {};
+      const R = regM(), u = uhrD(d), cur = d.zuege[fertige(d)] || {}, p = u.pause_bis > Date.now();
+      return { uhr: { zugzeit: R.liga_live_zugzeit, bank_max: R.liga_live_bank_max, bank: { ...u.bank }, runde_seit: iso(d.runde_seit),
+        bis: { A: cur.A ? null : iso(seiteBis(d, 'A')), B: cur.B ? null : iso(seiteBis(d, 'B')) },
+        eingeschlafen: { A: !!cur.A && cur.A.typ === 'frist', B: !!cur.B && cur.B.typ === 'frist' },
+        pause_bis: p ? iso(u.pause_bis) : null, pause_von: p ? u.pause_von : null,
+        auszeiten: { A: Math.max(0, R.liga_live_auszeiten - u.aus.A), B: Math.max(0, R.liga_live_auszeiten - u.aus.B) }, auszeit_s: R.liga_live_auszeit_s,
+        schlaf: { ...u.schlaf }, schlaf_max: R.liga_live_einschlafen_max } };
+    }
+    // Zeitstrafen (Asynchron): wie _liga_strafe in Nachtrag 022
+    function zoneBei(ende, t) {
+      const z = [...regM().liga_strafzonen].sort((a, b) => b.ab - a.ab), h = (ende - t) / 3600000;
+      for (let i = 0; i < z.length; i++) { const ab = z[i].ab, e = i + 1 < z.length ? z[i + 1].ab : 0;
+        if (h <= ab && (h > e || i === z.length - 1)) return { ...z[i], t: ab > e ? Math.min(1, Math.max(0, (ab - h) / (ab - e))) : 0 }; }
+      return null;
+    }
+    const strafRate = (ende, t) => { const z = zoneBei(ende, t); return z ? z.von + (z.bis - z.von) * z.t : 0; };
+    function faellig(d) {
+      const z0 = Math.max(...regM().liga_strafzonen.map((z) => z.ab)), t0 = Math.max(d.runde_seit, d.ende_tag - z0 * 3600000), z = zoneBei(d.ende_tag, t0);
+      return t0 + (z ? z.zug : 0) * 3600000;
+    }
+    function strafe(d, bis) {
+      const R = regM(), iv = Math.max(5, R.liga_straf_intervall_min) * 60000; let t = faellig(d), s = 0;
+      for (let n = 0; n < 1000 && t < d.ende_tag; n++) {
+        if (R.liga_nachtruhe === 1 && new Date(t).getHours() < 7) { const x = new Date(t); x.setHours(7, 0, 0, 0); t = x.getTime(); continue; }
+        if (t >= bis) return { strafe: Math.round(Math.min(s, 100) * 10) / 10, naechste: t, naechste_rate: Math.round(strafRate(d.ende_tag, t) * 10) / 10 };
+        s += strafRate(d.ende_tag, t); t += iv;
+      }
+      return { strafe: Math.round(Math.min(s, 100) * 10) / 10, naechste: null };
+    }
+    function strafJson(d) {
+      if (!strafAn(d) || d.status !== 'kampf') return {};
+      const cur = d.zuege[fertige(d)] || {}, i = strafe(d, Math.min(Date.now(), d.ende_tag)), z0 = Math.max(...regM().liga_strafzonen.map((z) => z.ab));
+      const l = (x) => (cur[x] ? cur[x].strafe || 0 : i.strafe);
+      return { strafzeit: { faellig: iso(faellig(d)), ab: iso(d.ende_tag - z0 * 3600000), laeuft: { A: l('A'), B: l('B') }, gewaehlt: { A: !!cur.A, B: !!cur.B },
+        naechste: i.naechste ? iso(i.naechste) : null, naechste_rate: i.naechste_rate ?? null, nachtruhe: regM().liga_nachtruhe === 1 } };
+    }
     function zugfrist(d) {
       if (d.status !== 'kampf' || d.modus == null || d.modus === 2) return null;
+      if (uhrAn(d)) { const cur = d.zuege[fertige(d)] || {}, b = ['A', 'B'].filter((x) => !cur[x]).map((x) => seiteBis(d, x)); return b.length ? Math.min(...b) : null; }
+      if (strafAn(d)) return null;
       if (d.modus === 0) return d.runde_seit + 90000;
       if (!d.ende_tag) return d.runde_seit + 1800000;
       const f = Math.max(d.runde_seit, d.ende_tag - ZUGLIMIT) + 3 * 3600000; return f > d.ende_tag ? null : f;
@@ -349,6 +413,18 @@
         for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial]; const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
         d.status = 'kampf'; d.runde_seit = now;
         d.ende_tag = d.modus === 2 ? (at(now, 0, 23, 59) - now < 6 * 3600000 ? at(now, 1, 23, 59) : at(now, 0, 23, 59)) : d.modus === 1 ? s.liga.paarungen.find((x) => x.id === d.paarung).frist : null;
+      }
+      // Schachuhr: der Gegner denkt ein paar Sekunden (manchmal zu lange), abgelaufene Uhren → automatischer Zug
+      if (d.status === 'kampf' && uhrAn(d)) {
+        if (d.denk == null) d.denk = 3000 + Math.random() * 22000;
+        for (let k = 0; k < 12 && d.status === 'kampf' && !(uhrD(d).pause_bis > now); k++) {
+          const cur = (d.zuege[fertige(d)] ||= {});
+          if (!cur[opp] && now - d.runde_seit > d.denk && d.denk < seiteBis(d, opp) - d.runde_seit) { cur[opp] = { typ: 'aktion', i: Math.floor(Math.random() * 5) }; cur['at' + opp] = d.runde_seit + d.denk; }
+          for (const x of ['A', 'B']) if (!cur[x] && now >= seiteBis(d, x)) { cur[x] = { typ: 'frist' }; cur['at' + x] = seiteBis(d, x); }
+          if (!(cur.A && cur.B)) break;
+          rundeFertig(s, d, Math.max(cur.atA, cur.atB));
+        }
+        return;
       }
       // Zugfrist verpasst (live 90 s, asynchron 3 h erst am letzten Tag): fehlende Wahl = Frist, die Engine verteidigt dann
       for (let k = 0, f = zugfrist(d); k < 12 && f && now > f; k++, f = zugfrist(d)) {
@@ -393,7 +469,7 @@
         zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
         frist: zf ? iso(zf) : null, zuglimit_ab: d.modus === 1 && d.ende_tag ? iso(d.ende_tag - ZUGLIMIT) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
         zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 }, paarung_frist: iso(p.frist),
-        winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, ergebnis: d.ergebnis || null, jetzt: iso(Date.now()) };
+        winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, ergebnis: d.ergebnis || null, jetzt: iso(Date.now()), ...uhrJson(d), ...strafJson(d) };
     }
     const duell = (s, id) => { const d = s.liga.duelle[id] || fail('Duell nicht gefunden'); if (d.zuschau) fail('Nur die beiden Spieler dieses Duells'); return d; };
     async function ende(id, x) {
@@ -435,7 +511,7 @@
       async ligaStand(id) { const s = L(), d = duell(s, id), r = stand(s, d); save(s);
         // Tages-/Spieltagsende (Nachträge 018/019): hat nur einer gewählt und wartet schon 30 min vor dem Ende, verliert der andere
         const cur = d.zuege[fertige(d)] || {};
-        if (d.status === 'kampf' && [1, 2].includes(d.modus) && d.ende_tag && Date.now() > d.ende_tag && !cur.A !== !cur.B && (cur.at || 0) <= d.ende_tag - 30 * 60000) {
+        if (d.status === 'kampf' && [1, 2].includes(d.modus) && !strafAn(d) && d.ende_tag && Date.now() > d.ende_tag && !cur.A !== !cur.B && (cur.at || 0) <= d.ende_tag - 30 * 60000) {
           await ende(id, { winner: cur.A ? 'A' : 'B', rounds: Math.max(1, fertige(d)), reason: 'nicht_gezogen', lpA: null, lpB: null }); const s2 = L(); return stand(s2, duell(s2, id)); }
         return r; },
       async ligaModus(id, m) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'abstimmung') fail('Die Abstimmung ist schon vorbei'); if (![0, 1].includes(m)) fail('Ungültiger Modus');
@@ -447,8 +523,18 @@
       async ligaZug(id, runde, wahl) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
         if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); if (d.ende_tag && Date.now() > d.ende_tag) fail(`${d.modus === 1 ? 'Der Spieltag' : 'Der Tag'} ist um – jetzt zählen die übrigen Lebenspunkte`); const n = fertige(d);
         if (runde !== n + 1) fail('Diese Runde ist schon vorbei – bitte neu laden');
-        const cur = (d.zuege[n] ||= {}); cur[d.side] = { typ: wahl.typ, i: wahl.i }; cur.at = Date.now();
-        if (cur.A && cur.B) d.runde_seit = Date.now(); const r = stand(s, d); save(s); return r; },
+        const cur = (d.zuege[n] ||= {});
+        if (cur[d.side] && cur[d.side].typ === 'frist') fail('Deine Uhr ist abgelaufen – diese Runde tankst du auf');
+        const st = strafAn(d) ? Math.max(strafe(d, Date.now()).strafe, (cur[d.side] && cur[d.side].strafe) || 0) : 0;
+        cur[d.side] = { typ: wahl.typ, i: wahl.i, ...(st > 0 ? { strafe: st } : {}) }; cur.at = Date.now(); if (!cur['at' + d.side] || !uhrAn(d)) cur['at' + d.side] = Date.now();
+        if (cur.A && cur.B) { if (uhrAn(d)) rundeFertig(s, d, Date.now()); else d.runde_seit = Date.now(); } const r = stand(s, d); save(s); return r; },
+      async ligaAuszeit(id) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
+        if (d.status !== 'kampf' || !uhrAn(d)) fail('Auszeiten gibt es nur im laufenden Live-Kampf');
+        const u = uhrD(d), R = regM(), now = Date.now();
+        if (u.pause_bis > now) { if (u.pause_von !== d.side) fail('Gerade läuft schon eine Auszeit'); d.runde_seit -= u.pause_bis - now; u.pause_bis = now; }
+        else { if (u.aus[d.side] >= R.liga_live_auszeiten) fail('Keine Auszeit mehr übrig');
+          u.pause_bis = now + R.liga_live_auszeit_s * 1000; u.pause_von = d.side; d.runde_seit += R.liga_live_auszeit_s * 1000; u.aus[d.side]++; }
+        const r = stand(s, d); save(s); return r; },
       // Chat im Testmodus: der Gegner antwortet manchmal nach ein paar Sekunden
       async ligaChat(id, nach) { const s = L(), d = duell(s, id), c = (d.chat ||= []), opp = d.side === 'A' ? 'B' : 'A';
         if (d.chatAntwort && Date.now() > d.chatAntwort) { d.chatAntwort = null;
@@ -473,7 +559,7 @@
           zuege: offen ? d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })) : [], runde: n + 1,
           gewaehlt: { A: !!cur.A, B: !!cur.B }, frist: zf ? iso(zf) : null, zuglimit_ab: d.modus === 1 && d.ende_tag ? iso(d.ende_tag - ZUGLIMIT) : null,
           ende_tag: d.ende_tag ? iso(d.ende_tag) : null, zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 },
-          gemeldet: false, streit: false, paarung_frist: iso(p.frist), winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, jetzt: iso(Date.now()) }; },
+          gemeldet: false, streit: false, paarung_frist: iso(p.frist), winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, jetzt: iso(Date.now()), ...uhrJson(d), ...strafJson(d) }; },
       async ligaZuruecksetzen(pid, p, frist) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
         if (frist && new Date(frist) <= new Date()) fail('Die neue Frist muss in der Zukunft liegen');
         if (q.duell) delete s.liga.duelle[q.duell];

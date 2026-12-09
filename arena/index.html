@@ -418,6 +418,22 @@
   .shout.weg { opacity: 0; scale: .85; transition: opacity .25s, scale .25s; }
   @keyframes shoutIn { from { scale: .2; opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .shout { animation: none; } .chat-head .chev { transition: none; } }
+  /* Schachuhr (Live, Nachtrag 022) */
+  .uhren { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .uhr { background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 10px; display: flex; flex-direction: column; gap: 3px; text-align: center; }
+  .uhr b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .uhr .zeit { font: 400 26px/1 var(--disp); }
+  .uhr small { font-size: 11px; color: var(--muted); min-height: 14px; }
+  .lunte { height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--white); }
+  .lunte i { display: block; height: 100%; transition: width 1s linear, background .3s; }
+  .uhr.knapp { background: #FFE3DF; animation: wackel .3s infinite; }
+  .uhr.schlaf { background: var(--line); }
+  .uhr.fertig .zeit { color: var(--okc); }
+  .pausenband { grid-column: 1 / -1; background: var(--ink); color: var(--white); border-radius: 10px; padding: 4px 10px; font-size: 13px; text-align: center; }
+  @keyframes wackel { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+  .auszeit { font: 600 14px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 6px 14px; min-height: 40px; cursor: pointer; margin-top: 6px; }
+  .auszeit:disabled { opacity: .55; cursor: default; }
+  .strafe { color: var(--err); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1349,14 +1365,27 @@
   const seenSet = (id, n) => { try { localStorage.setItem(seenKey(id), String(n)); } catch {} };
   const wann = (d) => new Date(d).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const GRUND = {
-    aufgabe: (s) => (s.winner ? 'Dreimal die Zugzeit verpasst – der Kampf gilt als aufgegeben.' : 'Beide haben dreimal die Zugzeit verpasst – der Kampf fällt aus (keine Punkte, keine XP).'),
+    aufgabe: (s) => (s.winner ? 'Zu oft die Zugzeit verpasst – der Kampf gilt als aufgegeben.' : 'Beide haben zu oft die Zugzeit verpasst – der Kampf fällt aus (keine Punkte, keine XP).'),
     zeit: (s) => `Der ${F && F.st && F.st.modus === 1 ? 'Spieltag' : 'Tag'} ist um – nach ${s.runde - 1} Runden zählen die übrigen Lebenspunkte.`,
     nicht_gezogen: (s) => `${F && F.st ? F.st.namen[s.winner === 'A' ? 'B' : 'A'] : 'Der Gegner'} hat bis ${F && F.st && F.st.modus === 1 ? 'zum Ende des Spieltags' : 'Tagesende'} nicht gezogen – der Kampf gilt als verloren.`,
-    gewertet: () => 'Von der Spielleitung gewertet.'
+    gewertet: () => 'Von der Spielleitung gewertet.',
+    frist: (s) => s.winner ? 'Frist abgelaufen – gewertet für den, der angetreten ist.' : 'Frist abgelaufen – keiner ist angetreten, der Kampf fällt aus.'
   };
   const jetzt = () => Date.now() + versatz;     // Serverzeit (Handyuhren gehen gern falsch)
+  const dauer = (ms) => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} min` : m + ' min'; };
+  const pz = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
   function fristText(st) {
     if (st.status !== 'kampf') return '';
+    // Zeitstrafen (Nachtrag 022): die Runde wartet, wer überzieht, verliert LP
+    if (st.strafzeit && !st.zeit_um) {
+      const z = st.strafzeit, me = st.side, n = jetzt(), ende = `Spieltag endet ${wann(st.ende_tag)} Uhr`;
+      if (z.ab && n < new Date(z.ab).getTime()) return `🔁 Kein Zeitdruck – Strafzeit erst ab ${wann(z.ab)} Uhr, ${ende}`;
+      if (!me) return z.laeuft.A > 0 || z.laeuft.B > 0 ? `⚠️ Zeitstrafe – ${st.namen.A}: −${pz(z.laeuft.A)} %, ${st.namen.B}: −${pz(z.laeuft.B)} % LP` : `⏱ Zugzeit bis ${wann(z.faellig)} Uhr – ${ende}`;
+      if (z.gewaehlt[me]) return `🔁 Dein Zug ist drin${z.laeuft[me] > 0 ? ` (mit −${pz(z.laeuft[me])} % Zeitstrafe)` : ''} – ${ende}`;
+      if (z.faellig && n < new Date(z.faellig).getTime()) return `⏱ Zieh bis ${wann(z.faellig)} Uhr (noch ${dauer(new Date(z.faellig).getTime() - n)}) – danach kostet jede angefangene halbe Stunde LP`;
+      return `⚠️ Zeitstrafe läuft: −${pz(z.laeuft[me])} % deiner LP${z.naechste ? ` · nächste Stufe (+${pz(z.naechste_rate)} %) in ${dauer(new Date(z.naechste).getTime() - n)}` : ''}`;
+    }
+    if (st.uhr) { const u = st.uhr; return u.pause_bis ? '' : st.side && u.schlaf[st.side] > 0 ? `💤 ${u.schlaf[st.side]}× hintereinander eingeschlafen – bei ${u.schlaf_max} hast du aufgegeben` : ''; }
     if (st.modus === 2) {
       if (!st.ende_tag) return '';
       const e = new Date(st.ende_tag), heute = new Date(jetzt()).toDateString() === e.toDateString();
@@ -1374,18 +1403,62 @@
     const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
     return st.modus === 0 ? `⏱ noch ${m}:${String(sec).padStart(2, '0')} für diese Runde` : `⏱ Zugzeit bis ${new Date(st.frist).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr (noch ${m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} min` : m + ' min'})`;
   }
+  function uhrHtml(st) {
+    const u = st.uhr; if (!u || st.status !== 'kampf') return '';
+    const n = jetzt(), pb = u.pause_bis ? new Date(u.pause_bis).getTime() : 0, pause = pb > n;
+    const seiten = st.side ? [st.side, other(st.side)] : ['A', 'B'];
+    const uhr = (x) => {
+      const name = st.side === x ? 'Du' : st.namen[x], bank = u.bank[x] > 0 ? `⚡ +${pz(u.bank[x])} s Zeitbank` : '';
+      if (u.eingeschlafen[x]) return `<div class="uhr schlaf"><b>${esc(name)}</b><span class="zeit">💤</span><span class="lunte"><i style="width:0"></i></span><small>tankt auf</small></div>`;
+      if (!u.bis[x]) return `<div class="uhr fertig"><b>${esc(name)}</b><span class="zeit">✓</span><span class="lunte"><i style="width:100%;background:var(--natur)"></i></span><small>${bank || 'hat gewählt'}</small></div>`;
+      const rest = Math.max(0, (new Date(u.bis[x]).getTime() - Math.max(n, pb)) / 1000), voll = u.zugzeit + (u.bank[x] || 0), p = Math.min(100, rest / voll * 100);
+      const col = p > 50 ? 'var(--marker)' : p > 20 ? 'var(--street)' : 'var(--err)';
+      return `<div class="uhr${rest <= 5 && !pause ? ' knapp' : ''}"><b>${esc(name)}</b><span class="zeit">${Math.ceil(rest)} s</span><span class="lunte"><i style="width:${p}%;background:${col}"></i></span><small>${bank}</small></div>`;
+    };
+    return `<div class="uhren">${seiten.map(uhr).join('')}${pause ? `<div class="pausenband">⏸ Auszeit von ${esc(st.side === u.pause_von ? 'dir' : st.namen[u.pause_von])} – noch ${Math.ceil((pb - n) / 1000)} s, beide Uhren stehen</div>` : ''}</div>`;
+  }
+  function auszeitHtml() {
+    const st = F.st, u = st.uhr;
+    if (!u || F.zuschauer || st.status !== 'kampf') return '<span id="auszeit" hidden></span>';
+    const pause = u.pause_bis && new Date(u.pause_bis).getTime() > jetzt();
+    if (pause && u.pause_von === F.me) return '<button class="auszeit" id="auszeit">▶ Weiter – Auszeit beenden</button>';
+    if (pause) return `<button class="auszeit" id="auszeit" disabled>⏸ ${esc(st.namen[other(F.me)])} hat Auszeit</button>`;
+    const k = u.auszeiten[F.me];
+    return `<button class="auszeit" id="auszeit"${k ? '' : ' disabled'}>⏸ Auszeit · ${k ? `noch ${k}× ${u.auszeit_s} s` : 'keine mehr'}</button>`;
+  }
+  function auszeitWire() {
+    const b = app.querySelector('#auszeit'); F.azHtml = auszeitHtml();
+    if (b && b.tagName === 'BUTTON') b.onclick = async () => {
+      b.disabled = true;
+      try { await onlineAnwenden(await api.ligaAuszeit(F.id), true); uhrAuffrischen(true); }
+      catch (e) { toast(errMsg(e), 'err'); b.disabled = false; }
+    };
+  }
+  function uhrAuffrischen(az) {
+    const el = app.querySelector('#uhr'); if (el) el.innerHTML = uhrHtml(F.st);
+    const b = app.querySelector('#auszeit'), h = auszeitHtml();
+    if (b && (az || h !== F.azHtml)) { b.outerHTML = h; auszeitWire(); }
+    const u = F.st.uhr;            // die eigene Lunte brennt fast ab: kurz vibrieren
+    if (u && u.bis && u.bis[F.me] && !F.zuschauer && !u.pause_bis) {
+      const rest = new Date(u.bis[F.me]).getTime() - jetzt();
+      if (rest < 5500 && rest > 0 && F.vibRunde !== F.st.runde) { F.vibRunde = F.st.runde; try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch {} }
+    }
+  }
   function onlineZeile() {
     const st = F.st, opp = st.namen[other(F.me)];
     const meldung = st.meldung_gegner ? `<br><b>⚠️ ${esc(opp)} hat den Kampf schon als beendet gemeldet</b> – bei dir läuft er noch. Ziehst du weiter, wertet die Spielleitung.` : '';
-    return `<div class="todo" id="ostat"><span id="frist">${esc(fristText(st))}</span>${st.gegner_gewaehlt ? `<br><b>${esc(opp)} hat schon gewählt</b>` : ''}${meldung}</div>`;
+    return `<div class="todo" id="ostat"><span id="frist">${esc(fristText(st))}</span>${st.gegner_gewaehlt && !st.uhr ? `<br><b>${esc(opp)} hat schon gewählt</b>` : ''}${meldung}<div id="uhr">${uhrHtml(st)}</div>${auszeitHtml()}</div>`;
   }
   // Fristanzeige jede Sekunde; der Server wird regelmäßig gefragt (Gegner fertig? Frist verpasst?)
   function onlineTakt() {
     tick = setInterval(() => {
       const el = app.querySelector('#frist'); if (el) el.textContent = fristText(F.st);
+      uhrAuffrischen();
+      const sz = F.st.strafzeit; if (sz && sz.naechste && new Date(sz.naechste).getTime() < jetzt() - 1500 && !F.fristGeholt) { F.fristGeholt = true; onlineLaden(true); }
       if (!F.zuschauer && F.st.frist && new Date(F.st.frist).getTime() < jetzt() - 1500 && !F.fristGeholt) { F.fristGeholt = true; onlineLaden(true); }
     }, 1000);
-    poll = setInterval(() => onlineLaden(true), F.phase === 'warten' || F.phase === 'zuschauen' ? (F.st.modus === 0 ? 2000 : 4000) : 6000);
+    poll = setInterval(() => onlineLaden(true), F.phase === 'warten' || F.phase === 'zuschauen' || F.st.uhr ? (F.st.modus === 0 ? 2000 : 4000) : 6000);
+    auszeitWire();
   }
   // ohneFristen: beim Öffnen erst nachrechnen und ein schon entschiedenes Ende melden, bevor der Server Fristen verteilt
   async function onlineLaden(quiet, ohneFristen) {
@@ -1408,7 +1481,8 @@
       : `${st.status}|${st.zuege.length}|${!!st.meine_wahl}|${st.zeit_um}|${st.streit}|${st.meldung_gegner}|${F && F.phase === 'pick' ? '' : st.gegner_gewaehlt}`;
     if (quiet && F && F.online && F.key === key) {       // nichts Neues: nur Anzeige auffrischen, nicht neu aufbauen
       const had = F.st.gegner_gewaehlt; F.st = st; F.fristGeholt = false;
-      if (F.phase === 'pick' && st.gegner_gewaehlt !== had) { const o = app.querySelector('#ostat'); if (o) o.outerHTML = onlineZeile(); }
+      if (F.phase === 'pick' && st.gegner_gewaehlt !== had) { const o = app.querySelector('#ostat'); if (o) { o.outerHTML = onlineZeile(); auszeitWire(); } }
+      uhrAuffrischen();
       return;
     }
     if (quiet && F && F.online && F.phase === 'reveal') return;         // Aufdecken läuft: danach wird ohnehin neu geladen
@@ -1458,7 +1532,11 @@
       const z = st.zuege[done], before = JSON.parse(JSON.stringify(s));
       const { ev, acts } = K.schritt(s, z.w ?? st.seed, z.A, z.B);
       const labels = { A: actLabel(before, 'A', acts.A), B: actLabel(before, 'B', acts.B) };
-      for (const x of ['A', 'B']) if (!z[x] || z[x].typ !== acts[x].typ || z[x].i !== acts[x].i) labels[x].d = '⏰ Zeit verpasst – automatisch';
+      const auf = !!(game.data.regeln && game.data.regeln.frist_auftanken === 1);
+      for (const x of ['A', 'B']) {
+        if (!z[x] || z[x].typ !== acts[x].typ || z[x].i !== acts[x].i) labels[x].d = auf ? '💤 Eingeschlafen – tankt auf' : '⏰ Zeit verpasst – automatisch';
+        if (z[x] && z[x].strafe > 0) labels[x].d = `⏰ −${pz(z[x].strafe)} % LP Zeitstrafe` + (labels[x].d ? ' · ' + labels[x].d : '');
+      }
       F.last = { before, ev, labels, acts, runde: before.runde }; F.phase = 'reveal'; F.played = false; F.revealN = done + 1;
       return render();
     }
@@ -1482,15 +1560,16 @@
   async function zugSenden(btn) {
     btn.disabled = true;
     try { const st = await api.ligaZug(F.id, F.st.runde, F.choice); F.choice = null; F.cat = null; await onlineAnwenden(st); }
-    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); if (/vorbei|neu laden|läuft nicht|[Tt]ag ist um|gemeldet|umstritten/.test(errMsg(e))) onlineLaden(true); }
+    catch (e) { btn.disabled = false; toast(errMsg(e), 'err'); if (/vorbei|neu laden|läuft nicht|[Tt]ag ist um|gemeldet|umstritten|abgelaufen/.test(errMsg(e))) onlineLaden(true); }
   }
   function renderWarten() {
     const st = F.st, s = F.s, opp = st.namen[other(F.me)];
-    let mine = null; try { mine = st.meine_wahl ? actLabel(s, F.me, st.meine_wahl) : null; } catch {}
+    const schlaf = st.meine_wahl && st.meine_wahl.typ === 'frist';
+    let mine = null; try { mine = st.meine_wahl && !schlaf ? actLabel(s, F.me, st.meine_wahl) : null; } catch {}
     app.innerHTML = `${roundBar(s)}
       ${stage(s, F.me, mine ? { [F.me]: bubbleText(mine) } : null, true)}
-      <div class="card ink actions" style="text-align:center;align-items:center;gap:8px"><div class="spinner"></div><h2>Warte auf ${esc(opp)} …</h2>
-        <p class="small" style="margin:0" id="frist">${esc(fristText(st))}</p></div>
+      <div class="card ink actions" style="text-align:center;align-items:center;gap:8px">${schlaf ? '<div style="font-size:44px;line-height:1">💤</div><h2>Eingeschlafen!</h2><p class="small" style="margin:0">Deine Uhr ist abgelaufen – diese Runde tankt dein Nörti auf. Pass auf, das macht angreifbar!</p>' : `<div class="spinner"></div><h2>Warte auf ${esc(opp)} …</h2>`}
+        <p class="small" style="margin:0" id="frist">${esc(fristText(st))}</p><div id="uhr" style="width:100%">${uhrHtml(st)}</div>${auszeitHtml()}</div>
       ${mine ? `<div class="undo"><span>Deine Wahl: <b>${esc(mine.t)}</b></span><button id="undo">↩ Doch anders</button></div>` : ''}
       ${st.modus > 0 ? '<p class="small muted" style="margin:0;text-align:center">Du kannst die App ruhig schließen – dein Zug ist gespeichert. Später geht es in der Liga mit „WEITER“ zurück in den Kampf.</p>' : ''}
       <a class="btn" href="../liga/">Zur Liga</a>`;
@@ -1505,7 +1584,7 @@
       ${stage(s, 'A', null, true)}
       <div class="card ink actions" style="text-align:center;align-items:center;gap:8px" id="ostat"><span class="small">👀 Du schaust zu</span><h2>Runde ${st.runde}</h2>
         <p class="small" style="margin:0">${esc(st.namen.A)}: <b>${w('A')}</b><br>${esc(st.namen.B)}: <b>${w('B')}</b></p>
-        <p class="small" style="margin:0" id="frist">${esc(fristText(st))}</p>${lage ? `<p class="small" style="margin:0"><b>${lage}</b></p>` : ''}</div>
+        <p class="small" style="margin:0" id="frist">${esc(fristText(st))}</p><div id="uhr" style="width:100%">${uhrHtml(st)}</div>${lage ? `<p class="small" style="margin:0"><b>${lage}</b></p>` : ''}</div>
       <p class="small muted" style="margin:0;text-align:center">Die Wahlen bleiben verdeckt, bis beide gewählt haben – dann wird hier aufgedeckt.</p>
       <a class="btn" href="../liga/">Zur Liga</a>`;
   }

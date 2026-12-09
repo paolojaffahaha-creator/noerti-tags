@@ -459,22 +459,47 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  // Verpasste Frist (oder ungültige Wahl): verteidigen, sonst auftanken, sonst irgendeine bezahlbare Aktion
+  // Verpasste Frist (oder ungültige Wahl): verteidigen, sonst auftanken, sonst irgendeine bezahlbare Aktion.
+  // Regel frist_auftanken = 1 (Schachuhr, 2026-12-09): wer die Zeit verschläft, tankt auf – das macht angreifbar.
   function fristAktion(s, side) {
-    const ok = optionen(s, side).aktionen.filter((x) => x.ok);
-    const x = ok.find((y) => y.a.kat === 'verteidigung') || ok.find((y) => y.a.kat === 'auftanken') || ok[0];
+    const ok = optionen(s, side).aktionen.filter((x) => x.ok), auf = s.regeln && s.regeln.frist_auftanken === 1;
+    const x = (auf && ok.find((y) => y.a.kat === 'auftanken')) || ok.find((y) => y.a.kat === 'verteidigung') || ok.find((y) => y.a.kat === 'auftanken') || ok[0];
     return { typ: 'aktion', i: x.i };
   }
   const aufloesen = (s, side, w) => (w && (w.typ === 'aktion' || w.typ === 'wechseln') && gueltig(s, side, { typ: w.typ, i: w.i }) ? { typ: w.typ, i: w.i } : fristAktion(s, side));
   // K.o.-Ersatz online: automatisch die erste Figur von der Bank (bei 2 gegen 2 gibt es ohnehin nur eine)
   function autoErsetzen(s) { for (const side of [...s.needSwitch]) ersetzen(s, side, bank(s, side)[0].i); }
-  // Eine Online-Runde: Wahlen auflösen, mit dem Würfel der Runde rechnen, K.o. automatisch ersetzen
+  // Zeitstrafe (Liga, Nachtrag 022): der Server legt sie dem Zug bei (wahl.strafe = % der vollen Team-LP).
+  // Abgezogen wird vor der Runde beim aktiven Nörti, was übersteht, trifft die nächsten. Team leer → K.o.
+  function zeitstrafe(s, side, pct, ev) {
+    const team = s.teams[side], voll = team.figs.reduce((x, f) => x + f.lpMax, 0);
+    let rest = Math.round(voll * Math.min(100, pct) / 100); if (rest <= 0) return;
+    const reihe = [team.figs[team.active], ...team.figs.filter((f, i) => i !== team.active)];
+    for (const f of reihe) {
+      if (rest <= 0) break; if (f.ko || f.lp <= 0) continue;
+      const d = Math.min(f.lp, rest); f.lp -= d; rest -= d;
+      ev.push({ t: 'lp', side, fi: team.figs.indexOf(f), value: f.lp, dmg: d, text: `⏰ Zeitstrafe: ${f.name} verliert ${d} LP.` });
+      if (f.lp <= 0) { f.lp = 0; f.ko = true; ev.push({ t: 'ko', side, fi: team.figs.indexOf(f), text: `${f.name} ist k.o.!` }); }
+    }
+  }
+  // Eine Online-Runde: Zeitstrafen, Wahlen auflösen, mit dem Würfel der Runde rechnen, K.o. automatisch ersetzen
   function schritt(s, seed, wahlA, wahlB) {
+    const ev0 = [];
+    for (const [side, w] of [['A', wahlA], ['B', wahlB]]) if (w && w.strafe > 0) zeitstrafe(s, side, w.strafe, ev0);
+    if (ev0.length) {
+      const lebt = (side) => s.teams[side].figs.some((f) => !f.ko);
+      if (!lebt('A') || !lebt('B')) {
+        s.over = true; s.winner = lebt('A') ? 'A' : lebt('B') ? 'B' : null; s.grund = 'ko'; s.needSwitch = [];
+        ev0.push({ t: 'ende', winner: s.winner, text: s.winner ? `${s.teams[s.winner].name} gewinnt!` : 'Unentschieden!' });
+        return { ev: ev0, acts: { A: aufloesen(s, 'A', wahlA), B: aufloesen(s, 'B', wahlB) } };
+      }
+      s.needSwitch = ['A', 'B'].filter((side) => aktiv(s, side).ko);
+    }
     autoErsetzen(s);
     const acts = { A: aufloesen(s, 'A', wahlA), B: aufloesen(s, 'B', wahlB) };
     const ev = runde(s, acts.A, acts.B, rng(seed, s.runde));
     if (!s.over) autoErsetzen(s);
-    return { ev, acts };
+    return { ev: ev0.concat(ev), acts };
   }
   // Ganzen Kampf aus den Zügen nachrechnen; Züge nach dem Kampfende (z. B. Fristen) werden ignoriert.
   // Würfel: z.w = Würfel der Runde vom Server (Nachtrag 010, erst nach beiden Wahlen bekannt), sonst der alte gemeinsame Seed.
@@ -517,6 +542,6 @@
   }
 
   const api = { FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel,
-    rng, fristAktion, aufloesen, autoErsetzen, schritt, nachrechnen, lpAnteil, zeitEnde };
+    rng, fristAktion, aufloesen, autoErsetzen, zeitstrafe, schritt, nachrechnen, lpAnteil, zeitEnde };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NoertiKampf = api;
 })(typeof window !== 'undefined' ? window : globalThis);

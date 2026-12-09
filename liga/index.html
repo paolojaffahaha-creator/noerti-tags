@@ -97,6 +97,28 @@
   details.kampf summary .vs { font: 400 17px var(--disp); line-height: 1.15; }
   details.kampf summary .vs small { font: 500 12px var(--body); color: var(--muted); }
   details.kampf .body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .einheit { display: flex; align-items: center; gap: 8px; } .einheit input { width: 110px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; } .einheit span { font-size: 14px; }
+  /* Zeitleiste der Strafzonen (Nachtrag 022) */
+  .zl-bar { position: relative; height: 56px; border: 2px solid var(--ink); border-radius: 12px; background: var(--white); margin: 22px 8px 2px; touch-action: none; overflow: visible; }
+  .zl-seg { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; font: 400 13px var(--disp); }
+  .zl-seg:last-of-type { border-radius: 0 10px 10px 0; }
+  .zl-ruhe { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(24, 23, 28, .2) 0 3px, transparent 3px 8px);
+    display: flex; align-items: flex-end; justify-content: center; font-size: 11px; }
+  .zl-griff { position: absolute; top: -20px; bottom: -6px; width: 30px; margin-left: -15px; z-index: 2; cursor: ew-resize; display: flex; flex-direction: column; align-items: center; touch-action: none; }
+  .zl-griff span { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--white); font: 400 13px/26px var(--disp); text-align: center; box-shadow: 2px 2px 0 var(--marker); }
+  .zl-griff::after { content: ''; flex: 1; width: 3px; background: var(--ink); }
+  .zl-ende { position: absolute; right: -14px; top: 50%; transform: translateY(-50%); font-size: 22px; z-index: 2; }
+  .zl-skala { position: relative; height: 18px; margin: 0 8px; font-size: 11px; color: var(--muted); }
+  .zl-skala span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .zone { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; background: var(--white); }
+  .zone h3 { grid-column: 1 / -1; margin: 0; font: 400 16px var(--disp); display: flex; gap: 8px; align-items: center; }
+  .zone h3 .farbe { width: 44px; height: 14px; border: 2px solid var(--ink); border-radius: 6px; }
+  .zone h3 button { margin-left: auto; border: 0; background: none; font-size: 18px; cursor: pointer; }
+  .zone label { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+  .zone input { width: 100%; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 8px; font: 15px var(--body); }
+  .bilanz { background: var(--ink); color: var(--white); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+  .bilanz b { color: var(--marker); }
+  ul.regeln { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.35; }
   .live { background: var(--paper); border-radius: 10px; padding: 8px 10px; }
   .bar { height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--white); }
   .bar i { display: block; height: 100%; background: var(--natur); }
@@ -135,9 +157,14 @@
   function modiMitRegeln(R) {
     const sek = R.liga_frist_live ?? 90, min = Math.round((R.liga_frist_async ?? 10800) / 60), zz = min % 60 === 0 ? `${min / 60} ${min === 60 ? 'Stunde' : 'Stunden'}` : min > 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Minuten`, std = R.liga_async_zuglimit_std ?? 24;
     const ab = std % 24 === 0 ? (std === 24 ? 'am letzten Tag' : `in den letzten ${std / 24} Tagen`) : `in den letzten ${std} Stunden`;
-    return [{ ...MODI[0], text: `Beide gleichzeitig am Handy, ${sek} Sekunden pro Runde. Dauert etwa 10 Minuten.` },
-      { ...MODI[1], text: `Jeder zieht, wann er Zeit hat – bis zum Ende des Spieltags. Erst ${ab} gibt es eine Zugzeit (${zz} pro Zug). Am Ende verliert, wer den anderen warten lässt; sonst zählen die übrigen Lebenspunkte.` },
-      MODI[2]];
+    // Nachtrag 022: Schachuhr und Zeitstrafen (Standard an)
+    const uhr = (R.liga_live_uhr ?? 1) === 1, strafe = (R.liga_async_strafe ?? 1) === 1;
+    const zs = Array.isArray(R.liga_strafzonen) && R.liga_strafzonen.length ? R.liga_strafzonen : [{ ab: 24 }], z0 = Math.max(...zs.map((z) => z.ab));
+    const live = uhr ? `Beide gleichzeitig am Handy, jeder mit eigener Schachuhr: ${R.liga_live_zugzeit ?? 35} Sekunden pro Zug, wer schneller ist, spart Zeit. Wer einschläft, tankt auf – und ist angreifbar. Dauert etwa 10 Minuten.`
+      : `Beide gleichzeitig am Handy, ${sek} Sekunden pro Runde. Dauert etwa 10 Minuten.`;
+    const asy = strafe ? `Jeder zieht, wann er Zeit hat – bis zum Ende des Spieltags. Erst ${z0} Stunden vor Schluss tickt eine Zugzeit; wer sie überzieht, verliert nach und nach Lebenspunkte${(R.liga_nachtruhe ?? 1) === 1 ? ' (nachts nicht)' : ''}. Am Ende zählen die übrigen Lebenspunkte.`
+      : `Jeder zieht, wann er Zeit hat – bis zum Ende des Spieltags. Erst ${ab} gibt es eine Zugzeit (${zz} pro Zug). Am Ende verliert, wer den anderen warten lässt; sonst zählen die übrigen Lebenspunkte.`;
+    return [{ ...MODI[0], text: live }, { ...MODI[1], text: asy }, MODI[2]];
   }
   const zuschauLink = (id) => `../arena/?duell=${encodeURIComponent(id)}&zuschauen=1${Noerti.MOCK ? '&mock=1' : ''}`;
   const STATUS = { anmeldung: 'ANMELDUNG', regular: 'REGULAR SEASON', playoffs: 'PLAY-OFFS', fertig: 'BEENDET' };
@@ -503,6 +530,204 @@
     return L;
   }
 
+  // ---------- Reiter „Regeln“: Fristen und Strafen (Spieldaten → regeln; Nachtrag 021) ----------
+  // Feld: [Schlüssel, Standard, Einheit in der Anzeige (Faktor zum gespeicherten Wert), min, max, Schritt]
+  const RF = {
+    liga_frist_live: { std: 90, f: 1, min: 10, max: 600, step: 5, einheit: 'Sekunden' },
+    liga_frist_async: { std: 10800, f: 3600, min: 0.25, max: 48, step: 0.25, einheit: 'Stunden' },
+    liga_async_zuglimit_std: { std: 24, f: 1, min: 1, max: 168, step: 1, einheit: 'Stunden vorher' },
+    liga_bestaetigung_std: { std: 12, f: 1, min: 1, max: 72, step: 1, einheit: 'Stunden' },
+    liga_versaeumt_max: { std: 3, f: 1, min: 1, max: 10, step: 1, einheit: 'mal' },
+    liga_tag_wartezeit_min: { std: 30, f: 1, min: 0, max: 720, step: 5, einheit: 'Minuten' },
+    liga_tagesende_strafe: { std: 1, wahl: [[1, 'Wer den anderen warten lässt, verliert'], [0, 'Die übrigen Lebenspunkte entscheiden']] },
+    liga_frist_auto: { std: 0, wahl: [[0, 'Die Spielleitung wertet (steht dann unter „Zu tun“)'], [1, 'Automatisch: wer angetreten ist, gewinnt kampflos']] },
+    // Nachtrag 022: Schachuhr (Live) und Zeitstrafen (Asynchron)
+    liga_live_uhr: { std: 1, wahl: [[1, '⏱ Schachuhr: eigene Uhr pro Zug, schnell sein lohnt sich'], [0, 'Klassisch: feste Zeit pro Runde']] },
+    liga_live_zugzeit: { std: 35, f: 1, min: 10, max: 180, step: 5, einheit: 'Sekunden' },
+    liga_live_bank_max: { std: 30, f: 1, min: 0, max: 180, step: 5, einheit: 'Sekunden' },
+    liga_live_auszeiten: { std: 2, f: 1, min: 0, max: 5, step: 1, einheit: 'pro Kampf' },
+    liga_live_auszeit_s: { std: 60, f: 1, min: 15, max: 300, step: 15, einheit: 'Sekunden' },
+    liga_live_einschlafen_max: { std: 3, f: 1, min: 1, max: 10, step: 1, einheit: 'mal hintereinander' },
+    frist_auftanken: { std: 1, wahl: [[1, '💤 Auftanken – macht angreifbar'], [0, '🛡 Verteidigen']] },
+    liga_async_strafe: { std: 1, wahl: [[1, '⚠️ Zeitstrafen: LP-Abzug, der immer härter wird'], [0, 'Klassisch: Zugzeit, nach x Versäumnissen aufgegeben']] },
+    liga_straf_intervall_min: { std: 30, f: 1, min: 5, max: 120, step: 5, einheit: 'Minuten' },
+    liga_nachtruhe: { std: 1, wahl: [[1, '🌙 Nachtruhe 0–7 Uhr: die Strafuhr steht'], [0, 'Keine Nachtruhe']] },
+    liga_strafzonen: { std: [{ ab: 24, zug: 3, von: 2, bis: 2 }, { ab: 6, zug: 1, von: 3, bis: 8 }], liste: true }
+  };
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const gespeichert = (k) => { const R = (adm.regeln && adm.regeln.data.regeln) || {}, d = RF[k]; return d.liste ? (Array.isArray(R[k]) ? R[k] : d.std) : typeof R[k] === 'number' ? R[k] : d.std; };
+  // Strafzonen: Rate zu „h Stunden vor Ende“ wie _liga_zone_bei / _liga_strafrate
+  const zonenSort = (z) => [...z].sort((a, b) => b.ab - a.ab);
+  function rateBei(zs, h) {
+    for (let i = 0; i < zs.length; i++) { const ab = zs[i].ab, e = i + 1 < zs.length ? zs[i + 1].ab : 0;
+      if (h <= ab && (h > e || i === zs.length - 1)) { const q = ab > e ? Math.min(1, Math.max(0, (ab - h) / (ab - e))) : 0; return zs[i].von + (zs[i].bis - zs[i].von) * q; } }
+    return 0;
+  }
+  // Wer ab Beginn der ersten Zone gar nicht mehr zieht (ohne Nachtruhe gerechnet)
+  function zonenBilanz(zs, iv) {
+    if (!zs.length) return null;
+    const start = zs[0].ab - zs[0].zug; let h = start, s = 0, ko = null;
+    for (let n = 0; n < 2000 && h > 0; n++) { s += rateBei(zs, h); if (s >= 100 && ko == null) ko = h; h -= iv / 60; }
+    return { start, s, ko };
+  }
+  const FARBEN = [[255, 210, 63], [240, 106, 29], [192, 57, 43]];
+  function farbe(rate, [min, max]) {
+    const p = Math.max(0, Math.min(1, max > min ? (rate - min) / (max - min) : 0)) * 2, i = Math.min(1, Math.floor(p)), q = p - i, a = FARBEN[i], b = FARBEN[i + 1];
+    return `rgb(${a.map((x, j) => Math.round(x + (b[j] - x) * q)).join(',')})`;
+  }
+  const spanne = (zs) => { const v = zs.flatMap((z) => [z.von, z.bis]); return [Math.min(...v), Math.max(...v)]; };
+  const zoneBg = (z, max) => z.von === z.bis ? farbe(z.von, max) : `linear-gradient(90deg, ${farbe(z.von, max)}, ${farbe(z.bis, max)})`;
+  function zeitleisteHtml(zs, nacht) {
+    const ax = Math.max(30, Math.ceil(((zs[0] && zs[0].ab) || 24) / 6) * 6 + 6), max = spanne(zs);
+    const pos = (h) => (1 - h / ax) * 100;
+    let ruhe = '';
+    if (nacht) for (let k = 0; 15 + 24 * k < ax; k++) { const a = Math.min(ax, 22 + 24 * k), b = 15 + 24 * k; ruhe += `<div class="zl-ruhe" style="left:${pos(a)}%;width:${pos(b) - pos(a)}%">🌙</div>`; }
+    const seg = zs.map((z, i) => { const e = i + 1 < zs.length ? zs[i + 1].ab : 0;
+      return `<div class="zl-seg" style="left:${pos(z.ab)}%;width:${pos(e) - pos(z.ab)}%;background:${zoneBg(z, max)}"></div>`; }).join('');
+    const griffe = zs.map((z, i) => `<div class="zl-griff" data-griff="${i}" style="left:${pos(z.ab)}%" title="Zone ${i + 1} beginnt ${zahl(z.ab)} h vor Ende – ziehen zum Verschieben"><span>${i + 1}</span></div>`).join('');
+    const skala = [];
+    for (let h = ax; h > 0; h -= 6) skala.push(`<span style="left:${pos(h)}%">−${h} h</span>`);
+    skala.push(`<span style="left:100%">Ende</span>`);
+    return `<div class="zl-bar" id="zlbar" data-ax="${ax}">${seg}${ruhe}${griffe}<span class="zl-ende">🏁</span></div><div class="zl-skala">${skala.join('')}</div>
+      <span class="small muted">${nacht ? '🌙 Nachtruhe gezeichnet für ein Spieltagsende um 22 Uhr. ' : ''}Je härter die Strafe, desto röter – im Vergleich zur härtesten Zone. Ein Verlauf heißt: die Strafe steigt innerhalb der Zone.</span>`;
+  }
+  function zonenHtml(r) {
+    const zs = zonenSort(r.liga_strafzonen), max = spanne(zs), iv = r.liga_straf_intervall_min, b = zonenBilanz(zs, iv);
+    const karte = (z, i) => `<div class="zone"><h3><span class="farbe" style="background:${zoneBg(z, max)}"></span>Zone ${i + 1}
+        ${zs.length > 1 ? `<button data-act="zone-weg" data-i="${i}" aria-label="Zone ${i + 1} entfernen">🗑</button>` : ''}</h3>
+      <label>beginnt … h vor Ende<input data-zone="${i}" data-feld="ab" type="number" inputmode="decimal" min="0.5" max="168" step="0.5" value="${z.ab}"></label>
+      <label>Zugzeit pro Zug (h)<input data-zone="${i}" data-feld="zug" type="number" inputmode="decimal" min="0" max="48" step="0.25" value="${z.zug}"></label>
+      <label>Strafe am Anfang (% LP)<input data-zone="${i}" data-feld="von" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${z.von}"></label>
+      <label>… steigt bis (% LP)<input data-zone="${i}" data-feld="bis" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${z.bis}"></label></div>`;
+    return `${zeitleisteHtml(zs, r.liga_nachtruhe === 1)}
+      ${zs.map(karte).join('')}
+      ${zs.length < 4 ? '<button class="btn" data-act="zone-neu">+ Zone</button>' : ''}
+      ${b ? `<div class="bilanz">Wer ab Zone 1 gar nicht mehr zieht: erste Strafe ${zahl(b.start)} h vor Ende, bis zum Schluss <b>−${zahl(Math.min(100, b.s))} % LP</b>${b.ko != null ? ` – <b>K.O. schon ${zahl(b.ko)} h vor Ende</b>` : ''}.${r.liga_nachtruhe === 1 ? ' (Nachtruhe nicht eingerechnet.)' : ''}</div>` : ''}`;
+  }
+  const zahl = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+  const dauer = (sek) => sek < 120 ? `${zahl(sek)} Sekunden` : sek < 7200 ? `${zahl(sek / 60)} Minuten` : `${zahl(sek / 3600)} Stunden`;
+  function regelWerte() {
+    const R = (adm.regeln && adm.regeln.data.regeln) || {}, o = {};
+    for (const k of Object.keys(RF)) o[k] = RF[k].liste ? (Array.isArray(R[k]) ? R[k] : RF[k].std) : typeof R[k] === 'number' ? R[k] : RF[k].std;
+    return Object.assign(o, adm.regelEntwurf || {});
+  }
+  function regelText(r) {
+    const vor = r.liga_async_zuglimit_std, zs = zonenSort(r.liga_strafzonen), proz = (z) => z.von === z.bis ? `${zahl(z.von)} %` : `${zahl(z.von)} → ${zahl(z.bis)} %`;
+    const klassisch = !r.liga_live_uhr || !r.liga_async_strafe;
+    return [
+      r.liga_live_uhr ? `⚡ <b>Live – Schachuhr:</b> ${dauer(r.liga_live_zugzeit)} pro Zug. Wer schneller wählt, bekommt die Hälfte der Restzeit gutgeschrieben (Zeitbank bis ${dauer(r.liga_live_bank_max)}).
+          Uhr abgelaufen → ${r.frist_auftanken ? '💤 der Nörti tankt auf (und ist angreifbar)' : '🛡 der Nörti verteidigt'}. ${r.liga_live_einschlafen_max}× hintereinander verschlafen = aufgegeben.
+          ${r.liga_live_auszeiten ? `${r.liga_live_auszeiten} Auszeit${r.liga_live_auszeiten > 1 ? 'en' : ''} à ${dauer(r.liga_live_auszeit_s)} pro Spieler halten beide Uhren an.` : 'Keine Auszeiten.'}`
+        : `⚡ <b>Live:</b> ${dauer(r.liga_frist_live)} pro Runde.`,
+      r.liga_async_strafe ? `🔁 <b>Asynchron – Zeitstrafen:</b> ohne Zeitdruck bis ${zahl(zs[0] ? zs[0].ab : 24)} Stunden vor Spieltagsende. Danach gilt pro Zug die Zugzeit der Zone;
+          wer überzieht, verliert je angefangene ${r.liga_straf_intervall_min} Minuten LP: ${zs.map((z, i) => `Zone ${i + 1} ab ${zahl(z.ab)} h vorher, ${zahl(z.zug)} h Zugzeit, ${proz(z)}`).join('; ')}.
+          ${r.liga_nachtruhe ? 'Nachts (0–7 Uhr) steht die Strafuhr. ' : ''}Am Spieltagsende zählen die übrigen LP.`
+        : `🔁 <b>Asynchron:</b> ohne Zeitdruck bis ${vor} Stunden vor Spieltagsende, danach ${dauer(r.liga_frist_async)} pro Zug.`,
+      klassisch ? `⏰ <b>Zugzeit verpasst${r.liga_live_uhr ? ' (Asynchron)' : r.liga_async_strafe ? ' (Live)' : ''}:</b> Die Runde läuft automatisch weiter. ${r.liga_versaeumt_max === 1 ? 'Schon beim ersten Mal' : `Beim ${r.liga_versaeumt_max}. Mal`} gilt der Kampf als aufgegeben; trifft es beide, fällt er aus (keine Punkte, keine XP).` : '',
+      r.liga_async_strafe ? '' : r.liga_tagesende_strafe ? `🏁 <b>Spieltagsende:</b> Hat nur einer gewählt und wartet schon ${r.liga_tag_wartezeit_min} Minuten, verliert der andere. Sonst entscheiden die übrigen Lebenspunkte.`
+        : '🏁 <b>Spieltagsende:</b> Die übrigen Lebenspunkte entscheiden.',
+      `📝 <b>Ergebnis:</b> gilt ohne Bestätigung des Gegners nach ${r.liga_bestaetigung_std} Stunden.`,
+      r.liga_frist_auto ? '📅 <b>Frist der Paarung vorbei, Kampf nicht begonnen:</b> wer abgestimmt bzw. aufgestellt hat, gewinnt kampflos; sonst „ausgefallen“. Laufende Kämpfe und Play-offs wertest du.'
+        : '📅 <b>Frist der Paarung vorbei:</b> Du wertest – oder verlängerst die Frist.'
+    ].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
+  }
+  function regelFeld(k, titel, hilfe) {
+    const d = RF[k], v = regelWerte()[k];
+    const eingabe = d.wahl ? `<select data-regel="${k}">${d.wahl.map(([w, t]) => `<option value="${w}" ${w === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+      : `<div class="einheit"><input data-regel="${k}" type="number" inputmode="decimal" min="${d.min}" max="${d.max}" step="${d.step}" value="${v / d.f}"><span>${d.einheit}</span></div>`;
+    return `<label class="field">${titel}${eingabe}${hilfe ? `<span class="small muted">${hilfe}</span>` : ''}</label>`;
+  }
+  function regelnHtml() {
+    if (!adm.regeln) {
+      api.getGameData().then((g) => g && g.data ? g : fetch('../spieldaten.json', { cache: 'no-store' }).then((r) => r.json()).then((data) => ({ version: 0, data, neu: true })))
+        .then((g) => { adm.regeln = g; adm.regelEntwurf = null; if (view() === 'admin') renderAdmin(); })
+        .catch((e) => { const el = app.querySelector('#regelnlade'); if (el) el.textContent = errMsg(e); });
+      return '<section class="card"><span class="small muted" id="regelnlade">Regeln werden geladen …</span></section>';
+    }
+    const r = regelWerte(), geaendert = adm.regelEntwurf && Object.keys(adm.regelEntwurf).length;
+    return `<section class="card adm"><h2>${geaendert ? 'So würde es gelten <span class="stat">ENTWURF</span>' : 'So gilt es gerade'}</h2><ul class="regeln" id="regeltext">${regelText(r)}</ul></section>
+      <section class="card adm"><h2>⚡ Live</h2>
+        ${regelFeld('liga_live_uhr', 'Zeit im Live-Kampf')}
+        ${r.liga_live_uhr ? `${regelFeld('liga_live_zugzeit', 'Zeit pro Zug', 'Jeder hat seine eigene Uhr – wer gewählt hat, dessen Uhr steht.')}
+          ${regelFeld('liga_live_bank_max', 'Zeitbank höchstens', 'Wer schneller wählt, bekommt die Hälfte der übrigen Zeit gutgeschrieben; wer länger braucht, zahlt aus der Bank.')}
+          ${regelFeld('frist_auftanken', 'Uhr abgelaufen: der Nörti …', 'Wird beim Speichern in die Spieldaten-Version geschrieben – laufende Kämpfe behalten ihre Regel.')}
+          ${regelFeld('liga_live_einschlafen_max', 'Aufgegeben, wer so oft verschläft')}
+          ${regelFeld('liga_live_auszeiten', 'Auszeiten pro Spieler', 'Hält beide Uhren an. Wer sie genommen hat, kann früher weitermachen.')}
+          ${r.liga_live_auszeiten ? regelFeld('liga_live_auszeit_s', 'Länge einer Auszeit') : ''}`
+        : regelFeld('liga_frist_live', 'Zugzeit „Live“ pro Runde')}</section>
+      <section class="card adm"><h2>🔁 Asynchron</h2>
+        ${regelFeld('liga_async_strafe', 'Wer die Zugzeit überzieht …')}
+        ${r.liga_async_strafe ? `<h3 style="margin:4px 0 0;font:400 16px var(--disp)">Zeitleiste bis Spieltagsende</h3>
+          <span class="small muted">Die Kreise markieren, wo eine Zone beginnt – zum Verschieben ziehen. Vor Zone 1 zieht jeder, wann er will.</span>
+          <div id="zonen">${zonenHtml(r)}</div>
+          ${regelFeld('liga_straf_intervall_min', 'Strafe für jedes angefangene …')}
+          ${regelFeld('liga_nachtruhe', 'Nachts')}`
+        : `${regelFeld('liga_frist_async', 'Zugzeit im Endspurt', 'Pro Zug, erst kurz vor Spieltagsende.')}
+          ${regelFeld('liga_async_zuglimit_std', 'Endspurt beginnt', 'Bis dahin zieht jeder, wann er will.')}
+          ${regelFeld('liga_tagesende_strafe', 'Spieltagsende, Kampf nicht fertig')}
+          ${r.liga_tagesende_strafe ? regelFeld('liga_tag_wartezeit_min', '… wenn der eine schon so lange wartet', 'Kam die Wahl erst kurz vor Schluss, entscheiden die Lebenspunkte.') : ''}`}</section>
+      <section class="card adm"><h2>📋 Allgemein</h2>
+        ${!r.liga_live_uhr || !r.liga_async_strafe ? regelFeld('liga_versaeumt_max', 'Zugzeit verpasst: aufgegeben beim …', 'Gilt für die klassischen Regeln oben. Jede verpasste Zugzeit spielt die Runde automatisch.') : ''}
+        ${regelFeld('liga_bestaetigung_std', 'Ergebnis gilt ohne Bestätigung nach', 'Falls der Gegner das gemeldete Ergebnis nicht bestätigt.')}
+        ${regelFeld('liga_frist_auto', 'Frist der Paarung vorbei, Kampf nicht begonnen')}
+        <span class="small muted">Die Frist der Paarung selbst (Spieltagsende, meist So 22 Uhr) stellst du je Kampf unter „Kämpfe“ ein.</span></section>
+      <div class="${geaendert ? 'sticky' : ''}"><div class="knoepfe"><button class="btn" data-act="regeln-std">Standard</button><button class="btn" data-act="regeln-weg" ${geaendert ? '' : 'disabled'}>Verwerfen</button>
+        <button class="btn-main" data-act="regeln-speichern" ${geaendert ? '' : 'disabled'}>SPEICHERN</button></div>
+        <span class="small muted">Gilt sofort für alle Kämpfe, auch laufende. Wird als neue Spieldaten-Version gespeichert (Werkstatt → Versionen).</span></div>`;
+  }
+  function regelnWire(run) {
+    app.querySelectorAll('[data-regel]').forEach((el) => el.onchange = () => {
+      const k = el.dataset.regel, d = RF[k];
+      let v = d.wahl ? +el.value : Number(String(el.value).replace(',', '.'));
+      if (!d.wahl) { if (!isFinite(v)) return toast('Bitte eine Zahl eingeben', 'err'); v = Math.min(d.max, Math.max(d.min, v)) * d.f; }
+      adm.regelEntwurf ||= {};
+      if (v === gespeichert(k)) delete adm.regelEntwurf[k]; else adm.regelEntwurf[k] = v;
+      renderAdmin();
+    });
+    const zonenSetzen = (zs) => { adm.regelEntwurf ||= {}; zs = zonenSort(zs); if (gleich(zs, gespeichert('liga_strafzonen'))) delete adm.regelEntwurf.liga_strafzonen; else adm.regelEntwurf.liga_strafzonen = zs; };
+    const zonen = () => zonenSort(regelWerte().liga_strafzonen).map((z) => ({ ...z }));
+    app.querySelectorAll('[data-zone]').forEach((el) => el.onchange = () => {
+      const zs = zonen(), i = +el.dataset.zone, k = el.dataset.feld, v = Number(String(el.value).replace(',', '.'));
+      if (!isFinite(v)) return toast('Bitte eine Zahl eingeben', 'err');
+      zs[i][k] = k === 'ab' ? Math.min(168, Math.max(0.5, v)) : k === 'zug' ? Math.min(48, Math.max(0, v)) : Math.min(100, Math.max(0, v));
+      if (k === 'ab' && zs.some((z, j) => j !== i && z.ab === zs[i].ab)) return toast('Zwei Zonen können nicht gleichzeitig beginnen', 'err');
+      zonenSetzen(zs); renderAdmin();
+    });
+    const zw = app.querySelectorAll('[data-act="zone-weg"]');
+    zw.forEach((b) => b.onclick = () => { const zs = zonen(); zs.splice(+b.dataset.i, 1); zonenSetzen(zs); renderAdmin(); });
+    const zn = app.querySelector('[data-act="zone-neu"]');
+    if (zn) zn.onclick = () => { const zs = zonen(), l = zs[zs.length - 1], ab = Math.max(0.5, Math.round(l.ab / 2 * 2) / 2);
+      if (zs.some((z) => z.ab === ab)) return toast('Kein Platz mehr – erst eine Zone verschieben', 'err');
+      zs.push({ ab, zug: Math.max(0.25, l.zug / 2), von: l.bis, bis: Math.min(100, l.bis * 2) }); zonenSetzen(zs); renderAdmin(); };
+    // Zonen auf der Zeitleiste ziehen (halbe Stunden)
+    app.querySelectorAll('.zl-griff').forEach((g) => g.onpointerdown = (e) => {
+      e.preventDefault(); const bar = app.querySelector('#zlbar'), ax = +bar.dataset.ax, i = +g.dataset.griff, zs = zonen();
+      const hoch = i > 0 ? zs[i - 1].ab - 0.5 : ax, tief = i + 1 < zs.length ? zs[i + 1].ab + 0.5 : 0.5;
+      const zieh = (ev) => {
+        const rc = (app.querySelector('#zlbar') || bar).getBoundingClientRect(); if (!rc.width) return; const x = Math.min(1, Math.max(0, (ev.clientX - rc.left) / rc.width));
+        zs[i].ab = Math.min(hoch, Math.max(tief, Math.round((1 - x) * ax * 2) / 2));
+        zonenSetzen(zs); const box = app.querySelector('#zonen'); if (box) box.innerHTML = zonenHtml(regelWerte());
+      };
+      const los = () => { removeEventListener('pointermove', zieh); removeEventListener('pointerup', los); removeEventListener('pointercancel', los); renderAdmin(); };
+      addEventListener('pointermove', zieh); addEventListener('pointerup', los); addEventListener('pointercancel', los);
+    });
+    const b = (a) => app.querySelector(`[data-act="${a}"]`);
+    if (b('regeln-std')) b('regeln-std').onclick = () => {
+      const R = adm.regeln.data.regeln || {}; adm.regelEntwurf = {};
+      for (const [k, d] of Object.entries(RF)) if (!gleich(gespeichert(k), d.std)) adm.regelEntwurf[k] = d.std;
+      renderAdmin();
+    };
+    if (b('regeln-weg')) b('regeln-weg').onclick = () => { adm.regelEntwurf = null; renderAdmin(); };
+    if (b('regeln-speichern')) b('regeln-speichern').onclick = (ev) => {
+      const g = adm.regeln, data = { ...g.data, regeln: { ...(g.data.regeln || {}), ...regelWerte() } };   // alle Werte, damit jede Version sie festhält
+      if (!confirm('Neue Regeln speichern? Sie gelten sofort für alle Kämpfe.')) return;
+      run(ev.currentTarget, async (pin) => {
+        const r = await api.saveGameData(data, pin, g.version || 0, 'Spielleitung: Liga-Regeln');
+        adm.regeln = { version: r.version, data }; adm.regelEntwurf = null;
+      }, 'Regeln gespeichert');
+    };
+  }
+
   function gateHtml(fehlt) {
     return `<div class="shead"><h1>SPIELLEITUNG</h1><a class="small" href="#start">← zur Übersicht</a></div>
       <section class="card adm"><label class="field">Admin-PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" value=""></label>
@@ -518,14 +743,14 @@
     const s = U && U.saison;
     const todo = zuTun();
     let tab = sessionStorage.getItem(ATAB) || (todo.length ? 'todo' : 'kaempfe');
-    if (!s) tab = 'saison';
-    const TABS = s ? [['todo', `Zu tun${todo.length ? ` (${todo.length})` : ''}`], ['kaempfe', 'Kämpfe'], ['spieler', 'Spieler'], ['saison', 'Saison']] : [['saison', 'Saison']];
+    if (!s && tab !== 'regeln') tab = 'saison';
+    const TABS = s ? [['todo', `Zu tun${todo.length ? ` (${todo.length})` : ''}`], ['kaempfe', 'Kämpfe'], ['spieler', 'Spieler'], ['regeln', 'Regeln'], ['saison', 'Saison']] : [['regeln', 'Regeln'], ['saison', 'Saison']];
     const woche = s && s.status === 'regular' && s.wochen ? ` · Woche ${Math.min(s.woche_jetzt, s.wochen)} von ${s.wochen}` : '';
     app.innerHTML = `<div class="shead"><h1>SPIELLEITUNG</h1>
         <div class="meta">${s ? `<span class="stat">${STATUS[s.status]}</span><span>${esc(s.name)}${woche}</span>` : ''}<a class="small" href="#start">← zur Übersicht</a>
           <button class="lock" data-act="sperren" title="PIN vergessen">🔒 Sperren</button></div>
         <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-act="tab" data-t="${k}" aria-current="${k === tab}">${t}</button>`).join('')}</div></div>
-      ${({ todo: todoHtml, kaempfe: kaempfeHtml, spieler: spielerHtml, saison: saisonHtml })[tab](todo)}`;
+      ${({ todo: todoHtml, kaempfe: kaempfeHtml, spieler: spielerHtml, regeln: regelnHtml, saison: saisonHtml })[tab](todo)}`;
     wireAdmin();
   }
 
@@ -692,6 +917,7 @@
         sid = x.id; sessionStorage.setItem(ATAB, 'saison');
       }, 'Saison angelegt');
     });
+    regelnWire(run);
     const dl = app.querySelector('#reinliste');
     if (dl && api.findPlayers) api.findPlayers('', 30).then((xs) => { const dabei = new Set(U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => t.name));
       dl.innerHTML = (xs || []).filter((x) => !dabei.has(x.name)).map((x) => `<option value="${esc(x.name)}">${x.figuren} Nörti${x.figuren === 1 ? '' : 's'}</option>`).join(''); }).catch(() => {});
