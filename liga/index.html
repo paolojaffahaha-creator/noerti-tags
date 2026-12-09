@@ -35,6 +35,8 @@
   .match .res { font: 400 15px var(--disp); white-space: nowrap; text-align: right; }
   .match .go { font: 700 14px var(--body); background: var(--marker); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 44px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); text-decoration: none; display: inline-flex; align-items: center; }
   .match .go.dran { background: var(--ink); color: var(--marker); }
+  .match .go.zu { background: var(--white); }
+  .match .sub a { color: var(--ink); font-weight: 700; }
   .w { font-weight: 700; }
   table.tab { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; }
   table.tab th { font: 700 11px var(--body); color: var(--muted); text-align: right; padding: 6px 6px; border-bottom: 2px solid var(--ink); }
@@ -79,6 +81,25 @@
   .adm { display: flex; flex-direction: column; gap: 10px; }
   .adm .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .adm select, .adm input { font: 15px var(--body); }
+  .warn { color: var(--err); font-weight: 700; }
+  .lock { font: 700 12px var(--body); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 10px; cursor: pointer; margin-left: auto; }
+  .knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+  .knoepfe .btn, .knoepfe .btn-main { width: auto; flex: 1 1 auto; font-size: 14px; padding: 8px 12px; min-height: 40px; }
+  .knoepfe .btn.ghost { background: none; border-style: dashed; flex: 0 0 auto; font-size: 13px; min-height: 34px; padding: 4px 12px; margin-left: auto; }
+  .todo .kopf, .sp .kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .todo .ico { font-size: 22px; line-height: 1; }
+  .sp { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .sp .sub { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); }
+  details.kampf { background: var(--white); border: 2px solid var(--ink); border-radius: 14px; }
+  details.kampf[open] { box-shadow: 4px 4px 0 var(--ink); }
+  details.kampf summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+  details.kampf summary::-webkit-details-marker { display: none; }
+  details.kampf summary .vs { font: 400 17px var(--disp); line-height: 1.15; }
+  details.kampf summary .vs small { font: 500 12px var(--body); color: var(--muted); }
+  details.kampf .body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .live { background: var(--paper); border-radius: 10px; padding: 8px 10px; }
+  .bar { height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--white); }
+  .bar i { display: block; height: 100%; background: var(--natur); }
   .copy { display: flex; gap: 6px; } .copy .btn { width: auto; flex: 0 0 auto; } .copy input { flex: 1; min-width: 0; font: 13px var(--body); padding: 8px; border: 2px solid var(--ink); border-radius: 10px; }
   .empty { text-align: center; padding: 24px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
   .empty .big { font-size: 56px; line-height: 1; }
@@ -103,11 +124,22 @@
 (async () => {
   const { api, esc, toast, errMsg, fmtDate } = Noerti;
   const app = document.getElementById('app');
+  // Nachtrag 019: nur noch Live und Asynchron; „Über den Tag“ bleibt nur für alte, noch laufende Kämpfe in der Anzeige
   const MODI = [
     { icon: '⚡', name: 'Live', text: 'Beide gleichzeitig am Handy, 90 Sekunden pro Runde. Dauert etwa 10 Minuten.' },
-    { icon: '🔁', name: 'Nacheinander', text: 'Jeder zieht, wann er Zeit hat – 30 Minuten pro Zug. Gut für zwischendurch: einfach ab und zu reinschauen.' },
-    { icon: '🌙', name: 'Über den Tag', text: 'Ohne Zugzeit, bis heute 23:59 Uhr (startet der Kampf erst abends, bis morgen 23:59). Danach zählen die übrigen Lebenspunkte.' }
+    { icon: '🔁', name: 'Asynchron', text: 'Jeder zieht, wann er Zeit hat – bis zum Ende des Spieltags. Erst am letzten Tag gibt es eine Zugzeit (3 Stunden pro Zug). Am Ende verliert, wer den anderen warten lässt; sonst zählen die übrigen Lebenspunkte.' },
+    { icon: '🌙', name: 'Über den Tag', text: 'Alter Modus: ohne Zugzeit bis 23:59 Uhr, danach zählen die übrigen Lebenspunkte.' }
   ];
+  const WAEHLBAR = 2;
+  // Texte mit den Zahlen aus den Spieldaten (Werkstatt → Online-Liga)
+  function modiMitRegeln(R) {
+    const sek = R.liga_frist_live ?? 90, min = Math.round((R.liga_frist_async ?? 10800) / 60), zz = min % 60 === 0 ? `${min / 60} ${min === 60 ? 'Stunde' : 'Stunden'}` : min > 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Minuten`, std = R.liga_async_zuglimit_std ?? 24;
+    const ab = std % 24 === 0 ? (std === 24 ? 'am letzten Tag' : `in den letzten ${std / 24} Tagen`) : `in den letzten ${std} Stunden`;
+    return [{ ...MODI[0], text: `Beide gleichzeitig am Handy, ${sek} Sekunden pro Runde. Dauert etwa 10 Minuten.` },
+      { ...MODI[1], text: `Jeder zieht, wann er Zeit hat – bis zum Ende des Spieltags. Erst ${ab} gibt es eine Zugzeit (${zz} pro Zug). Am Ende verliert, wer den anderen warten lässt; sonst zählen die übrigen Lebenspunkte.` },
+      MODI[2]];
+  }
+  const zuschauLink = (id) => `../arena/?duell=${encodeURIComponent(id)}&zuschauen=1${Noerti.MOCK ? '&mock=1' : ''}`;
   const STATUS = { anmeldung: 'ANMELDUNG', regular: 'REGULAR SEASON', playoffs: 'PLAY-OFFS', fertig: 'BEENDET' };
   const PHASE = { regular: 'Regular Season', hf: 'Halbfinale', finale: 'Finale' };
   const wd = (d) => new Date(d).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -168,10 +200,14 @@
     const fristVorbei = new Date(p.frist) < new Date();
     const btn = mine && o && !fristVorbei ? `<a class="go ${p.duell_status === 'kampf' ? 'dran' : ''}" href="#" data-open="${p.id}">${p.duell_status ? 'WEITER' : 'KÄMPFEN'}</a>` : '';
     const title = mine ? `gegen ${esc(gegnerVon(p))}` : `${esc(p.a)} <small>gegen</small> ${esc(p.b)}`;
+    // Nachtrag 019: jeder kann fremden Kämpfen zuschauen (läuft) oder sie nachträglich ansehen (gespielt)
+    const kannZu = !mine && p.duell && ['kampf', 'fertig'].includes(p.duell_status);
+    const zu = kannZu && o ? `<a class="go zu" href="${zuschauLink(p.duell)}">👀 ZUSCHAUEN</a>` : '';
+    const ansehen = kannZu && !o ? `<a href="${zuschauLink(p.duell)}">▶ Kampf ansehen</a>` : '';
     const ph = p.phase === 'regular' ? (opts.woche ? `Woche ${p.woche}` : '') : `${PHASE[p.phase]}${p.phase === 'hf' ? ' ' + p.serie : ''} · Spiel ${p.nr}`;
-    return `<div class="match ${mine && o ? 'mine' : ''}"><div class="vs">${title}</div>${btn || `<div class="res">${ergebnis(p)}</div>`}
-      <div class="sub">${ph ? `<span>${ph}</span>` : ''}${o ? `<span>${mine ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
-        ${o && p.modus != null ? `<span>${MODI[p.modus].icon} ${MODI[p.modus].name}</span>` : ''}</div></div>`;
+    return `<div class="match ${mine && o ? 'mine' : ''}"><div class="vs">${title}</div>${btn || zu || `<div class="res">${ergebnis(p)}</div>`}
+      <div class="sub">${ph ? `<span>${ph}</span>` : ''}${o ? `<span>${mine || p.duell_status ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
+        ${o && p.modus != null && MODI[p.modus] ? `<span>${MODI[p.modus].icon} ${MODI[p.modus].name}</span>` : ''}${ansehen ? `<span>${ansehen}</span>` : ''}</div></div>`;
   }
   function tabelleHtml() {
     const gruppen = [...new Set(U.tabelle.map((r) => r.gruppe || '–'))];
@@ -209,7 +245,9 @@
       const wjetzt = s.woche_jetzt;
       body = `${U.ich.dabei ? `<section class="actions" style="gap:8px"><h2>${dran.length ? 'Deine Kämpfe' : 'Alles gespielt 💪'}</h2>
           ${dran.length ? dran.map((p) => matchHtml(p, { woche: p.woche !== wjetzt })).join('') : `<p class="small muted" style="margin:0">${U.naechste_auslosung ? `Der nächste Ring wird am <b>${wd(U.naechste_auslosung)} Uhr</b> gezogen.` : 'Für diese Saison stehen keine Kämpfe mehr an.'}</p>`}
-          ${dran.some((p) => !p.duell_status) ? '<p class="small muted" style="margin:0">Macht einen Termin aus (oder auch nicht): Wer zuerst auf KÄMPFEN tippt, startet die Modus-Abstimmung.</p>' : ''}</section>` : '<p class="note">Du spielst in dieser Saison nicht mit.</p>'}
+          ${dran.some((p) => !p.duell_status) ? '<p class="small muted" style="margin:0">Macht einen Termin aus (oder auch nicht): Wer zuerst auf KÄMPFEN tippt, startet die Modus-Abstimmung.</p>' : ''}</section>` : (me && me.name ? '<p class="note">Du spielst in dieser Saison nicht mit – du kannst aber bei jedem Kampf zuschauen.</p>' : '<p class="note">👀 Du schaust als Gast zu. Zum Mitspielen brauchst du einen Spielernamen – den bekommst du in deiner <a href="../sammlung/">Sammlung</a>.</p>')}
+        ${(() => { const live = U.paarungen.filter((p) => !p.ich && offen(p) && p.duell_status === 'kampf');
+          return live.length ? `<section class="actions" style="gap:8px"><h3>👀 Gerade wird gekämpft</h3>${live.map((p) => matchHtml(p, { woche: p.woche !== wjetzt })).join('')}</section>` : ''; })()}
         ${tabelleHtml()}
         ${fertig.length ? `<section class="actions" style="gap:8px"><h3>Zuletzt gespielt</h3>${fertig.map((p) => matchHtml(p, { woche: true })).join('')}</section>` : ''}
         ${s.status === 'regular' && U.regular_offen === 0 ? '<p class="note">Die Regular Season ist durch – gleich geht es mit den Play-offs weiter.</p>' : ''}`;
@@ -343,11 +381,12 @@
     const soloAnz = st.team_groesse === 1 ? 'einen Nörti' : st.team_groesse + ' Nörtis';
     const solo = st.team_saison && st.team_groesse < st.team_saison && !st.team[st.side]
       ? `<p class="note">👤 Dieses Duell ist <b>${st.team_groesse} gegen ${st.team_groesse}</b>: ${soloWer.join(' und ') || 'einer von euch'} ${soloWer.length > 1 ? 'habt' : soloWer[0] === 'du' ? 'hast' : 'hat'} erst ${soloAnz}. Kommt vor der Aufstellung noch einer dazu, wird es ${st.team_saison} gegen ${st.team_saison}.</p>` : '';
+    const MM = modiMitRegeln(await regeln());
     if (st.status === 'abstimmung') {
       app.innerHTML = `${kopf}<div class="tabs"><span class="stat">① MODUS</span><span class="small muted">② Aufstellung · ③ Kampf</span></div>
         ${solo}<section class="actions" style="gap:10px"><h2>Wie wollt ihr spielen?</h2>
         <p class="small muted" style="margin:0">Beide stimmen ab, ${esc(opp)} sieht deine Wahl nicht. Gespielt wird die <b>langsamere</b> Wahl – live nur, wenn beide live wollen.</p>
-        ${MODI.map((m, i) => `<button class="choice-card" data-m="${i}" aria-pressed="${st.modus_ich === i}"><b>${m.icon} ${m.name}</b><span class="small">${m.text}</span></button>`).join('')}</section>
+        ${MM.slice(0, WAEHLBAR).map((m, i) => `<button class="choice-card" data-m="${i}" aria-pressed="${st.modus_ich === i}"><b>${m.icon} ${m.name}</b><span class="small">${m.text}</span></button>`).join('')}</section>
         ${st.modus_ich != null ? `<p class="note">✓ Abgestimmt. ${st.modus_gegner_da ? '' : `Warte auf ${esc(opp)} … du kannst die Seite ruhig schließen.`}</p>` : ''}
         <a class="btn-text" href="#start" style="text-align:center">Zur Übersicht</a>`;
       app.querySelectorAll('[data-m]').forEach((b) => b.onclick = async () => {
@@ -356,8 +395,8 @@
         catch (e) { toast(errMsg(e), 'err'); app.dataset.key = ''; renderDuell(id); }
       });
     } else if (st.status === 'aufstellung') {
-      const m = MODI[st.modus], n = st.team_groesse;
-      const modusZeile = `<p class="note">Gespielt wird <b>${m.icon} ${m.name}</b>${st.modus_gegner != null && st.modus_gegner !== st.modus_ich ? ` (du wolltest ${MODI[st.modus_ich].name}, ${esc(opp)} ${MODI[st.modus_gegner].name})` : ''}. ${m.text}</p>`;
+      const m = MM[st.modus] || MM[1], n = st.team_groesse;
+      const modusZeile = `<p class="note">Gespielt wird <b>${m.icon} ${m.name}</b>${st.modus_gegner != null && st.modus_gegner !== st.modus_ich && MM[st.modus_ich] && MM[st.modus_gegner] ? ` (du wolltest ${MM[st.modus_ich].name}, ${esc(opp)} ${MM[st.modus_gegner].name})` : ''}. ${m.text}</p>`;
       if (st.team[st.side]) {
         app.innerHTML = `${kopf}${modusZeile}<section class="card actions"><h2>Dein Team steht</h2>
           <div class="small">${st.team[st.side].map((f) => `<b>${esc(f.nickname || typName(f.type_id))}</b> LV ${f.level}`).join(' · ')}</div>
@@ -411,75 +450,251 @@
   }
 
   // ---------- Spielleitung ----------
-  const PINK = 'noerti-liga-pin';
+  // Aufbau: Admin-PIN einmal prüfen, dann vier Reiter: „Zu tun“ (was jetzt ansteht) · „Kämpfe“ (jede Paarung mit allen Knöpfen)
+  // · „Spieler“ (Teilnehmer mit Login-Zustand) · „Saison“ (Anmeldung, Anpfiff, Play-offs, neue Saison)
+  const PINK = 'noerti-liga-pin', ATAB = 'noerti-liga-admtab';
+  const adm = { login: null, filter: null, auf: null };   // login: Konto-Zustand aus admin_players (Nachtrag 014)
+  const lokal = (d) => { const x = new Date(d), z = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}T${z(x.getHours())}:${z(x.getMinutes())}`; };
+  const phaseText = (p) => p.phase === 'regular' ? `Woche ${p.woche}` : `${PHASE[p.phase]}${p.phase === 'hf' ? ' ' + p.serie : ''} · Spiel ${p.nr}`;
+  const ligaLink = () => `${location.origin}${location.pathname}${Noerti.MOCK ? '?mock=1' : ''}`;
+  async function teilen(text) {
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Text kopiert – jetzt in die Gruppe einfügen'); } } catch {}
+  }
+  const loginVon = (name) => adm.login && adm.login.spieler.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+  const gesperrt = (l) => l && l.fehlversuche >= (adm.login.max_fehler || 5);
+  function loginBadges(name) {
+    const l = loginVon(name); if (!adm.login) return ''; if (!l) return '';
+    const b = [];
+    if (gesperrt(l)) b.push('<span class="warn">🔒 Anmeldung gesperrt</span>');
+    else if (l.fehlversuche) b.push(`<span class="warn">⚠️ ${l.fehlversuche} falsche PIN${l.fehlversuche === 1 ? '' : 's'}</span>`);
+    b.push(l.email_bestaetigt && l.pin ? '<span>✉️ Name + PIN</span>' : l.email_wartet ? '<span class="warn">✉️ E-Mail nicht bestätigt</span>' : '<span title="Ohne bestätigte E-Mail hängt das Konto an diesem einen Handy">📱 nur auf einem Handy</span>');
+    if (l.zuletzt_angemeldet) b.push(`<span>zuletzt ${wd(l.zuletzt_angemeldet)}</span>`);
+    return b.join('');
+  }
+  function statusText(p) {
+    if (p.wertung === 'kampf') return `✓ gespielt – ${p.winner ? '🏆 ' + esc(p.winner === 'A' ? p.a : p.b) : 'unentschieden'}`;
+    if (p.wertung === 'kampflos') return `gewertet: ${esc(p.winner === 'A' ? p.a : p.b)} gewinnt kampflos`;
+    if (p.wertung === 'ausgefallen') return 'gewertet: ausgefallen';
+    const vorbei = new Date(p.frist) < new Date();
+    return `${duellText(p)} · ${vorbei ? '<b class="warn">Frist vorbei</b>' : 'bis ' + wd(p.frist) + ' Uhr'}${p.modus != null && MODI[p.modus] ? ` · ${MODI[p.modus].icon} ${MODI[p.modus].name}` : ''}`;
+  }
+  const wertenKnoepfe = (p) => `<button class="btn" data-act="werten" data-p="${p.id}" data-w="A">${esc(p.a)} gewinnt</button><button class="btn" data-act="werten" data-p="${p.id}" data-w="B">${esc(p.b)} gewinnt</button><button class="btn" data-act="werten" data-p="${p.id}" data-w="-">Ausgefallen</button>`;
+
+  // Was die Spielleitung jetzt tun sollte – das Dringendste zuerst
+  function zuTun() {
+    const s = U && U.saison, L = [];
+    if (!s) return L;
+    const jetzt = Date.now(), aktiv = U.teilnehmer.filter((t) => !t.ausgestiegen);
+    for (const p of U.paarungen.filter((q) => !q.wertung && q.streit))
+      L.push({ icon: '⚖️', titel: `${esc(p.a)} gegen ${esc(p.b)}: Ergebnis umstritten`, text: `${phaseText(p)} · Die beiden haben Verschiedenes gemeldet. Ansehen, dann werten – oder neu spielen lassen.`, p,
+        knoepfe: `${p.duell ? `<a class="btn" href="${zuschauLink(p.duell)}">👀 Ansehen</a>` : ''}${wertenKnoepfe(p)}<button class="btn" data-act="zeige" data-p="${p.id}">Mehr …</button>` });
+    for (const p of U.paarungen.filter((q) => !q.wertung && !q.streit && q.duell_status !== 'fertig' && new Date(q.frist) < jetzt))
+      L.push({ icon: '⏰', titel: `${esc(p.a)} gegen ${esc(p.b)}: Frist vorbei`, text: `${phaseText(p)} · ${duellText(p)}. Werten, Frist verlängern oder neu spielen lassen.`, p,
+        knoepfe: `${wertenKnoepfe(p)}<button class="btn" data-act="zeige" data-p="${p.id}">Frist / Neu …</button>` });
+    for (const t of aktiv.filter((x) => gesperrt(loginVon(x.name))))
+      L.push({ icon: '🔒', titel: `${esc(t.name)} kann sich nicht anmelden`, text: '5 falsche PINs in 15 Minuten – die Anmeldung ist gesperrt.', knoepfe: `<button class="btn" data-act="unlock" data-n="${esc(t.name)}">Sperre aufheben</button>` });
+    const bald = U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3);
+    if (bald.length) L.push({ icon: '📣', titel: `${bald.length} ${bald.length === 1 ? 'Kampf hat' : 'Kämpfe haben'} noch nicht angefangen`, text: bald.map((p) => `${esc(p.a)} – ${esc(p.b)} (bis ${wd(p.frist)} Uhr)`).join('<br>'),
+      knoepfe: `<button class="btn" data-act="erinnern-alle">📣 Erinnerung teilen</button>` });
+    if (s.status === 'regular' && !U.regular_offen)
+      L.push({ icon: '🏁', titel: 'Regular Season fertig', text: 'Alle Spiele sind gewertet – die Play-offs können starten.', knoepfe: '<button class="btn-main" data-act="playoffs">PLAY-OFFS STARTEN</button>' });
+    if (s.status === 'anmeldung' && !s.anpfiff)
+      L.push({ icon: '📅', titel: 'Noch kein Anpfiff', text: `${aktiv.length} angemeldet. Ohne Anpfiff startet die Saison nur per Knopf.`, knoepfe: '<button class="btn" data-act="tab" data-t="saison">Anpfiff festlegen …</button>' });
+    return L;
+  }
+
+  function gateHtml(fehlt) {
+    return `<div class="shead"><h1>SPIELLEITUNG</h1><a class="small" href="#start">← zur Übersicht</a></div>
+      <section class="card adm"><label class="field">Admin-PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" value=""></label>
+        <button class="btn-main" data-act="login">ENTSPERREN</button>
+        <span class="small muted">${fehlt ? esc(fehlt) : 'Die PIN bleibt bis zum Schließen des Tabs gespeichert.'}${Noerti.MOCK ? ' Testmodus: PIN 4711.' : ''}</span></section>`;
+  }
+
   async function renderAdmin() {
-    const pin = sessionStorage.getItem(PINK) || '';
+    const pin = sessionStorage.getItem(PINK);
+    if (!pin) { app.innerHTML = gateHtml(); return wireAdmin(); }
+    if (!adm.login) api.admin('players', pin).then((r) => { adm.login = r; if (view() === 'admin') renderAdmin(); })
+      .catch((e) => { if (/Falsche PIN|Zu viele/.test(errMsg(e))) { sessionStorage.removeItem(PINK); if (view() === 'admin') { app.innerHTML = gateHtml(errMsg(e)); wireAdmin(); } } });
     const s = U && U.saison;
-    const lokal = (d) => { const x = new Date(d), z = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}T${z(x.getHours())}:${z(x.getMinutes())}`; };
+    const todo = zuTun();
+    let tab = sessionStorage.getItem(ATAB) || (todo.length ? 'todo' : 'kaempfe');
+    if (!s) tab = 'saison';
+    const TABS = s ? [['todo', `Zu tun${todo.length ? ` (${todo.length})` : ''}`], ['kaempfe', 'Kämpfe'], ['spieler', 'Spieler'], ['saison', 'Saison']] : [['saison', 'Saison']];
+    const woche = s && s.status === 'regular' && s.wochen ? ` · Woche ${Math.min(s.woche_jetzt, s.wochen)} von ${s.wochen}` : '';
+    app.innerHTML = `<div class="shead"><h1>SPIELLEITUNG</h1>
+        <div class="meta">${s ? `<span class="stat">${STATUS[s.status]}</span><span>${esc(s.name)}${woche}</span>` : ''}<a class="small" href="#start">← zur Übersicht</a>
+          <button class="lock" data-act="sperren" title="PIN vergessen">🔒 Sperren</button></div>
+        <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-act="tab" data-t="${k}" aria-current="${k === tab}">${t}</button>`).join('')}</div></div>
+      ${({ todo: todoHtml, kaempfe: kaempfeHtml, spieler: spielerHtml, saison: saisonHtml })[tab](todo)}`;
+    wireAdmin();
+  }
+
+  function todoHtml(todo) {
+    if (!todo.length) return `<section class="card empty"><div class="big">✅</div><b>Alles im Griff</b><span class="small muted">Gerade gibt es nichts zu werten oder zu entsperren.</span>
+      <button class="btn" data-act="tab" data-t="kaempfe">Alle Kämpfe ansehen</button></section>`;
+    return todo.map((x) => `<section class="card adm todo"><div class="kopf"><span class="ico">${x.icon}</span><b>${x.titel}</b></div>
+      <span class="small muted">${x.text}</span><div class="knoepfe">${x.knoepfe}</div></section>`).join('');
+  }
+
+  function kaempfeHtml() {
+    const s = U.saison, alle = U.paarungen;
+    const wochen = [...new Set(alle.filter((p) => p.phase === 'regular').map((p) => p.woche))].sort((a, b) => a - b);
+    const po = alle.some((p) => p.phase !== 'regular');
+    let f = adm.filter || (s.status === 'playoffs' ? 'po' : 'offen');
+    const F = [['offen', 'Offen'], ...wochen.map((w) => [String(w), 'W' + w]), ...(po ? [['po', 'Play-offs']] : [])];
+    const liste = alle.filter((p) => f === 'offen' ? !p.wertung : f === 'po' ? p.phase !== 'regular' : p.phase === 'regular' && String(p.woche) === f)
+      .sort((a, b) => (!!a.wertung - !!b.wertung) || new Date(a.frist) - new Date(b.frist) || a.id - b.id);
+    const offene = liste.filter((p) => !p.wertung);
+    return `<div class="tabs">${F.map(([k, t]) => `<button data-act="filter" data-f="${k}" aria-current="${k === f}">${t}</button>`).join('')}</div>
+      ${offene.length ? `<button class="btn" data-act="erinnern-liste">📣 ${offene.length} offene ${offene.length === 1 ? 'Kampf' : 'Kämpfe'} in die Gruppe teilen</button>` : ''}
+      ${liste.length ? liste.map(kampfHtml).join('') : '<p class="small muted" style="text-align:center">Keine Kämpfe in dieser Auswahl.</p>'}
+      <span class="small muted">Tippe auf einen Kampf für alle Knöpfe: ansehen, erinnern, Frist ändern, werten, zurücksetzen.</span>`;
+  }
+  function kampfHtml(p) {
+    const offenP = !p.wertung, laeuft = p.duell && ['abstimmung', 'aufstellung', 'kampf'].includes(p.duell_status);
+    const fristWert = lokal(Math.max(new Date(p.frist).getTime(), Date.now() + 86400e3));
+    return `<details class="kampf" data-pid="${p.id}" ${adm.auf === p.id ? 'open' : ''}><summary><span class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</span>
+        <span class="small muted">${phaseText(p)} · ${statusText(p)}</span></summary>
+      <div class="body">
+        ${laeuft ? `<div class="live small" data-live="${esc(p.duell)}">Stand wird geladen …</div>` : ''}
+        <div class="knoepfe">${p.duell && ['kampf', 'fertig'].includes(p.duell_status) ? `<a class="btn" href="${zuschauLink(p.duell)}">👀 Ansehen</a>` : ''}
+          ${offenP ? `<button class="btn" data-act="erinnern" data-p="${p.id}">📣 Erinnern</button>` : ''}</div>
+        ${offenP ? `<b class="small">Frist ändern</b><div class="copy"><input type="datetime-local" data-fi="${p.id}" data-std="${fristWert}" value="${fristWert}"><button class="btn" data-act="frist" data-p="${p.id}">Speichern</button></div>
+          <span class="small muted">${p.duell ? `Der Kampf läuft einfach weiter${p.modus === 1 ? ' – bei Asynchron verschiebt sich das Spieltagsende mit' : ''}.` : 'Die beiden haben dann bis dahin Zeit.'}</span>` : ''}
+        ${p.wertung !== 'kampf' ? `<b class="small">${p.wertung ? 'Wertung ändern' : 'Werten'}</b><div class="knoepfe">${wertenKnoepfe(p)}</div>
+          ${laeuft ? '<span class="small muted">Werten beendet den laufenden Kampf.</span>' : ''}` : ''}
+        ${p.duell || p.wertung ? `<b class="small">Neu spielen lassen</b><button class="btn" data-act="reset" data-p="${p.id}">↺ Kampf zurücksetzen</button>
+          <span class="small muted">Duell, Züge, Chat und Wertung fallen weg, XP und Frische gehen zurück (erreichte Level bleiben). Neue Frist: mindestens übermorgen 22 Uhr${offenP ? ' – oder das Datum oben, wenn du es änderst' : ''}.</span>` : ''}
+      </div></details>`;
+  }
+  async function liveLaden(el) {
+    try {
+      const z = await api.ligaZuschauen(el.dataset.live), n = z.namen;
+      const wer = (k, ja, nein) => `${esc(n[k])} ${z[ja][k] ? '✓ ' + nein[0] : '… ' + nein[1]}`;
+      el.innerHTML = z.status === 'abstimmung' ? '🗳️ Modus-Abstimmung läuft'
+        : z.status === 'aufstellung' ? `🧩 Aufstellung: ${wer('A', 'aufgestellt', ['fertig', 'stellt noch auf'])} · ${wer('B', 'aufgestellt', ['fertig', 'stellt noch auf'])}`
+        : z.status === 'kampf' ? `⚔️ Runde ${z.runde}: ${wer('A', 'gewaehlt', ['hat gewählt', 'wählt noch'])} · ${wer('B', 'gewaehlt', ['hat gewählt', 'wählt noch'])}
+            ${z.frist ? `<br>⏱ Zugzeit bis ${wd(z.frist)} Uhr` : z.zuglimit_ab ? `<br>🔁 Zugzeit erst ab ${wd(z.zuglimit_ab)} Uhr` : ''}`
+        : 'Kampf vorbei.';
+    } catch (e) { el.textContent = missingSql(e) ? 'Stand braucht SQL-Nachtrag 019.' : errMsg(e); }
+  }
+
+  function spielerHtml() {
+    const s = U.saison, aktiv = U.teilnehmer.filter((t) => !t.ausgestiegen), raus = U.teilnehmer.filter((t) => t.ausgestiegen);
+    const werkstatt = `../editor/${Noerti.MOCK ? '?mock=1' : ''}#spieler`;
+    return `<section class="card adm"><h2>${aktiv.length} Spieler</h2>
+        ${adm.login ? '' : '<span class="small muted">Login-Zustand wird geladen …</span>'}
+        ${aktiv.map((t) => { const l = loginVon(t.name);
+          return `<div class="sp"><div class="kopf">${t.gruppe ? `<span class="gchip ${t.gruppe}">${t.gruppe}</span>` : ''}<b>${esc(t.name)}</b>
+              <span class="small muted">${t.figuren} Nörti${t.figuren === 1 ? '' : 's'}${t.figuren < s.team_groesse ? ' – spielt kleiner' : ''}</span></div>
+            <div class="sub small">${loginBadges(t.name)}</div>
+            <div class="knoepfe">${gesperrt(l) ? `<button class="btn" data-act="unlock" data-n="${esc(t.name)}">Sperre aufheben</button>` : ''}
+              ${s.status !== 'fertig' ? `<button class="btn ghost" data-act="raus" data-n="${esc(t.name)}">Austragen</button>` : ''}</div></div>`; }).join('')}
+        ${raus.length ? `<span class="small muted">Ausgestiegen: ${raus.map((t) => esc(t.name)).join(', ')}</span>` : ''}
+        <a class="btn" href="${werkstatt}">Login-Hilfe in der Werkstatt (PIN setzen, umbenennen, Konten zusammenlegen) →</a></section>
+      ${['anmeldung', 'regular'].includes(s.status) ? `<section class="card adm"><h2>Spieler eintragen</h2>
+        <input id="rein" list="reinliste" placeholder="Spielername" autocomplete="off" style="padding:10px;border:2px solid var(--ink);border-radius:10px"><datalist id="reinliste"></datalist>
+        <button class="btn" data-act="rein">Eintragen</button>
+        <span class="small muted">${s.status === 'anmeldung' ? 'Für alle, die es nicht über den Einladungslink schaffen. Der Spieler braucht schon einen Namen in seiner Sammlung.'
+          : 'Nach dem Anpfiff nur, solange noch kein Kampf begonnen hat: Gruppen und Spielplan werden neu ausgelost, alle sehen die Eröffnung noch einmal.'}</span></section>` : ''}`;
+  }
+
+  function saisonHtml() {
+    const s = U && U.saison;
     const naechsterSonntag = (() => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(20, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 7); return lokal(d); })();
     const link = s ? `${location.origin}${location.pathname}?einladung=${s.code}${Noerti.MOCK ? '&mock=1' : ''}` : '';
-    const ueberfaellig = s ? U.paarungen.filter((p) => !p.wertung && (p.streit || new Date(p.frist) < new Date())) : [];
-    app.innerHTML = `<div class="shead"><h1>SPIELLEITUNG</h1><a class="small" href="#start">← zur Übersicht</a></div>
-      <label class="field">Admin-PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" value="${esc(pin)}"></label>
-      ${s ? `<section class="card adm"><h2>${esc(s.name)} <span class="stat">${STATUS[s.status]}</span></h2>
-        ${s.status === 'anmeldung' ? `<b>Einladungslink</b><div class="copy"><input readonly value="${esc(link)}"><button class="btn" id="copy">Teilen</button></div>
-          <span class="small muted">${U.teilnehmer.filter((t) => !t.ausgestiegen).length} angemeldet: ${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name) + (t.gruppe ? ` (${t.gruppe})` : '')).join(', ') || '–'}</span>
+    const aktiv = s ? U.teilnehmer.filter((t) => !t.ausgestiegen) : [];
+    const gespielt = s ? U.paarungen.filter((p) => p.phase === 'regular' && p.wertung).length : 0, gesamt = gespielt + ((s && U.regular_offen) || 0);
+    const neu = `<label class="field">Name<input id="nname" value="Saison ${((U && U.saisons) || []).length + 1}" maxlength="40"></label>
+        <label class="field">Anpfiff (Anmeldung bis dahin offen)<input id="nanpfiff" type="datetime-local" value="${naechsterSonntag}"></label>
+        <label class="field">Teamgröße<select id="nteam"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select></label>
+        <button class="btn-main" data-act="neu">SAISON ANLEGEN</button>`;
+    return `${s ? `<section class="card adm"><h2>${esc(s.name)} <span class="stat">${STATUS[s.status]}</span></h2>
+        ${s.status === 'anmeldung' ? `<b>Einladungslink</b><div class="copy"><input readonly value="${esc(link)}"><button class="btn" data-act="copy">Teilen</button></div>
+          <span class="small muted">${aktiv.length} angemeldet: ${aktiv.map((t) => esc(t.name)).join(', ') || '–'}</span>
           <label class="field">Anpfiff<input id="apf" type="datetime-local" value="${s.anpfiff ? lokal(s.anpfiff) : ''}"></label>
           <button class="btn" data-act="anpfiff">${s.anpfiff ? 'Anpfiff ändern' : 'Anpfiff festlegen'}</button>
           <span class="small muted">${s.anpfiff ? `Zum Anpfiff (${anpfiffText(s)}) startet die Saison von selbst: Gruppen am Glücksrad, Spieltag 1 sofort sichtbar, läuft bis ${day(new Date(new Date(s.start).getTime() + 6 * 86400000))} 22 Uhr.` : 'Ohne Anpfiff startet die Saison erst mit dem Knopf.'}</span>
-          <div class="row2"><button class="btn" data-act="gruppen">Gruppen auslosen</button><button class="btn" data-act="starten">Sofort starten</button></div>
-          <span class="small muted">Nur im Notfall: „Sofort starten“ legt Gruppen (falls noch nicht gelost) und den ganzen Spielplan jetzt an.</span>` : ''}
-        ${s.status === 'regular' ? `<span class="small">Noch ${U.regular_offen} Paarungen offen.</span><button class="btn-main" data-act="playoffs">PLAY-OFFS STARTEN</button>
-          <span class="small muted">Erst wenn alle Spiele gewertet sind. Überfällige unten werten.</span>` : ''}
-        ${ueberfaellig.length ? `<b>Bitte werten (Frist vorbei oder umstritten)</b>${ueberfaellig.map((p) => `<div class="match"><div class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</div><div class="res small">${p.streit ? '⚖️ umstritten · ' : p.duell_status === 'kampf' ? 'läuft noch · ' : ''}${p.phase === 'regular' ? 'Woche ' + p.woche : PHASE[p.phase]}</div>
-          <div class="sub" style="gap:6px"><button class="btn" data-w="${p.id}:A">${esc(p.a)} gewinnt</button><button class="btn" data-w="${p.id}:B">${esc(p.b)} gewinnt</button><button class="btn" data-w="${p.id}:-">Ausgefallen</button></div></div>`).join('')}` : ''}
-        ${['anmeldung', 'regular'].includes(s.status) ? `<details ${s.status === 'anmeldung' ? 'open' : ''}><summary class="small"><b>Spieler eintragen …</b></summary><div class="actions" style="gap:6px;margin-top:8px">
-          <input id="rein" list="reinliste" placeholder="Spielername" autocomplete="off" style="padding:10px;border:2px solid var(--ink);border-radius:10px"><datalist id="reinliste"></datalist>
-          <button class="btn" data-act="rein">Eintragen</button>
-          <span class="small muted">${s.status === 'anmeldung' ? 'Für alle, die es nicht rechtzeitig über den Einladungslink schaffen. Der Spieler braucht schon einen Namen in seiner Sammlung.'
-            : 'Nach dem Anpfiff geht das nur, solange noch kein Kampf begonnen hat: Gruppen und Spielplan werden dann neu ausgelost und alle sehen die Eröffnung noch einmal.'}</span></div></details>` : ''}
-        ${U.teilnehmer.some((t) => !t.ausgestiegen && t.figuren < s.team_groesse) ? `<span class="small muted">👤 Nur ${s.team_groesse > 2 ? 'wenige' : 'einen'} Nörti: ${U.teilnehmer.filter((t) => !t.ausgestiegen && t.figuren < s.team_groesse).map((t) => `${esc(t.name)} (${t.figuren})`).join(', ')} – deren Duelle werden kleiner gespielt.</span>` : ''}
-        ${s.status !== 'fertig' ? `<details><summary class="small">Spieler steigt aus …</summary><div class="actions" style="gap:6px;margin-top:8px"><select id="raus">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => `<option>${esc(t.name)}</option>`).join('')}</select>
-          <button class="btn" data-act="raus">Austragen</button><span class="small muted">Offene Spiele werden gestrichen, seine Ergebnisse zählen in der Tabelle nicht mehr.</span></div></details>` : ''}
+          <details><summary class="small">Notfall-Knöpfe …</summary><div class="actions" style="gap:6px;margin-top:8px"><div class="row2"><button class="btn" data-act="gruppen">Gruppen auslosen</button><button class="btn" data-act="starten">Sofort starten</button></div>
+          <span class="small muted">„Sofort starten“ legt Gruppen (falls noch nicht gelost) und den ganzen Spielplan jetzt an.</span></div></details>` : ''}
+        ${s.status === 'regular' ? `<div class="bar" aria-label="Fortschritt"><i style="width:${gesamt ? Math.round(gespielt / gesamt * 100) : 0}%"></i></div>
+          <span class="small">${gespielt} von ${gesamt} Spielen gewertet${U.regular_offen ? ` – noch ${U.regular_offen} offen` : ''}.</span>
+          <button class="btn-main" data-act="playoffs" ${U.regular_offen ? 'disabled' : ''}>PLAY-OFFS STARTEN</button>
+          ${U.regular_offen ? '<span class="small muted">Geht erst, wenn alle Spiele gewertet sind – Überfälliges steht unter „Zu tun“.</span>' : ''}` : ''}
+        ${s.status === 'playoffs' ? '<span class="small">Die Play-offs laufen. Nach dem Finale ist die Saison von selbst beendet.</span>' : ''}
+        ${s.status === 'fertig' ? `<span class="small">Saison beendet${s.meister ? ` – 👑 Meister: <b>${esc(s.meister)}</b>` : ''}.</span>` : ''}
       </section>` : ''}
-      <section class="card adm"><h2>Neue Saison</h2>
-        <label class="field">Name<input id="nname" value="Saison ${((U && U.saisons) || []).length + 1}" maxlength="40"></label>
-        <label class="field">Anpfiff (Anmeldung bis dahin offen)<input id="nanpfiff" type="datetime-local" value="${naechsterSonntag}"></label>
-        <label class="field">Teamgröße<select id="nteam"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select></label>
-        <button class="btn-main" data-act="neu">SAISON ANLEGEN</button></section>`;
-    const P = () => { const v = app.querySelector('#pin').value.trim(); sessionStorage.setItem(PINK, v); if (!v) throw new Error('Bitte die Admin-PIN eingeben'); return v; };
+      ${s && s.status !== 'fertig' ? `<details class="card adm"><summary><b>Neue Saison anlegen …</b></summary><div class="actions" style="gap:10px;margin-top:10px">${neu}</div></details>`
+        : `<section class="card adm"><h2>Neue Saison</h2>${neu}</section>`}`;
+  }
+
+  function wireAdmin() {
+    const s = U && U.saison;
+    const P = () => { const v = sessionStorage.getItem(PINK); if (!v) throw new Error('Bitte die Admin-PIN eingeben'); return v; };
+    const paar = (id) => U.paarungen.find((p) => p.id === +id);
     const run = async (btn, fn, msg) => {
       btn.disabled = true;
       try { await fn(P()); if (msg) toast(msg); await laden(sid); renderAdmin(); }
-      catch (e) { btn.disabled = false; toast(missingSql(e) ? 'SQL-Nachträge 009–012 fehlen noch in Supabase' : errMsg(e), 'err'); }
+      catch (e) {
+        btn.disabled = false;
+        if (/Falsche PIN/.test(errMsg(e))) { sessionStorage.removeItem(PINK); adm.login = null; toast('Falsche PIN', 'err'); return renderAdmin(); }
+        toast(missingSql(e) ? 'SQL-Nachträge fehlen noch in Supabase (Zurücksetzen: 019, Frist ändern: 020)' : errMsg(e), 'err');
+      }
     };
-    const cp = app.querySelector('#copy'); if (cp) cp.onclick = async () => {
-      try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {}
-    };
-    app.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => {
-      const a = b.dataset.act;
-      if (a === 'gruppen') run(b, (pin) => api.ligaGruppen(s.id, pin), 'Gruppen ausgelost');
-      if (a === 'starten') { if (confirm(`${s.name} jetzt starten? Danach kann sich niemand mehr anmelden.`)) run(b, (pin) => api.ligaStarten(s.id, pin), 'Saison gestartet'); }
-      if (a === 'playoffs') run(b, (pin) => api.ligaPlayoffs(s.id, pin), 'Play-offs gestartet');
-      if (a === 'rein') { const n = app.querySelector('#rein').value.trim(); if (!n) { toast('Bitte einen Namen eingeben', 'err'); return; }
-        if (s.status === 'regular' && !confirm(`${n} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
-        run(b, async (pin) => { const r = await api.ligaRein(s.id, n, pin); toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : ''}`); }); }
-      if (a === 'raus') { const n = app.querySelector('#raus').value; if (confirm(`${n} aus der Saison austragen?`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); }
-      if (a === 'anpfiff') { const v = app.querySelector('#apf').value; if (!v) { toast('Bitte Datum und Uhrzeit wählen', 'err'); return; }
-        run(b, (pin) => api.ligaAnpfiffSetzen(s.id, new Date(v).toISOString(), pin), 'Anpfiff gespeichert'); }
-      if (a === 'neu') run(b, async (pin) => {
+    app.querySelectorAll('details.kampf').forEach((d) => d.addEventListener('toggle', () => {
+      if (d.open) { adm.auf = +d.dataset.pid; const l = d.querySelector('[data-live]'); if (l) liveLaden(l); } else if (adm.auf === +d.dataset.pid) adm.auf = null;
+    }));
+    const offenDetails = app.querySelector('details.kampf[open] [data-live]'); if (offenDetails) liveLaden(offenDetails);
+    app.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+      const a = b.dataset.act, p = b.dataset.p ? paar(b.dataset.p) : null, n = b.dataset.n;
+      if (a === 'login') {
+        const v = app.querySelector('#pin').value.trim(); if (!v) return toast('Bitte die Admin-PIN eingeben', 'err');
+        b.disabled = true;
+        try { adm.login = await api.admin('players', v); }
+        catch (e) { if (!missingSql(e)) { b.disabled = false; return toast(errMsg(e), 'err'); } adm.login = null; }   // ohne Nachtrag 014: PIN erst beim ersten Knopf prüfen
+        sessionStorage.setItem(PINK, v); return renderAdmin();
+      }
+      if (a === 'sperren') { sessionStorage.removeItem(PINK); adm.login = null; return renderAdmin(); }
+      if (a === 'tab') { sessionStorage.setItem(ATAB, b.dataset.t); return renderAdmin(); }
+      if (a === 'filter') { adm.filter = b.dataset.f; return renderAdmin(); }
+      if (a === 'zeige') { sessionStorage.setItem(ATAB, 'kaempfe'); adm.filter = p.phase === 'regular' ? String(p.woche) : 'po'; adm.auf = p.id; renderAdmin();
+        const d = app.querySelector(`details[data-pid="${p.id}"]`); if (d) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (a === 'werten') { const w = b.dataset.w;
+        const was = w === '-' ? 'als ausgefallen werten' : `${w === 'A' ? p.a : p.b} gewinnen lassen`;
+        if (!confirm(`${p.a} gegen ${p.b}: ${was}?${p.duell_status === 'kampf' ? ' Der laufende Kampf wird dabei beendet.' : ''}`)) return;
+        return run(b, (pin) => api.ligaWerten(p.id, w === '-' ? null : w, pin), 'Gewertet'); }
+      if (a === 'frist') { const v = app.querySelector(`[data-fi="${p.id}"]`).value; if (!v) return toast('Bitte Datum und Uhrzeit wählen', 'err');
+        return run(b, (pin) => api.ligaFristSetzen(p.id, new Date(v).toISOString(), pin), `Neue Frist: ${wd(new Date(v))} Uhr`); }
+      if (a === 'reset') { const fi = app.querySelector(`[data-fi="${p.id}"]`), f = fi && fi.value && fi.value !== fi.dataset.std && new Date(fi.value) > new Date() ? new Date(fi.value).toISOString() : null;
+        if (!confirm(`Kampf ${p.a} gegen ${p.b} zurücksetzen? Ergebnis, XP und Züge dieses Kampfs gehen verloren.`)) return;
+        return run(b, async (pin) => { const r = await api.ligaZuruecksetzen(p.id, pin, f);
+          toast(`✓ Zurückgesetzt – neu spielen bis ${wd(r.frist)} Uhr${r.xp_zurueck ? ` (XP von ${r.xp_zurueck} Nörtis zurück)` : ''}`); }); }
+      if (a === 'erinnern') return teilen(`🏆 Nörti-Liga: ${p.a} gegen ${p.b} – bitte bis ${wd(p.frist)} Uhr spielen! ${ligaLink()}`);
+      if (a === 'erinnern-alle' || a === 'erinnern-liste') {
+        const jetzt = Date.now(), xs = a === 'erinnern-alle' ? U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3)
+          : [...app.querySelectorAll('details.kampf')].map((d) => paar(d.dataset.pid)).filter((q) => q && !q.wertung);
+        return teilen(`🏆 Nörti-Liga – noch offen:\n${xs.map((q) => `• ${q.a} gegen ${q.b} (bis ${wd(q.frist)} Uhr)`).join('\n')}\n${ligaLink()}`); }
+      if (a === 'unlock') return run(b, async (pin) => { await api.admin('unlock', pin, { p_name: n }); adm.login = await api.admin('players', pin); }, `${n} kann sich wieder anmelden`);
+      if (a === 'raus') { if (confirm(`${n} aus der Saison austragen? Offene Spiele werden gestrichen, seine Ergebnisse zählen nicht mehr.`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); return; }
+      if (a === 'rein') { const v = app.querySelector('#rein').value.trim(); if (!v) return toast('Bitte einen Namen eingeben', 'err');
+        if (s.status === 'regular' && !confirm(`${v} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
+        return run(b, async (pin) => { const r = await api.ligaRein(s.id, v, pin); toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : ''}`); }); }
+      if (a === 'copy') { const link = app.querySelector('.copy input').value;
+        try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {} return; }
+      if (a === 'gruppen') return run(b, (pin) => api.ligaGruppen(s.id, pin), 'Gruppen ausgelost');
+      if (a === 'starten') { if (confirm(`${s.name} jetzt starten? Danach kann sich niemand mehr anmelden.`)) run(b, (pin) => api.ligaStarten(s.id, pin), 'Saison gestartet'); return; }
+      if (a === 'playoffs') return run(b, (pin) => api.ligaPlayoffs(s.id, pin), 'Play-offs gestartet');
+      if (a === 'anpfiff') { const v = app.querySelector('#apf').value; if (!v) return toast('Bitte Datum und Uhrzeit wählen', 'err');
+        return run(b, (pin) => api.ligaAnpfiffSetzen(s.id, new Date(v).toISOString(), pin), 'Anpfiff gespeichert'); }
+      if (a === 'neu') return run(b, async (pin) => {
         const v = app.querySelector('#nanpfiff').value; if (!v) throw new Error('Bitte den Anpfiff wählen');
         const x = await api.ligaSaisonAnpfiff({ name: app.querySelector('#nname').value.trim(), anpfiff: new Date(v).toISOString(), team: +app.querySelector('#nteam').value }, pin);
-        sid = x.id;
+        sid = x.id; sessionStorage.setItem(ATAB, 'saison');
       }, 'Saison angelegt');
     });
     const dl = app.querySelector('#reinliste');
     if (dl && api.findPlayers) api.findPlayers('', 30).then((xs) => { const dabei = new Set(U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => t.name));
       dl.innerHTML = (xs || []).filter((x) => !dabei.has(x.name)).map((x) => `<option value="${esc(x.name)}">${x.figuren} Nörti${x.figuren === 1 ? '' : 's'}</option>`).join(''); }).catch(() => {});
-    app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => {
-      const [pid, w] = b.dataset.w.split(':');
-      run(b, (pin) => api.ligaWerten(+pid, w === '-' ? null : w, pin), 'Gewertet');
-    });
   }
 
   // ---------- Router ----------
@@ -506,13 +721,7 @@
 
   try { me = await api.me(); } catch {}
   try { types = await Noerti.types(); } catch {}
-  if (!me || !me.name) {
-    const code = new URLSearchParams(location.search).get('einladung');
-    if (code) return renderEinladung(code);
-    app.innerHTML = `<div class="card empty"><div class="big">🏆</div><h2>Nörti Liga</h2><p style="margin:0">Für die Liga brauchst du einen Spielernamen. Melde dich in deiner Sammlung an – danach geht's hier weiter.</p>
-      <a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a></div>`;
-    return;
-  }
+  // Ohne Spielernamen geht es als Gast weiter: Tabelle, Spielplan und Zuschauen gehen ohne Konto
   const code = new URLSearchParams(location.search).get('einladung');
   if (code) return renderEinladung(code);
   route();

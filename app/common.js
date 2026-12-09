@@ -192,6 +192,10 @@
       ligaModus: (d, m) => rpc('liga_modus', { p_duell: d, p_modus: m }),
       ligaAufstellung: (d, ids) => rpc('liga_aufstellung', { p_duell: d, p_ids: ids }),
       ligaZug: (d, runde, wahl) => rpc('liga_zug', { p_duell: d, p_runde: runde, p_wahl: wahl }),
+      // Zuschauen und Zurücksetzen (Nachtrag 019)
+      ligaZuschauen: (d) => rpc('liga_zuschauen', { p_duell: d }),
+      ligaZuruecksetzen: (p, pin, frist) => rpc('liga_duell_zuruecksetzen', { p_paarung: p, p_pin: pin, p_frist: frist || null }),
+      ligaFristSetzen: (p, frist, pin) => rpc('liga_frist_setzen', { p_paarung: p, p_frist: frist, p_pin: pin }),   // Nachtrag 020
       // Chat im Duell (Nachtrag 015)
       ligaChat: (d, nach) => rpc('liga_chat', { p_duell: d, p_nach: nach || 0 }),
       ligaChatSenden: (d, text) => rpc('liga_chat_senden', { p_duell: d, p_text: text }),
@@ -306,7 +310,7 @@
     function uebersicht(s, sid) {
       const x = s.liga.saisons.find((y) => y.id === sid) || s.liga.saisons[s.liga.saisons.length - 1];
       if (!x) return { saison: null, admin: true };
-      anpfiffPruefen(s, x);
+      anpfiffPruefen(s, x); zuschauDuell(s);
       const T = s.liga.teilnehmer[x.id] || [], now = Date.now(), ichT = T.find((t) => t.k === 'me');
       return { saison: saisonJson(s, x), saisons: s.liga.saisons.map(({ id, name, status }) => ({ id, name, status })).reverse(), admin: true,
         ich: { name: nameOf(s, 'me'), dabei: T.some((t) => t.k === 'me' && !t.ausgestiegen), gruppe: (ichT || {}).gruppe || null, eroeffnung_gesehen: ichT ? !!ichT.gesehen : null },
@@ -327,6 +331,14 @@
       const n = Math.max(1, Math.min(saisonN(s, d), figZahl(s, 'me'), figZahl(s, d.gegner))); if (d.status === 'aufstellung') d.n = n; return n; };
     const teamJson = (s, k, n) => Object.values(s.figures).filter((f) => f.owner === k).sort((a, b) => b.level - a.level || b.xp - a.xp).slice(0, n);
     const figJson = (s, f) => ({ public_id: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {}, nickname: f.nickname, starter: !!(f.owner && (s.starter || {})[f.owner] === f.serial) });
+    // Zugfrist wie _liga_zugfrist (Nachtrag 019): live 90 s; asynchron ohne, erst 24 h vor Spieltagsende 3 h pro Zug
+    const ZUGLIMIT = 24 * 3600000;
+    function zugfrist(d) {
+      if (d.status !== 'kampf' || d.modus == null || d.modus === 2) return null;
+      if (d.modus === 0) return d.runde_seit + 90000;
+      if (!d.ende_tag) return d.runde_seit + 1800000;
+      const f = Math.max(d.runde_seit, d.ende_tag - ZUGLIMIT) + 3 * 3600000; return f > d.ende_tag ? null : f;
+    }
     function gegnerSpielt(s, d) {    // Testmodus: der Gegner stimmt ab, stellt auf und wählt nach kurzer Bedenkzeit
       const opp = d.side === 'A' ? 'B' : 'A', now = Date.now();
       if (d.status === 'abstimmung' && d['modus_' + opp] == null && now - d.created > 1500) d['modus_' + opp] = 0;
@@ -335,24 +347,42 @@
       if (d.status === 'aufstellung' && d.team_A && d.team_B) {
         d.frische = {}; d.snap = {};    // Schnappschuss wie in der Datenbank: Level/Wahlen beim Aufstellen, nicht die von nach dem Kampf
         for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial]; const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
-        d.status = 'kampf'; d.runde_seit = now; d.ende_tag = d.modus === 2 ? (at(now, 0, 23, 59) - now < 6 * 3600000 ? at(now, 1, 23, 59) : at(now, 0, 23, 59)) : null;
+        d.status = 'kampf'; d.runde_seit = now;
+        d.ende_tag = d.modus === 2 ? (at(now, 0, 23, 59) - now < 6 * 3600000 ? at(now, 1, 23, 59) : at(now, 0, 23, 59)) : d.modus === 1 ? s.liga.paarungen.find((x) => x.id === d.paarung).frist : null;
       }
-      // Zugfrist verpasst (live 90 s, nacheinander 30 min): fehlende Wahl = Frist, die Engine verteidigt dann
-      const fristS = d.modus === 0 ? 90 : 1800;
-      for (let k = 0; k < 12 && d.status === 'kampf' && d.modus !== 2 && now > d.runde_seit + fristS * 1000; k++) {
+      // Zugfrist verpasst (live 90 s, asynchron 3 h erst am letzten Tag): fehlende Wahl = Frist, die Engine verteidigt dann
+      for (let k = 0, f = zugfrist(d); k < 12 && f && now > f; k++, f = zugfrist(d)) {
         const z = (d.zuege[fertige(d)] ||= {}); for (const x of ['A', 'B']) if (!z[x]) z[x] = { typ: 'frist' };
-        d.runde_seit += fristS * 1000;
+        d.runde_seit = f;
       }
-      if (d.status === 'kampf') {
+      if (d.status === 'kampf' && !(d.ende_tag && now > d.ende_tag)) {   // nach dem Tagesende zieht niemand mehr
         const cur = d.zuege[fertige(d)];
         if (cur && cur[d.side] && !cur[opp] && now - cur.at > 1800) { cur[opp] = { typ: 'aktion', i: Math.floor(Math.random() * 5) }; d.runde_seit = now; }
+      }
+    }
+    // Testmodus: ein Kampf zweier anderer Spieler, der von selbst weiterläuft (alle paar Sekunden eine Wahl)
+    function zuschauDuell(s) {
+      if (Object.values(s.liga.duelle).some((d) => d.zuschau)) return;
+      const now = Date.now(), p = s.liga.paarungen.find((x) => x.phase === 'regular' && x.a !== 'me' && x.b !== 'me' && !x.wertung && !x.duell && x.sichtbar_ab <= now && x.frist > now);
+      if (!p) return;
+      const id = 'mock-zu-' + p.id, d = { id, paarung: p.id, zuschau: true, n: 2, seed: Math.floor(Math.random() * 2147483647), side: 'A', gegner: p.b,
+        game_version: (s.game || []).length ? s.game[s.game.length - 1].version : 0, status: 'kampf', modus: 0, created: now, runde_seit: now, ende_tag: null, zuege: [] };
+      d.team_A = teamJson(s, p.a, 2).map((f) => f.serial); d.team_B = teamJson(s, p.b, 2).map((f) => f.serial);
+      if (d.team_A.length < 2 || d.team_B.length < 2) return;
+      d.snap = {}; d.frische = {}; for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); d.frische[serial] = 100; }
+      s.liga.duelle[id] = d; p.duell = id; save(s);
+    }
+    function zuschauTakt(s, d) {
+      for (let k = 0; k < 40 && d.status === 'kampf' && fertige(d) < 30 && Date.now() - d.runde_seit > 4000; k++) {
+        const cur = (d.zuege[fertige(d)] ||= {}), x = !cur.A && !cur.B ? (Math.random() < 0.5 ? 'A' : 'B') : !cur.A ? 'A' : 'B';
+        cur[x] = { typ: 'aktion', i: Math.floor(Math.random() * 5) }; cur.at = d.runde_seit + 4000; d.runde_seit += 4000;
       }
     }
     function stand(s, d) {
       gegnerSpielt(s, d);
       const opp = d.side === 'A' ? 'B' : 'A', p = s.liga.paarungen.find((x) => x.id === d.paarung), n = fertige(d), cur = d.zuege[n] || {};
       const team = (side) => (d['team_' + side] || null) && d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined }));
-      const fristS = d.modus === 0 ? 90 : 1800;
+      const zf = zugfrist(d);
       return { id: d.id, paarung: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, side: d.side, namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) },
         status: d.status, seed: null, game_version: d.game_version, team_groesse: teamN(s, d), team_saison: saisonN(s, d),
         nur_einer: teamN(s, d) < saisonN(s, d) ? ['me', d.gegner].filter((k) => figZahl(s, k) < saisonN(s, d)).map((k) => nameOf(s, k)) : null, modus: d.modus ?? null,
@@ -361,11 +391,19 @@
         auswahl: ['abstimmung', 'aufstellung'].includes(d.status) ? Object.values(s.figures).filter((f) => f.owner === 'me').sort((a, b) => b.level - a.level)
           .map((f) => ({ ...figJson(s, f), images: f.images, updated_at: f.updated_at || 'x', frische: frischeOf(f) })) : null,
         zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
-        frist: d.status === 'kampf' && d.modus !== 2 ? iso(d.runde_seit + fristS * 1000) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
+        frist: zf ? iso(zf) : null, zuglimit_ab: d.modus === 1 && d.ende_tag ? iso(d.ende_tag - ZUGLIMIT) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
         zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 }, paarung_frist: iso(p.frist),
         winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, ergebnis: d.ergebnis || null, jetzt: iso(Date.now()) };
     }
-    const duell = (s, id) => s.liga.duelle[id] || fail('Duell nicht gefunden');
+    const duell = (s, id) => { const d = s.liga.duelle[id] || fail('Duell nicht gefunden'); if (d.zuschau) fail('Nur die beiden Spieler dieses Duells'); return d; };
+    async function ende(id, x) {
+      const s = L(), d = duell(s, id); if (d.status === 'fertig') return d.ergebnis;
+      const r = await M().reportMatch2({ id, a: d.team_A.map((serial) => ({ s: serial })), b: d.team_B.map((serial) => ({ s: serial })), winner: x.winner, rounds: x.rounds,
+        spieler: { A: nameOf(s, d.side === 'A' ? 'me' : d.gegner), B: nameOf(s, d.side === 'B' ? 'me' : d.gegner) } });
+      const s2 = load(); const d2 = s2.liga.duelle[id], p = s2.liga.paarungen.find((y) => y.id === d2.paarung);
+      Object.assign(d2, { status: 'fertig', winner: x.winner, reason: x.reason, rounds: x.rounds, ergebnis: r });
+      Object.assign(p, { winner: x.winner, wertung: 'kampf', lp_a: x.lpA, lp_b: x.lpB, gespielt_at: Date.now() }); serieCheck(s2, p); save(s2); return r;
+    }
     const pin = (p) => { if (!p) fail('Falsche PIN'); };
     function serieCheck(s, p) {
       if (p.phase === 'regular') return;
@@ -394,15 +432,20 @@
             game_version: (s.game || []).length ? s.game[s.game.length - 1].version : 0, status: 'abstimmung', created: Date.now(), zuege: [] };
           p.duell = id; save(s); }
         return p.duell; },
-      async ligaStand(id) { const s = L(), d = duell(s, id), r = stand(s, d); save(s); return r; },
-      async ligaModus(id, m) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'abstimmung') fail('Die Abstimmung ist schon vorbei');
+      async ligaStand(id) { const s = L(), d = duell(s, id), r = stand(s, d); save(s);
+        // Tages-/Spieltagsende (Nachträge 018/019): hat nur einer gewählt und wartet schon 30 min vor dem Ende, verliert der andere
+        const cur = d.zuege[fertige(d)] || {};
+        if (d.status === 'kampf' && [1, 2].includes(d.modus) && d.ende_tag && Date.now() > d.ende_tag && !cur.A !== !cur.B && (cur.at || 0) <= d.ende_tag - 30 * 60000) {
+          await ende(id, { winner: cur.A ? 'A' : 'B', rounds: Math.max(1, fertige(d)), reason: 'nicht_gezogen', lpA: null, lpB: null }); const s2 = L(); return stand(s2, duell(s2, id)); }
+        return r; },
+      async ligaModus(id, m) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'abstimmung') fail('Die Abstimmung ist schon vorbei'); if (![0, 1].includes(m)) fail('Ungültiger Modus');
         d['modus_' + d.side] = m; d.created = Math.min(d.created, Date.now() - 1000); const r = stand(s, d); save(s); return r; },
       async ligaAufstellung(id, ids) { await wait(); const s = L(), d = duell(s, id); if (d.status !== 'aufstellung') fail('Gerade ist keine Aufstellung dran');
         const n = teamN(s, d); if (ids.length !== n || new Set(ids).size !== n) fail(`Bitte genau ${n} verschiedene Nörtis wählen`);
         const fs = ids.map((pid) => Object.values(s.figures).find((f) => f.public_id === pid && f.owner === 'me')); if (fs.some((f) => !f)) fail('Nur Nörtis aus deiner Sammlung');
         d['team_' + d.side] = fs.map((f) => f.serial); d.since = Date.now() - 1500; const r = stand(s, d); save(s); return r; },
       async ligaZug(id, runde, wahl) { await wait(); const s = L(), d = duell(s, id); gegnerSpielt(s, d);
-        if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); if (d.ende_tag && Date.now() > d.ende_tag) fail('Der Tag ist um – jetzt zählen die übrigen Lebenspunkte'); const n = fertige(d);
+        if (d.status !== 'kampf') fail('Der Kampf läuft nicht (mehr)'); if (d.ende_tag && Date.now() > d.ende_tag) fail(`${d.modus === 1 ? 'Der Spieltag' : 'Der Tag'} ist um – jetzt zählen die übrigen Lebenspunkte`); const n = fertige(d);
         if (runde !== n + 1) fail('Diese Runde ist schon vorbei – bitte neu laden');
         const cur = (d.zuege[n] ||= {}); cur[d.side] = { typ: wahl.typ, i: wahl.i }; cur.at = Date.now();
         if (cur.A && cur.B) d.runde_seit = Date.now(); const r = stand(s, d); save(s); return r; },
@@ -418,12 +461,30 @@
         if (!t) fail('Leere Nachricht'); if (t.length > 200) fail('Höchstens 200 Zeichen');
         const m = { id: c.length + 1, side: d.side, text: t, at: new Date().toISOString() }; c.push(m);
         if (Math.random() < 0.6) d.chatAntwort = Date.now() + 2500 + Math.random() * 3000; save(s); return m; },
-      async ligaEnde(id, x) { await wait(); const s = L(), d = duell(s, id); if (d.status === 'fertig') return d.ergebnis;
-        const r = await M().reportMatch2({ id, a: d.team_A.map((serial) => ({ s: serial })), b: d.team_B.map((serial) => ({ s: serial })), winner: x.winner, rounds: x.rounds,
-          spieler: { A: nameOf(s, d.side === 'A' ? 'me' : d.gegner), B: nameOf(s, d.side === 'B' ? 'me' : d.gegner) } });
-        const s2 = load(); const d2 = s2.liga.duelle[id], p = s2.liga.paarungen.find((y) => y.id === d2.paarung);
-        Object.assign(d2, { status: 'fertig', winner: x.winner, reason: x.reason, rounds: x.rounds, ergebnis: r });
-        Object.assign(p, { winner: x.winner, wertung: 'kampf', lp_a: x.lpA, lp_b: x.lpB, gespielt_at: Date.now() }); serieCheck(s2, p); save(s2); return r; },
+      async ligaEnde(id, x) { await wait(); return ende(id, x); },
+      async ligaZuschauen(id) { const s = L(), d = s.liga.duelle[id] || fail('Duell nicht gefunden');
+        if (d.zuschau) zuschauTakt(s, d); else gegnerSpielt(s, d);
+        const p = s.liga.paarungen.find((x) => x.id === d.paarung), n = fertige(d), cur = d.zuege[n] || {}, offen = ['kampf', 'fertig'].includes(d.status), zf = zugfrist(d);
+        const team = (side) => (offen && d['team_' + side] ? d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined })) : null);
+        save(s);
+        return { id: d.id, paarung: p.id, phase: p.phase, woche: p.woche, serie: p.serie, nr: p.nr, zuschauer: true, side: null, spieler: d.zuschau ? null : d.side,
+          namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) }, status: d.status, seed: null, game_version: d.game_version, team_groesse: d.n, modus: d.modus ?? null,
+          aufgestellt: { A: !!d.team_A, B: !!d.team_B }, team: { A: team('A'), B: team('B') },
+          zuege: offen ? d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })) : [], runde: n + 1,
+          gewaehlt: { A: !!cur.A, B: !!cur.B }, frist: zf ? iso(zf) : null, zuglimit_ab: d.modus === 1 && d.ende_tag ? iso(d.ende_tag - ZUGLIMIT) : null,
+          ende_tag: d.ende_tag ? iso(d.ende_tag) : null, zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 },
+          gemeldet: false, streit: false, paarung_frist: iso(p.frist), winner: d.winner ?? null, reason: d.reason || null, rounds: d.rounds || null, jetzt: iso(Date.now()) }; },
+      async ligaZuruecksetzen(pid, p, frist) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
+        if (frist && new Date(frist) <= new Date()) fail('Die neue Frist muss in der Zukunft liegen');
+        if (q.duell) delete s.liga.duelle[q.duell];
+        const fr = frist ? new Date(frist).getTime() : Math.max(q.frist, at(Date.now(), 2, 22));
+        Object.assign(q, { duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null, frist: fr }); save(s);
+        return { ok: true, frist: iso(fr), xp_zurueck: 0 }; },
+      async ligaFristSetzen(pid, frist, p) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
+        const fr = new Date(frist).getTime(); if (!(fr > Date.now())) fail('Die neue Frist muss in der Zukunft liegen');
+        if (q.wertung) fail('Schon gewertet – zum Neuspielen „Zurücksetzen“ nehmen'); const d = q.duell && s.liga.duelle[q.duell];
+        if (d && d.status === 'fertig') fail('Der Kampf ist schon vorbei');
+        q.frist = fr; if (d && d.modus === 1 && d.ende_tag) d.ende_tag = fr; save(s); return { ok: true, frist: iso(fr) }; },
       // Admin (Testmodus: jede PIN gilt)
       async ligaSaisonAnlegen(x, p) { await wait(); pin(p); const s = L(); if (new Date(x.start).getDay() !== 1) fail('Der Start muss ein Montag sein');
         const y = { id: Math.max(...s.liga.saisons.map((z) => z.id)) + 1, name: x.name, code: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'anmeldung', team_groesse: x.team || 2,
@@ -708,6 +769,7 @@
             versuche: [1, 2, 3, 4, 5].map((i) => ({ ok: false, at: ago(i) })), angebote_offen: 0,
             figuren: [{ type_id: '001', nickname: 'Tommi', level: 3, xp: 120, wins: 2, losses: 1, public_id: 'p-t1', starter: true }, { type_id: '002', nickname: null, level: 1, xp: 10, wins: 0, losses: 1, public_id: 'p-t2', starter: false }] },
           { name: 'Tom', seit: ago(200), email: 'tom@example.de', email_bestaetigt: true, email_wartet: null, anonym: false, pin: true, zuletzt_angemeldet: ago(180), admin: false, fehlversuche: 0, versuche: [{ ok: true, at: ago(180) }], angebote_offen: 0, figuren: [] },
+          { name: 'Kalle', seit: ago(7000), email: null, email_bestaetigt: false, email_wartet: null, anonym: true, pin: false, zuletzt_angemeldet: ago(4000), admin: false, fehlversuche: 5, versuche: [1, 2, 3, 4, 5].map((i) => ({ ok: false, at: ago(i * 2) })), angebote_offen: 0, figuren: [] },
           { name: 'Mo', seit: ago(8000), email: null, email_bestaetigt: false, email_wartet: null, anonym: true, pin: false, zuletzt_angemeldet: ago(900), admin: false, fehlversuche: 0, versuche: [], angebote_offen: 1,
             figuren: [{ type_id: '002', nickname: 'Kicki', level: 3, xp: 170, wins: 5, losses: 2, public_id: 'p-b', starter: true }] }
         ], unbekannt: [{ name: 'nörte tom', anzahl: 3, zuletzt: ago(7) }, { name: 'north tom', anzahl: 1, zuletzt: ago(12) }], sperre_min: 15, max_fehler: 5 };

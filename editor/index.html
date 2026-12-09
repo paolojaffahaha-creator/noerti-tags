@@ -266,6 +266,7 @@
 
   let figs = [], base = null, saved = null, data = null, versions = null;
   let tab = ls.get(TAB) || 'figuren', sel = null, selAct = null;
+  if (location.hash === '#spieler') tab = 'spieler';   // Sprung aus der Liga-Spielleitung
   if (!['figuren', 'pfad', 'balance', 'regeln', 'versionen', 'spieler'].includes(tab)) tab = 'figuren';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const dirty = () => JSON.stringify(data) !== JSON.stringify(saved);
@@ -629,8 +630,8 @@
     ['Erfahrung (XP) – rechnet die Datenbank', [['xp_sieg', 'Sieg'], ['xp_niederlage', 'Niederlage'], ['xp_unentschieden', 'Unentschieden'], ['xp_begegnung', 'Bonus: neuer Freund (nur live)'],
       ['sammlung_faktor', 'XP × aus der Sammlung (nicht gescannt)', 0.05], ['starter_faktor', 'XP × für den Starter', 0.5], ['starter_geschenk', 'Start-Geschenk für den Starter (XP)']]],
     ['Online-Liga – Frische & Zugzeit (Frische rechnet die Datenbank)', [['frische_kosten', 'Frische − % pro Liga-Kampf', 1, 50], ['frische_erholung', 'Frische + % pro Tag', 1, 20],
-      ['frische_noerten_faktor', 'Nörten-Abzug × fehlende Frische (0,5 = halb)', 0.05, 0.5], ['liga_frist_live', 'Zugzeit „Live“ in Sekunden', 5, 90], ['liga_frist_nacheinander', 'Zugzeit „Nacheinander“ in Sekunden', 60, 1800],
-      ['liga_bestaetigung_std', 'Ergebnis gilt ohne Bestätigung des Gegners nach … Stunden', 1, 12], ['liga_tag_min_std', '„Über den Tag“: weniger als … Stunden bis 23:59 → bis morgen 23:59', 1, 6]]]
+      ['frische_noerten_faktor', 'Nörten-Abzug × fehlende Frische (0,5 = halb)', 0.05, 0.5], ['liga_frist_live', 'Zugzeit „Live“ in Sekunden', 5, 90], ['liga_frist_async', 'Zugzeit „Asynchron“ (nur im Endspurt) in Sekunden', 60, 10800], ['liga_frist_nacheinander', 'Alter Modus „Nacheinander“: Zugzeit in Sekunden', 60, 1800], ['liga_async_zuglimit_std', '„Asynchron“: Zugzeit gilt erst … Stunden vor Spieltagsende', 1, 24],
+      ['liga_bestaetigung_std', 'Ergebnis gilt ohne Bestätigung des Gegners nach … Stunden', 1, 12], ['liga_tag_min_std', 'Alter Modus „Über den Tag“: weniger als … Stunden bis 23:59 → bis morgen 23:59', 1, 6]]]
   ];
   const XP_KURVE_VORGABE = [40, 90, 150, 220, 300, 390, 500, 630, 780, 950, 1140, 1360, 1610, 1890, 2200, 2540, 2920, 3340, 3800];
   function renderRegeln() {
