@@ -522,7 +522,7 @@
       L.push({ icon: '🔒', titel: `${esc(t.name)} kann sich nicht anmelden`, text: '5 falsche PINs in 15 Minuten – die Anmeldung ist gesperrt.', knoepfe: `<button class="btn" data-act="unlock" data-n="${esc(t.name)}">Sperre aufheben</button>` });
     const bald = U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3);
     if (bald.length) L.push({ icon: '📣', titel: `${bald.length} ${bald.length === 1 ? 'Kampf hat' : 'Kämpfe haben'} noch nicht angefangen`, text: bald.map((p) => `${esc(p.a)} – ${esc(p.b)} (bis ${wd(p.frist)} Uhr)`).join('<br>'),
-      knoepfe: `<button class="btn" data-act="erinnern-alle">📣 Erinnerung teilen</button>` });
+      knoepfe: `<button class="btn" data-act="push-alle">🔔 Per Push erinnern</button><button class="btn" data-act="erinnern-alle">📣 Erinnerung teilen</button>` });
     if (s.status === 'regular' && !U.regular_offen)
       L.push({ icon: '🏁', titel: 'Regular Season fertig', text: 'Alle Spiele sind gewertet – die Play-offs können starten.', knoepfe: '<button class="btn-main" data-act="playoffs">PLAY-OFFS STARTEN</button>' });
     if (s.status === 'anmeldung' && !s.anpfiff)
@@ -771,7 +771,7 @@
       .sort((a, b) => (!!a.wertung - !!b.wertung) || new Date(a.frist) - new Date(b.frist) || a.id - b.id);
     const offene = liste.filter((p) => !p.wertung);
     return `<div class="tabs">${F.map(([k, t]) => `<button data-act="filter" data-f="${k}" aria-current="${k === f}">${t}</button>`).join('')}</div>
-      ${offene.length ? `<button class="btn" data-act="erinnern-liste">📣 ${offene.length} offene ${offene.length === 1 ? 'Kampf' : 'Kämpfe'} in die Gruppe teilen</button>` : ''}
+      ${offene.length ? `<div class="knoepfe"><button class="btn" data-act="push-liste">🔔 Alle ${offene.length} per Push erinnern</button><button class="btn" data-act="erinnern-liste">📣 ${offene.length} offene ${offene.length === 1 ? 'Kampf' : 'Kämpfe'} in die Gruppe teilen</button></div>` : ''}
       ${liste.length ? liste.map(kampfHtml).join('') : '<p class="small muted" style="text-align:center">Keine Kämpfe in dieser Auswahl.</p>'}
       <span class="small muted">Tippe auf einen Kampf für alle Knöpfe: ansehen, erinnern, Frist ändern, werten, zurücksetzen.</span>`;
   }
@@ -783,7 +783,7 @@
       <div class="body">
         ${laeuft ? `<div class="live small" data-live="${esc(p.duell)}">Stand wird geladen …</div>` : ''}
         <div class="knoepfe">${p.duell && ['kampf', 'fertig'].includes(p.duell_status) ? `<a class="btn" href="${zuschauLink(p.duell)}">👀 Ansehen</a>` : ''}
-          ${offenP ? `<button class="btn" data-act="erinnern" data-p="${p.id}">📣 Erinnern</button>` : ''}</div>
+          ${offenP ? `<button class="btn" data-act="push-erinnern" data-p="${p.id}">🔔 Per Push</button><button class="btn" data-act="erinnern" data-p="${p.id}">📣 Erinnern</button>` : ''}</div>
         ${offenP ? `<b class="small">Frist ändern</b><div class="copy"><input type="datetime-local" data-fi="${p.id}" data-std="${fristWert}" value="${fristWert}"><button class="btn" data-act="frist" data-p="${p.id}">Speichern</button></div>
           <span class="small muted">${p.duell ? `Der Kampf läuft einfach weiter${p.modus === 1 ? ' – bei Asynchron verschiebt sich das Spieltagsende mit' : ''}.` : 'Die beiden haben dann bis dahin Zeit.'}</span>` : ''}
         ${p.wertung !== 'kampf' ? `<b class="small">${p.wertung ? 'Wertung ändern' : 'Werten'}</b><div class="knoepfe">${wertenKnoepfe(p)}</div>
@@ -850,7 +850,11 @@
         ${s.status === 'fertig' ? `<span class="small">Saison beendet${s.meister ? ` – 👑 Meister: <b>${esc(s.meister)}</b>` : ''}.</span>` : ''}
       </section>` : ''}
       ${s && s.status !== 'fertig' ? `<details class="card adm"><summary><b>Neue Saison anlegen …</b></summary><div class="actions" style="gap:10px;margin-top:10px">${neu}</div></details>`
-        : `<section class="card adm"><h2>Neue Saison</h2>${neu}</section>`}`;
+        : `<section class="card adm"><h2>Neue Saison</h2>${neu}</section>`}
+      <section class="card adm" id="admPush"><h2>🔔 Nachrichten für die Spielleitung</h2>
+        <span class="small muted">Streit um ein Ergebnis, abgelaufene Fristen, gesperrte Logins und neue Teilnehmer kommen als Push-Nachricht auf dieses Handy.</span>
+        ${Noerti.push ? '<button class="btn" data-act="admpush" disabled>Wird geprüft …</button>'
+          : `<span class="small">${Noerti.MOCK ? 'Im Testmodus nicht verfügbar.' : 'Hier gehen keine Push-Nachrichten – auf dem iPhone erst die Nörti Arena als App installieren und dort öffnen.'}</span>`}</section>`;
   }
 
   function wireAdmin() {
@@ -870,6 +874,9 @@
       if (d.open) { adm.auf = +d.dataset.pid; const l = d.querySelector('[data-live]'); if (l) liveLaden(l); } else if (adm.auf === +d.dataset.pid) adm.auf = null;
     }));
     const offenDetails = app.querySelector('details.kampf[open] [data-live]'); if (offenDetails) liveLaden(offenDetails);
+    const admPush = app.querySelector('[data-act="admpush"]');
+    const admPushZeigen = (an) => { admPush.dataset.an = an ? '1' : ''; admPush.disabled = false; admPush.textContent = an ? '🔕 Auf diesem Handy ausschalten' : '🔔 Auf diesem Handy einschalten'; };
+    if (admPush) Noerti.push.endpoint().then((ep) => ep ? api.pushAdmin(ep, P()) : false).then(admPushZeigen).catch(() => admPushZeigen(false));
     app.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
       const a = b.dataset.act, p = b.dataset.p ? paar(b.dataset.p) : null, n = b.dataset.n;
       if (a === 'login') {
@@ -894,6 +901,27 @@
         if (!confirm(`Kampf ${p.a} gegen ${p.b} zurücksetzen? Ergebnis, XP und Züge dieses Kampfs gehen verloren.`)) return;
         return run(b, async (pin) => { const r = await api.ligaZuruecksetzen(p.id, pin, f);
           toast(`✓ Zurückgesetzt – neu spielen bis ${wd(r.frist)} Uhr${r.xp_zurueck ? ` (XP von ${r.xp_zurueck} Nörtis zurück)` : ''}`); }); }
+      if (a === 'push-erinnern' || a === 'push-alle' || a === 'push-liste') {
+        const jetzt = Date.now(), ids = a === 'push-erinnern' ? [p.id]
+          : a === 'push-alle' ? U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3).map((q) => q.id)
+          : [...app.querySelectorAll('details.kampf')].map((d) => paar(d.dataset.pid)).filter((q) => q && !q.wertung).map((q) => q.id);
+        b.disabled = true;
+        try { const r = await api.ligaErinnern(ids, P());
+          toast(r.test ? 'Testmodus: keine echten Push-Nachrichten'
+            : r.erreicht.length ? `🔔 Erinnert: ${r.erreicht.join(', ')}${r.ohne.length ? ` · ohne Glocke: ${r.ohne.join(', ')}` : ''}`
+            : r.ohne.length ? `Keiner davon hat die Glocke an (${r.ohne.join(', ')}) – lieber 📣 teilen` : 'Gerade muss niemand etwas tun', r.erreicht.length || r.test ? undefined : 'err'); }
+        catch (e) { toast(missingSql(e) ? 'SQL-Nachtrag 024 fehlt noch in Supabase' : errMsg(e), 'err'); }
+        b.disabled = false; return;
+      }
+      if (a === 'admpush') {
+        b.disabled = true;
+        try {
+          if (b.dataset.an) { await api.pushAdmin(await Noerti.push.endpoint(), P(), false); toast('🔕 Spielleitungs-Nachrichten aus'); b.dataset.an = ''; }
+          else { const sub = await Noerti.push.sicherstellen(); if (!sub) { b.disabled = false; return; }
+            await api.pushAdmin(sub.endpoint, P(), true); toast('🔔 Spielleitungs-Nachrichten kommen jetzt auf dieses Handy'); b.dataset.an = '1'; }
+        } catch (e) { toast(missingSql(e) ? 'SQL-Nachtrag 024 fehlt noch in Supabase' : errMsg(e), 'err'); }
+        b.disabled = false; b.textContent = b.dataset.an ? '🔕 Auf diesem Handy ausschalten' : '🔔 Auf diesem Handy einschalten'; return;
+      }
       if (a === 'erinnern') return teilen(`🏆 Nörti-Liga: ${p.a} gegen ${p.b} – bitte bis ${wd(p.frist)} Uhr spielen! ${ligaLink()}`);
       if (a === 'erinnern-alle' || a === 'erinnern-liste') {
         const jetzt = Date.now(), xs = a === 'erinnern-alle' ? U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3)

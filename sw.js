@@ -1,7 +1,8 @@
 /* Nörti Arena – Service Worker: macht die Seite installierbar und startet auch bei schlechtem Netz.
    Eigene Seiten/Daten: zuerst Netz (immer aktuell), Cache nur als Rückfall. Schriften/Icons: Cache zuerst.
-   Supabase und andere fremde Adressen werden nie angefasst. Bei Änderungen an diesem Ablauf VERSION hochzählen. */
-const VERSION = 'v3';
+   Supabase und andere fremde Adressen werden nie angefasst. Bei Änderungen an diesem Ablauf VERSION hochzählen.
+   Push-Nachrichten (Nachtrag 023, Edge Function push): anzeigen, Tippen öffnet das Duell bzw. die Tauschseite. */
+const VERSION = 'v4';
 const CACHE = 'noerti-' + VERSION;
 const SHELL = ['arena/', 'liga/', 'sammlung/', 'tausch/', 'bestenliste/', 'anleitung/', 'f/', 'app/style.css', 'app/common.js', 'app/kampf.js', 'app/feier.js', 'app/pwa.js',
   'config.json', 'figuren.json', 'spieldaten.json', 'manifest.webmanifest', 'app/icons/icon-192.png', 'app/icons/favicon-32.png'];
@@ -56,3 +57,39 @@ async function cacheFirst(req) {
   if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
   return res;
 }
+
+// ---------- Push-Nachrichten ----------
+// Daten: { titel, text, url (relativ zur App, z. B. liga/#duell=…), tag (duell-<id> · tausch-<id> · test) }
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { text: e.data ? e.data.text() : '' }; }
+  const ziel = new URL(d.url || '', self.registration.scope).href;
+  const tag = d.tag || 'noerti';
+  e.waitUntil((async () => {
+    // Wer genau diese Seite gerade vor Augen hat (z. B. im Live-Kampf), braucht keine Nachricht
+    const id = tag.startsWith('duell-') ? tag.slice(6) : null;
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (tag !== 'test' && wins.some((c) => c.focused && c.visibilityState === 'visible'
+        && (id ? c.url.includes(id) : c.url.split('#')[0] === ziel.split('#')[0]))) return;
+    await self.registration.showNotification(d.titel || 'Nörti Arena', {
+      body: d.text || '', tag, renotify: true, data: { url: ziel },
+      icon: new URL('app/icons/icon-192.png', self.registration.scope).href,
+      badge: new URL('app/icons/favicon-32.png', self.registration.scope).href,
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const ziel = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const w = wins.find((c) => c.url.startsWith(self.registration.scope));
+    if (w) {
+      try { await w.focus(); } catch {}
+      try { if (w.url !== ziel) await w.navigate(ziel); return; } catch {}
+    }
+    await self.clients.openWindow(ziel);
+  })());
+});
+

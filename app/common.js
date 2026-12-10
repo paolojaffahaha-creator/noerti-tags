@@ -120,6 +120,20 @@
       myOffers: () => rpc('my_offers'),
       answerOffer: (id, accept) => rpc('answer_offer', { p_id: id, p_accept: !!accept }),
       cancelOffer: (id) => rpc('cancel_offer', { p_id: id }),
+      // Push-Nachrichten (Nachtrag 023 + Edge Function push)
+      async pushKey() {
+        const cfg = await config();
+        // ohne eingerichtete Function antwortet Supabase ohne CORS → „Failed to fetch“
+        const r = await fetch(`${cfg.supabaseUrl}/functions/v1/push`, { headers: { apikey: cfg.supabaseKey } })
+          .catch(() => { throw new Error('Push-Nachrichten sind auf dem Server noch nicht eingerichtet (Edge Function „push“)'); });
+        let j = {}; try { j = await r.json(); } catch {}
+        if (!r.ok || !j.publicKey) throw new Error(j.error || 'Push-Nachrichten sind auf dem Server noch nicht eingerichtet');
+        return j.publicKey;
+      },
+      pushAboSpeichern: (endpoint, p256dh, auth) => rpc('push_abo_speichern', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }),
+      pushAboLoeschen: (endpoint) => rpc('push_abo_loeschen', { p_endpoint: endpoint }),
+      pushAboDa: (endpoint) => rpc('push_abo_da', { p_endpoint: endpoint }),
+      pushTest: () => rpc('push_test'),
       async offerCount() {   // ohne Sitzung nichts anlegen, einfach 0
         const c = await sb(); const { data: { session } } = await c.auth.getSession();
         return session ? rpc('offer_count') : 0;
@@ -197,6 +211,8 @@
       ligaZuschauen: (d) => rpc('liga_zuschauen', { p_duell: d }),
       ligaZuruecksetzen: (p, pin, frist) => rpc('liga_duell_zuruecksetzen', { p_paarung: p, p_pin: pin, p_frist: frist || null }),
       ligaFristSetzen: (p, frist, pin) => rpc('liga_frist_setzen', { p_paarung: p, p_frist: frist, p_pin: pin }),   // Nachtrag 020
+      ligaErinnern: (ids, pin) => rpc('liga_erinnern', { p_paarungen: ids, p_pin: pin }),   // Nachtrag 024: Push an alle, die dran sind
+      pushAdmin: (endpoint, pin, an) => rpc('push_admin', { p_endpoint: endpoint, p_pin: pin, p_an: an === undefined ? null : an }),
       // Chat im Duell (Nachtrag 015)
       ligaChat: (d, nach) => rpc('liga_chat', { p_duell: d, p_nach: nach || 0 }),
       ligaChatSenden: (d, text) => rpc('liga_chat_senden', { p_duell: d, p_text: text }),
@@ -566,6 +582,7 @@
         const fr = frist ? new Date(frist).getTime() : Math.max(q.frist, at(Date.now(), 2, 22));
         Object.assign(q, { duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null, frist: fr }); save(s);
         return { ok: true, frist: iso(fr), xp_zurueck: 0 }; },
+      async ligaErinnern(ids, p) { await wait(); pin(p); return { erreicht: [], ohne: [], test: true }; },
       async ligaFristSetzen(pid, frist, p) { await wait(); pin(p); const s = L(), q = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
         const fr = new Date(frist).getTime(); if (!(fr > Date.now())) fail('Die neue Frist muss in der Zukunft liegen');
         if (q.wertung) fail('Schon gewertet – zum Neuspielen „Zurücksetzen“ nehmen'); const d = q.duell && s.liga.duelle[q.duell];
