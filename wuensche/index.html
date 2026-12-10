@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wünsche & Feedback · Nörti Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFD23F">
+<link rel="icon" type="image/png" sizes="32x32" href="../app/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../app/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nörti Arena">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  h1 { margin: 0; font-size: 34px; line-height: 1; }
+  h2 { margin: 0; font: 400 20px var(--disp); }
+  .sec { display: flex; flex-direction: column; gap: 10px; }
+  .arten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .art { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white);
+    border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 12px; cursor: pointer; min-height: 84px; box-shadow: 3px 3px 0 var(--ink); }
+  .art:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .art .ic { font-size: 24px; line-height: 1.1; }
+  .art b { font: 400 16px var(--disp); }
+  .art small { font-size: 12.5px; color: var(--muted); }
+  .art.wide { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 10px; }
+  .w { display: flex; flex-direction: column; gap: 8px; }
+  .w.neu { border-width: 3px; box-shadow: 5px 5px 0 var(--ink); }
+  .w.hl { outline: 3px solid var(--marker); outline-offset: 2px; }
+  .w .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .w .head b { font: 400 17px var(--disp); overflow-wrap: anywhere; }
+  .w p { margin: 0; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .w .meta { font-size: 12.5px; color: var(--muted); }
+  .antwort { background: #FFF6D1; border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .antwort b { display: block; font-size: 12px; letter-spacing: .05em; }
+  .status { font-size: 12px; font-weight: 700; border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+  .st-neu { background: var(--line); } .st-angeschaut { background: #E2E8F7; } .st-geplant { background: var(--marker); }
+  .st-umgesetzt { background: #BDEBCB; } .st-abgelehnt, .st-doppelt { background: #FBD4CC; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { font: 500 14px var(--body); border: 2px solid var(--ink); border-radius: 99px; padding: 6px 12px; background: var(--white); color: var(--ink); cursor: pointer; min-height: 38px; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .field select { font: 16px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  .count { font-size: 12px; color: var(--muted); text-align: right; margin-top: -4px; }
+  .tipp { font-size: 13.5px; background: var(--white); border: 2px dashed var(--ink); border-radius: 10px; padding: 8px 10px; margin: 0; }
+  .back { align-self: flex-start; padding-left: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="../arena/">NÖRTI ARENA</a>
+    <nav class="navr"><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a></nav>
+  </header>
+  <main id="app" class="actions" style="gap:18px"><div class="spinner" aria-label="Lädt"></div></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../app/common.js"></script>
+<script src="../app/pwa.js"></script>
+<script>
+(async () => {
+  const { api, types, esc, toast, sheet, closeSheet, errMsg, fmtDate } = Noerti;
+  const app = document.getElementById('app');
+  const qs = new URLSearchParams(location.search);
+  const ARTEN = {
+    figur:    { icon: '🖐️', name: 'Neue Figur', sub: 'Welchen Nörti soll es geben?', titel: 'z. B. Astronauten-Nörti',
+                text: 'Wie sieht er aus? Accessoire, Farben, Pose …', tipp: 'Je genauer, desto besser: Was trägt er, was hält er in der Hand, welche Farben?' },
+    attacke:  { icon: '⚔️', name: 'Attacke', sub: 'Neue Aktion für einen Nörti', titel: 'z. B. Plattenwurf',
+                text: 'Was passiert? z. B. „trifft zweimal, wenn der erste Wurf klappt“', tipp: 'Zahlen musst du nicht kennen – beschreib einfach, was die Attacke tun soll. Das Balancing macht die Spielleitung.' },
+    idee:     { icon: '💡', name: 'Spielidee', sub: 'Neue Funktion, Regel, Modus', titel: 'z. B. Turnier am Wochenende',
+                text: 'Was wünschst du dir und warum?', tipp: '' },
+    fehler:   { icon: '🐞', name: 'Fehler melden', sub: 'Etwas klappt nicht', titel: 'z. B. Würfel bleibt hängen',
+                text: 'Was hast du gemacht, was ist passiert, was hättest du erwartet?', tipp: 'Seite und Gerät schicken wir automatisch mit.' },
+    feedback: { icon: '💬', name: 'Feedback', sub: 'Lob, Kritik, alles andere', titel: 'z. B. Liga macht Spaß!',
+                text: 'Was möchtest du der Spielleitung sagen?', tipp: '' }
+  };
+  const KATEGORIEN = { angriff: 'Angriff', verteidigung: 'Verteidigung', ausweichen: 'Ausweichen', auftanken: 'Auftanken' };
+  const STATUS = { neu: 'neu', angeschaut: 'angeschaut 👀', geplant: 'geplant 🛠️', umgesetzt: 'umgesetzt 🎉', abgelehnt: 'abgelehnt', doppelt: 'schon gewünscht' };
+  const missing = (e) => /function|schema cache/i.test(errMsg(e));
+  const FEHLT = 'Wünsche kommen gleich – der SQL-Nachtrag 025 fehlt noch in Supabase.';
+  let me = null, allTypes = [], list = [];
+  const tname = (id) => (allTypes.find((t) => t.id === id) || {}).name || 'Typ ' + id;
+  // Woher kam der Spieler? (für Fehlermeldungen: ?von=liga/ oder die vorige Seite der App)
+  const vonSeite = (() => {
+    const v = qs.get('von'); if (v) return v.slice(0, 80);
+    try { const r = new URL(document.referrer); if (r.origin === location.origin) return r.pathname.replace(/^.*?\/(?=[^/]+\/?$)/, '').slice(0, 80) || null; } catch {}
+    return null;
+  })();
+  const geraet = () => {
+    const ua = navigator.userAgent;
+    const os = /Android [\d.]+/.exec(ua)?.[0] || (/iPhone|iPad/.test(ua) ? 'iOS ' + ((/OS ([\d_]+)/.exec(ua) || [])[1] || '').replace(/_/g, '.') : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : 'anderes');
+    const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · App' : '';
+    return `${os} · ${br}${app} · ${innerWidth}×${innerHeight}`;
+  };
+
+  // ---------- Übersicht ----------
+  async function load() {
+    allTypes = await types().catch(() => []);
+    try { me = await api.me(); } catch { me = null; }
+    if (!me || !me.name) {
+      app.innerHTML = `<h1 class="disp">Wünsche</h1><div class="card howto"><b>Erst einen Spielernamen wählen</b>
+        <span>Damit die Spielleitung dir antworten kann, brauchst du einen Spielernamen. Halte eine Figur ans Handy und sammle sie ein – oder melde dich in deiner Sammlung mit Name + PIN an.</span>
+        <a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a></div>`;
+      return;
+    }
+    if (qs.get('art') && ARTEN[qs.get('art')]) {     // Einstieg mit Vorauswahl, z. B. ?art=attacke&figur=005
+      const art = qs.get('art'), figur = qs.get('figur');
+      ['art', 'figur'].forEach((k) => qs.delete(k)); history.replaceState(null, '', './' + (qs.toString() ? '?' + qs : ''));
+      return form(art, { figur });
+    }
+    try { list = await api.meineWuensche(); }
+    catch (e) { app.innerHTML = `<h1 class="disp">Wünsche</h1><div class="card">${missing(e) ? FEHLT : 'Gerade nicht erreichbar: ' + esc(errMsg(e))}</div>`; return; }
+    renderList();
+    if (list.some((w) => !w.gelesen)) api.wuenscheGesehen().catch(() => {});
+  }
+
+  function card(w, hl) {
+    const a = ARTEN[w.art] || ARTEN.feedback;
+    const bezug = [w.figur ? tname(w.figur) : '', w.kategorie ? KATEGORIEN[w.kategorie] : ''].filter(Boolean).join(' · ');
+    return `<article class="card w ${!w.gelesen ? 'neu' : ''} ${hl ? 'hl' : ''}" id="w${w.id}">
+      <div class="head"><span><span class="small muted">${a.icon} ${esc(a.name)}${bezug ? ' · ' + esc(bezug) : ''}</span><br><b>${esc(w.titel)}</b></span>
+        <span class="status st-${esc(w.status)}">${esc(STATUS[w.status] || w.status)}</span></div>
+      <p>${esc(w.text)}</p>
+      ${w.antwort ? `<div class="antwort"><b>ANTWORT DER SPIELLEITUNG${!w.gelesen ? ' · NEU' : ''}</b>${esc(w.antwort)}</div>` : ''}
+      <span class="meta">geschickt am ${esc(fmtDate(w.erstellt))}${w.geaendert ? ' · zuletzt bearbeitet am ' + esc(fmtDate(w.geaendert)) : ''}</span>
+      ${w.status === 'neu' ? `<button class="btn-text back" data-weg="${w.id}" style="padding:4px 0;min-height:0">Zurückziehen</button>` : ''}
+    </article>`;
+  }
+
+  function renderList() {
+    const hl = +((/w=(\d+)/.exec(location.hash) || [])[1] || 0);
+    app.innerHTML = `
+      <section class="sec"><h1 class="disp">Wünsche &amp; Feedback</h1>
+        <p class="muted" style="margin:0">Welchen Nörti soll es als Nächstes geben? Welche Attacke fehlt? Was nervt? Schick es der Spielleitung – du bekommst eine Antwort hier und per 🔔, wenn du Push-Nachrichten eingeschaltet hast.</p></section>
+      <section class="sec"><h2>Was möchtest du schicken?</h2>
+        <div class="arten">${Object.entries(ARTEN).map(([k, a], i, all) => `<button class="art ${i === all.length - 1 && all.length % 2 ? 'wide' : ''}" data-art="${k}">
+          <span class="ic" aria-hidden="true">${a.icon}</span><span><b>${esc(a.name)}</b><br><small>${esc(a.sub)}</small></span></button>`).join('')}</div></section>
+      <section class="sec"><h2>Deine Einträge${list.length ? ` (${list.length})` : ''}</h2>
+        ${list.length ? list.map((w) => card(w, w.id === hl)).join('') : '<p class="small muted" style="margin:0">Noch nichts geschickt.</p>'}</section>`;
+    app.querySelectorAll('[data-art]').forEach((b) => b.onclick = () => form(b.dataset.art, {}));
+    app.querySelectorAll('[data-weg]').forEach((b) => b.onclick = () => {
+      const el = sheet(`<h2>Zurückziehen?</h2><p>Der Eintrag wird gelöscht. Das geht nur, solange die Spielleitung ihn noch nicht angeschaut hat.</p>
+        <button class="btn-main" id="ok">JA, ZURÜCKZIEHEN</button><button class="btn-text" id="no">Abbrechen</button>`);
+      el.querySelector('#no').onclick = closeSheet;
+      el.querySelector('#ok').onclick = async (ev) => {
+        ev.target.disabled = true;
+        try { await api.wunschZurueckziehen(+b.dataset.weg); closeSheet(); toast('Zurückgezogen.'); load(); }
+        catch (e) { ev.target.disabled = false; toast(errMsg(e), 'err'); }
+      };
+    });
+    if (hl && document.getElementById('w' + hl)) document.getElementById('w' + hl).scrollIntoView({ block: 'center' });
+  }
+
+  // ---------- Formular ----------
+  function form(art, pre) {
+    window.scrollTo(0, 0);
+    const a = ARTEN[art];
+    let kat = null;
+    const figurFeld = art === 'attacke' || art === 'fehler' || art === 'feedback';
+    const opts = (allTypes || []).filter((t) => !/^Figur \d{3}$/.test(t.name || '')).map((t) => `<option value="${esc(t.id)}" ${pre.figur === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    app.innerHTML = `<button class="btn-text back" id="back">← Zurück</button>
+      <section class="sec"><h1 class="disp">${a.icon} ${esc(a.name)}</h1>${a.tipp ? `<p class="tipp">${esc(a.tipp)}</p>` : ''}</section>
+      <form class="sec" id="f" novalidate>
+        ${figurFeld ? `<label class="field">${art === 'attacke' ? 'Für welchen Nörti?' : 'Geht es um einen bestimmten Nörti? (optional)'}
+          <select id="figur"><option value="">${art === 'attacke' ? 'Für einen neuen Nörti / egal' : '–'}</option>${opts}</select></label>` : ''}
+        ${art === 'attacke' ? `<div class="field">Welche Art von Aktion?<div class="seg" id="kat">${Object.entries(KATEGORIEN).map(([k, v]) =>
+            `<button type="button" data-k="${k}" aria-pressed="false">${esc(v)}</button>`).join('')}</div></div>` : ''}
+        <label class="field">Titel<input id="titel" maxlength="60" autocomplete="off" placeholder="${esc(a.titel)}"></label>
+        <label class="field">Beschreibung<textarea id="text" maxlength="500" placeholder="${esc(a.text)}"></textarea></label>
+        <div class="count" id="cnt">0 / 500</div>
+        ${art === 'fehler' ? `<p class="small muted" style="margin:0">Wird mitgeschickt: ${vonSeite ? 'Seite ' + esc(vonSeite) + ' · ' : ''}${esc(geraet())}</p>` : ''}
+        <button class="btn-main" id="send">ABSCHICKEN</button>
+      </form>`;
+    app.querySelector('#back').onclick = load;
+    const t = app.querySelector('#titel'), x = app.querySelector('#text'), cnt = app.querySelector('#cnt');
+    x.oninput = () => { cnt.textContent = `${x.value.length} / 500`; };
+    app.querySelectorAll('#kat [data-k]').forEach((b) => b.onclick = () => {
+      kat = kat === b.dataset.k ? null : b.dataset.k;
+      app.querySelectorAll('#kat [data-k]').forEach((y) => y.setAttribute('aria-pressed', String(y.dataset.k === kat)));
+    });
+    app.querySelector('#f').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const titel = t.value.trim(), text = x.value.trim();
+      if (titel.length < 3) { toast('Gib einen Titel mit mindestens 3 Zeichen ein.', 'err'); t.focus(); return; }
+      if (text.length < 3) { toast('Beschreib kurz, worum es geht.', 'err'); x.focus(); return; }
+      const btn = app.querySelector('#send'); btn.disabled = true;
+      const figur = app.querySelector('#figur') ? app.querySelector('#figur').value || null : null;
+      const meta = art === 'fehler' ? { seite: vonSeite, geraet: geraet() } : null;
+      try {
+        await api.wunschEinreichen({ art, titel, text, figur, kategorie: kat, meta });
+        toast('Danke! Die Spielleitung schaut es sich an ✓');
+        load();
+      } catch (e) { btn.disabled = false; toast(missing(e) ? FEHLT : errMsg(e), 'err'); }
+    };
+    t.focus();
+  }
+
+  addEventListener('hashchange', () => { if (/w=\d+/.test(location.hash)) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

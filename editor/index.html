@@ -146,6 +146,13 @@
   .stdprev { width: 120px; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; display: grid; place-items: center; text-align: center;
     background: repeating-conic-gradient(#E9EBEF 0 25%, #FFFFFF 0 50%) 0 0 / 16px 16px; }
   .stdprev.big { width: min(260px, 100%); align-self: center; }
+  /* Wünsche */
+  .wu { border: 2px solid var(--ink); border-radius: 14px; background: var(--white); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .wu.offen { border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+  .wu .kopf { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .wu .kopf b { font: 400 17px var(--disp); overflow-wrap: anywhere; }
+  .wu p { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .wu .ant { background: #FFF6D1; border-radius: 8px; padding: 6px 8px; font-size: 13.5px; }
   /* Spieler verwalten */
   .pl { border: 2px solid var(--ink); border-radius: 14px; background: var(--white); overflow: hidden; }
   .pl > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
@@ -183,6 +190,7 @@
     <button role="tab" data-tab="regeln">Kampfregeln</button>
     <button role="tab" data-tab="versionen">Versionen</button>
     <button role="tab" data-tab="spieler">Spieler</button>
+    <button role="tab" data-tab="wuensche">Wünsche</button>
   </nav>
   <div id="root"><div class="spinner" aria-label="Lädt"></div></div>
 </div>
@@ -267,7 +275,8 @@
   let figs = [], base = null, saved = null, data = null, versions = null;
   let tab = ls.get(TAB) || 'figuren', sel = null, selAct = null;
   if (location.hash === '#spieler') tab = 'spieler';   // Sprung aus der Liga-Spielleitung
-  if (!['figuren', 'pfad', 'balance', 'regeln', 'versionen', 'spieler'].includes(tab)) tab = 'figuren';
+  if (location.hash === '#wuensche') tab = 'wuensche'; // Sprung aus der Push-Nachricht „Neu von …“
+  if (!['figuren', 'pfad', 'balance', 'regeln', 'versionen', 'spieler', 'wuensche'].includes(tab)) tab = 'figuren';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const dirty = () => JSON.stringify(data) !== JSON.stringify(saved);
   const fileName = (id) => (figs.find((f) => f.id === id) || {}).name || id;
@@ -670,8 +679,8 @@
 
   function render() {
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    ({ figuren: renderFiguren, pfad: renderPfad, balance: renderBalance, regeln: renderRegeln, versionen: renderVersionen, spieler: renderSpieler })[tab]();
-    document.querySelector('.savebar').hidden = tab === 'spieler';
+    ({ figuren: renderFiguren, pfad: renderPfad, balance: renderBalance, regeln: renderRegeln, versionen: renderVersionen, spieler: renderSpieler, wuensche: renderWuensche })[tab]();
+    document.querySelector('.savebar').hidden = tab === 'spieler' || tab === 'wuensche';
     if (tab === 'figuren') refreshCalc();
     persist();
   }
@@ -943,6 +952,83 @@
           admOpen.delete(p.name);
           return admDo('delete_player', { p_name: p.name, p_reset: el.querySelector('[name=rs]:checked').value === '1' }, (r) => `${p.name} gelöscht · ${r.figuren} Figuren frei`);
         });
+  });
+  // ---------- Tab: Wünsche (Feedback & Wünsche, Nachtrag 025) ----------
+  let wu = null, wuFilter = 'offen';
+  const WU_ART = { figur: '🖐️ Figur', attacke: '⚔️ Attacke', idee: '💡 Spielidee', fehler: '🐞 Fehler', feedback: '💬 Feedback' };
+  const WU_ST = { neu: 'neu', angeschaut: 'angeschaut', geplant: 'geplant', umgesetzt: 'umgesetzt', abgelehnt: 'abgelehnt', doppelt: 'doppelt' };
+  const WU_KAT = { angriff: 'Angriff', verteidigung: 'Verteidigung', ausweichen: 'Ausweichen', auftanken: 'Auftanken' };
+  function wuHtml(w) {
+    const bezug = [w.figur && figName(w.figur), w.kategorie && WU_KAT[w.kategorie]].filter(Boolean).join(' · ');
+    const meta = w.meta && (w.meta.seite || w.meta.geraet) ? [w.meta.seite && 'Seite ' + w.meta.seite, w.meta.geraet].filter(Boolean).join(' · ') : '';
+    return `<div class="wu ${w.status === 'neu' ? 'offen' : ''}" data-wu="${w.id}">
+      <div class="kopf"><span><span class="small muted">${WU_ART[w.art] || esc(w.art)}${bezug ? ' · ' + esc(bezug) : ''}</span><br><b>${esc(w.titel)}</b></span>
+        <span class="bdg ${w.status === 'neu' ? 'warn' : w.status === 'umgesetzt' ? 'ok' : ['abgelehnt', 'doppelt'].includes(w.status) ? 'no' : 'info'}">${esc(WU_ST[w.status] || w.status)}</span></div>
+      <p>${esc(w.text)}</p>
+      ${w.antwort ? `<div class="ant"><b class="small">Deine Antwort:</b> ${esc(w.antwort)}</div>` : ''}
+      <span class="small muted">von <b>${esc(w.name)}</b>${w.konto ? '' : ' (Konto gelöscht)'} · ${esc(ago(w.erstellt))}${meta ? ' · ' + esc(meta) : ''}</span>
+      <div class="row">${w.status === 'neu' ? '<button class="mini" data-wa="gesehen">👀 Angeschaut</button>' : ''}
+        <button class="mini" data-wa="bearbeiten">Status &amp; Antwort …</button><button class="mini danger" data-wa="loeschen">Löschen</button></div></div>`;
+  }
+  function wuList() {
+    const L = wu.wuensche.filter((w) => wuFilter === 'alle' || (wuFilter === 'offen' ? ['neu', 'angeschaut', 'geplant'].includes(w.status) : w.art === wuFilter));
+    return L.map(wuHtml).join('') || '<p class="small muted" style="margin:0">Nichts in dieser Ansicht.</p>';
+  }
+  async function renderWuensche() {
+    const pin = admPin();
+    if (!pin) {
+      wu = null;
+      $('#root').innerHTML = `<div class="main"><form class="card ink actions" id="wuLogin" style="gap:10px;max-width:420px">
+        <b>Wünsche &amp; Feedback</b><p class="small muted" style="margin:0">Was die Spieler eingereicht haben: Figuren, Attacken, Ideen, Fehler. Status setzen und antworten – der Spieler bekommt eine Push-Nachricht. Nur mit der Admin-PIN.</p>
+        <label class="field">Admin-PIN<input id="wuPin" type="password" inputmode="numeric" autocomplete="off" required></label>
+        <button class="btn-main">ÖFFNEN</button></form></div>`;
+      $('#wuLogin').onsubmit = (e) => { e.preventDefault(); const v = $('#wuPin').value.trim(); if (v) { ls.set(PIN_STORE, v); renderWuensche(); } };
+      return;
+    }
+    if (!wu) $('#root').innerHTML = '<div class="main"><div class="spinner" aria-label="Lädt"></div></div>';
+    try { wu = await N.api.admin('wuensche', pin); }
+    catch (e) { wu = null; wuFail(e); return; }
+    if (tab !== 'wuensche') return;
+    const n = (f) => wu.wuensche.filter(f).length;
+    const F = [['offen', 'Offen'], ['alle', 'Alle'], ...Object.entries(WU_ART)];
+    $('#root').innerHTML = `<div class="main">
+      <section class="card actions" style="gap:10px"><div class="sumrow"><span><b>${wu.offen}</b> neu</span><span><b>${n((w) => w.status === 'geplant')}</b> geplant</span>
+        <span><b>${n((w) => w.status === 'umgesetzt')}</b> umgesetzt</span><span><b>${wu.wuensche.length}</b> insgesamt</span></div>
+        <div class="row"><div class="seg">${F.map(([k, v]) => `<button data-wf="${k}" aria-pressed="${wuFilter === k}">${esc(v)}</button>`).join('')}</div>
+        <button class="mini" data-wa="reload">Neu laden</button></div></section>
+      <div id="wuList" class="actions" style="gap:10px">${wuList()}</div></div>`;
+  }
+  function wuFail(e) {
+    const m = N.errMsg(e);
+    if (/^Falsche PIN/.test(m)) ls.set(PIN_STORE, null);
+    const fehlt = (e && e.code === 'PGRST202') || /Could not find the function public\.admin_wu/i.test(m);
+    const txt = fehlt ? 'SQL-Nachtrag 025 fehlt noch in Supabase (08 Backend/supabase/025_wuensche.sql).' : m;
+    N.toast(txt, 'err');
+    if (tab === 'wuensche' && !wu) $('#root').innerHTML = `<div class="main"><p class="card">${esc(txt)}</p>
+      <button class="btn" style="width:auto" data-wa="reload">Noch einmal</button></div>`;
+  }
+  async function wuDo(fn, args, ok) {
+    try { await N.api.admin(fn, admPin(), args); N.closeSheet(); N.toast(ok); await keepScrollAsync(renderWuensche); return true; }
+    catch (e) { wuFail(e); return false; }
+  }
+  root.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-wf]');
+    if (f) { wuFilter = f.dataset.wf; document.querySelectorAll('[data-wf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wf === wuFilter))); $('#wuList').innerHTML = wuList(); return; }
+    const b = e.target.closest('[data-wa]'); if (!b) return;
+    const a = b.dataset.wa;
+    if (a === 'reload') { renderWuensche(); return; }
+    const w = wu && wu.wuensche.find((x) => x.id === +(b.closest('[data-wu]') || {}).dataset?.wu); if (!w) return;
+    if (a === 'gesehen') wuDo('wunsch_setzen', { p_id: w.id, p_status: 'angeschaut', p_antwort: w.antwort }, 'Als angeschaut markiert');
+    else if (a === 'bearbeiten') {
+      const el = admSheet(`<h2>${esc(w.titel)}</h2><p class="small muted">von ${esc(w.name)} · ${WU_ART[w.art] || ''}</p>
+        <label class="field">Status<select id="st" class="in">${Object.entries(WU_ST).map(([k, v]) => `<option value="${k}" ${k === w.status ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label class="field">Antwort an ${esc(w.name)} (optional)<textarea id="an" class="in" maxlength="500" rows="4" placeholder="z. B. Gute Idee – kommt mit dem nächsten Balancing!">${esc(w.antwort || '')}</textarea></label>
+        <p class="small muted" style="margin:0">${w.konto ? 'Bei neuem Status oder neuer Antwort bekommt der Spieler eine Push-Nachricht (wenn seine 🔔 an ist).' : 'Das Konto gibt es nicht mehr – die Antwort sieht niemand.'}</p>`,
+        (el) => wuDo('wunsch_setzen', { p_id: w.id, p_status: el.querySelector('#st').value, p_antwort: el.querySelector('#an').value }, 'Gespeichert ✓'));
+      el.querySelector('#an').focus();
+    }
+    else if (a === 'loeschen') admSheet(`<h2>Löschen?</h2><p class="small">„${esc(w.titel)}“ von ${esc(w.name)} wird endgültig gelöscht (z. B. Spam). Der Spieler sieht ihn danach auch nicht mehr.</p>`,
+        () => wuDo('wunsch_loeschen', { p_id: w.id }, 'Gelöscht'));
   });
   function addAction(k, j, silent) {
     const t = T(), v = j >= 0 ? VORLAGEN[k][j] : null;

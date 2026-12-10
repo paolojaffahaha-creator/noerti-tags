@@ -120,6 +120,11 @@
       myOffers: () => rpc('my_offers'),
       answerOffer: (id, accept) => rpc('answer_offer', { p_id: id, p_accept: !!accept }),
       cancelOffer: (id) => rpc('cancel_offer', { p_id: id }),
+      // Feedback & Wünsche (Nachtrag 025); die Spielleitung nutzt admin('wuensche' | 'wunsch_setzen' | 'wunsch_loeschen', …)
+      wunschEinreichen: (w) => rpc('wunsch_einreichen', { p_art: w.art, p_titel: w.titel, p_text: w.text, p_figur: w.figur || null, p_kategorie: w.kategorie || null, p_meta: w.meta || null }),
+      meineWuensche: () => rpc('meine_wuensche'),
+      wuenscheGesehen: () => rpc('wuensche_gesehen'),
+      wunschZurueckziehen: (id) => rpc('wunsch_zurueckziehen', { p_id: id }),
       // Push-Nachrichten (Nachtrag 023 + Edge Function push)
       async pushKey() {
         const cfg = await config();
@@ -679,6 +684,12 @@
     const lvOf = (xp) => { let l = 1; while (l < 20 && xp >= xpFuer(l + 1)) l++; return l; };
     const ownerKey = (s, name) => { const k = (name || '').trim().toLowerCase(); if (s.me && s.me.name && s.me.name.toLowerCase() === k) return 'me'; return Object.keys(s.names).find((x) => s.names[x].toLowerCase() === k) || null; };
     const fail = (m) => { throw new Error(m); };
+    const mockWunsch = (x) => { const { mein, name, meta, ...r } = x; return { ...r }; };
+    const mockWuensche = () => { const ago = (h) => new Date(Date.now() - h * 36e5).toISOString(); return [
+      { id: 3, mein: false, name: 'Mo', art: 'fehler', titel: 'Würfel bleibt hängen', text: 'Im Liga-Duell drehte sich der Würfel nach dem Wechseln endlos.', figur: null, kategorie: null, meta: { seite: 'liga/', geraet: 'Android 14 · Chrome' }, status: 'neu', antwort: null, gelesen: true, erstellt: ago(3), geaendert: null },
+      { id: 2, mein: true, name: 'Feigenkönig', art: 'attacke', titel: 'Plattenwurf', text: 'DJ Feige wirft eine Schallplatte – trifft zweimal hintereinander, wenn der erste Wurf klappt.', figur: '005', kategorie: 'angriff', meta: {}, status: 'geplant', antwort: 'Coole Idee! Kommt mit dem nächsten Balancing.', gelesen: false, erstellt: ago(30), geaendert: ago(2) },
+      { id: 1, mein: true, name: 'Feigenkönig', art: 'figur', titel: 'Astronauten-Nörti', text: 'Mit Helm und kleiner Rakete am Rücken.', figur: null, kategorie: null, meta: {}, status: 'neu', antwort: null, gelesen: true, erstellt: ago(50), geaendert: null }
+    ]; };
     const nameOf = (s, k) => (k === 'me' ? s.me && s.me.name : s.names[k]);
     const mockOffer = (s, o) => ({ id: o.id, status: o.status, message: o.message, created_at: o.created_at, decided_at: o.decided_at || null,
       eingehend: o.to === 'me', von: nameOf(s, o.from), an: nameOf(s, o.to),
@@ -747,6 +758,19 @@
       },
       async cancelOffer(id) { await wait(); const s = load(), o = (s.offers || []).find((x) => x.id === id && x.from === 'me' && x.status === 'offen');
         if (!o) fail('Angebot nicht gefunden oder nicht mehr offen'); o.status = 'zurueckgezogen'; o.decided_at = new Date().toISOString(); save(s); return mockOffer(s, o); },
+      // Feedback & Wünsche: eigene Einträge; die Spielleitung „antwortet“ im Testmodus über die Werkstatt
+      async wunschEinreichen(w) { await wait(); const s = load(); if (!s.me || !s.me.name) fail('Erst einen Spielernamen wählen');
+        const titel = String(w.titel || '').trim().replace(/\s+/g, ' '), text = String(w.text || '').trim();
+        if (titel.length < 3 || titel.length > 60) fail('Titel: 3–60 Zeichen'); if (text.length < 3 || text.length > 500) fail('Beschreibung: 3–500 Zeichen');
+        const L = (s.wuensche ||= mockWuensche()), heute = L.filter((x) => x.mein && Date.now() - new Date(x.erstellt) < 864e5).length;
+        if (heute >= 5) fail('Du hast heute schon 5 Wünsche geschickt – morgen geht\'s weiter');
+        const x = { id: Math.max(0, ...L.map((y) => y.id)) + 1, mein: true, name: s.me.name, art: w.art, titel, text, figur: ['attacke', 'fehler', 'feedback'].includes(w.art) ? w.figur || null : null,
+          kategorie: w.art === 'attacke' ? w.kategorie || null : null, meta: w.meta || {}, status: 'neu', antwort: null, gelesen: true, erstellt: new Date().toISOString(), geaendert: null };
+        L.unshift(x); save(s); return mockWunsch(x); },
+      async meineWuensche() { await wait(); const s = load(); return (s.wuensche ||= mockWuensche()).filter((x) => x.mein).map(mockWunsch); },
+      async wuenscheGesehen() { const s = load(); let n = 0; (s.wuensche || []).forEach((x) => { if (x.mein && !x.gelesen) { x.gelesen = true; n++; } }); save(s); return n; },
+      async wunschZurueckziehen(id) { await wait(); const s = load(), L = s.wuensche || [], i = L.findIndex((x) => x.id === id && x.mein && x.status === 'neu');
+        if (i < 0) fail('Nicht gefunden – oder die Spielleitung hat ihn schon angeschaut'); L.splice(i, 1); save(s); return true; },
       async myProfile() { const s = load(); if (!s.me) return null; const st = (s.starter || {}).me;
         return { name: s.me.name, starter: st ? s.figures[st].public_id : null, starter_waehlen: !st && Object.values(s.figures).some((x) => x.owner === 'me') }; },
       async chooseStarter(pid) {
@@ -889,6 +913,12 @@
           if (L.some((x) => x !== p && key(x.name) === key(v))) fail(`Der Name „${v}“ ist schon vergeben`); p.name = v; r = { name: v }; }
         else if (fn === 'move_figures') { const f = find(a.p_from), t = find(a.p_to); if (f === t) fail('Das ist derselbe Spieler'); if (!f.figuren.length) fail(`„${f.name}“ hat keine Figuren`);
           const hat = t.figuren.some((x) => x.starter); r = { figuren: f.figuren.length }; t.figuren.push(...f.figuren.map((x) => ({ ...x, starter: x.starter && !hat }))); f.figuren = []; }
+        else if (fn === 'wuensche') { const W = (s.wuensche ||= mockWuensche()); r = { wuensche: W.map((x) => ({ ...mockWunsch(x), name: x.name, meta: x.meta, konto: true }))
+          .sort((a, b) => (b.status === 'neu') - (a.status === 'neu') || b.erstellt.localeCompare(a.erstellt)), offen: W.filter((x) => x.status === 'neu').length }; }
+        else if (fn === 'wunsch_setzen') { const x = (s.wuensche || []).find((y) => y.id === a.p_id) || fail('Wunsch nicht gefunden'), an = String(a.p_antwort || '').trim() || null;
+          if (!['neu', 'angeschaut', 'geplant', 'umgesetzt', 'abgelehnt', 'doppelt'].includes(a.p_status)) fail('Unbekannter Status');
+          x.gelesen = x.gelesen && x.status === a.p_status && x.antwort === an; Object.assign(x, { status: a.p_status, antwort: an, geaendert: new Date().toISOString() }); r = mockWunsch(x); }
+        else if (fn === 'wunsch_loeschen') { const L = s.wuensche || [], i = L.findIndex((y) => y.id === a.p_id); if (i < 0) fail('Wunsch nicht gefunden'); L.splice(i, 1); r = { ok: true }; }
         else if (fn === 'delete_player') { const p = find(a.p_name); L.splice(L.indexOf(p), 1); r = { figuren: p.figuren.length }; }
         else fail('Unbekannte Funktion');
         save(s); return JSON.parse(JSON.stringify(r));
@@ -980,6 +1010,7 @@
     { href: 'sammlung/', icon: '🗂️', text: 'Meine Sammlung', sub: 'Deine Figuren' },
     { href: 'tausch/', icon: '🤝', text: 'Tauschen', sub: 'Angebote machen & annehmen', badge: true },
     { href: 'bestenliste/', icon: '🏆', text: 'Bestenliste', sub: 'Die stärksten Figuren' },
+    { href: 'wuensche/', icon: '💡', text: 'Wünsche & Feedback', sub: 'Figuren, Attacken, Ideen, Fehler' },
     { href: 'anleitung/', icon: '❓', text: "So geht's", sub: 'Spielanleitung' }
   ];
   function menuBauen() {
