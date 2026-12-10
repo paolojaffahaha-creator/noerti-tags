@@ -2,7 +2,7 @@
    Eigene Seiten/Daten: zuerst Netz (immer aktuell), Cache nur als Rückfall. Schriften/Icons: Cache zuerst.
    Supabase und andere fremde Adressen werden nie angefasst. Bei Änderungen an diesem Ablauf VERSION hochzählen.
    Push-Nachrichten (Nachtrag 023, Edge Function push): anzeigen, Tippen öffnet das Duell bzw. die Tauschseite. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'noerti-' + VERSION;
 const SHELL = ['arena/', 'liga/', 'sammlung/', 'tausch/', 'wuensche/', 'bestenliste/', 'anleitung/', 'f/', 'app/style.css', 'app/common.js', 'app/kampf.js', 'app/feier.js', 'app/pwa.js',
   'config.json', 'figuren.json', 'spieldaten.json', 'manifest.webmanifest', 'app/icons/icon-192.png', 'app/icons/favicon-32.png'];

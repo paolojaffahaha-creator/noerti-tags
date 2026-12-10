@@ -153,6 +153,8 @@
   .wu .kopf b { font: 400 17px var(--disp); overflow-wrap: anywhere; }
   .wu p { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .wu .ant { background: #FFF6D1; border-radius: 8px; padding: 6px 8px; font-size: 13.5px; }
+  .wu.aus { opacity: .6; border-style: dashed; }
+  .wu .skz { width: 120px; height: 120px; object-fit: cover; border: 2px solid var(--ink); border-radius: 10px; background: var(--white); }
   /* Spieler verwalten */
   .pl { border: 2px solid var(--ink); border-radius: 14px; background: var(--white); overflow: hidden; }
   .pl > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
@@ -961,17 +963,23 @@
   function wuHtml(w) {
     const bezug = [w.figur && figName(w.figur), w.kategorie && WU_KAT[w.kategorie]].filter(Boolean).join(' · ');
     const meta = w.meta && (w.meta.seite || w.meta.geraet) ? [w.meta.seite && 'Seite ' + w.meta.seite, w.meta.geraet].filter(Boolean).join(' · ') : '';
-    return `<div class="wu ${w.status === 'neu' ? 'offen' : ''}" data-wu="${w.id}">
+    const oeff = ['figur', 'attacke', 'idee'].includes(w.art);
+    return `<div class="wu ${w.status === 'neu' ? 'offen' : ''} ${w.versteckt ? 'aus' : ''}" data-wu="${w.id}">
       <div class="kopf"><span><span class="small muted">${WU_ART[w.art] || esc(w.art)}${bezug ? ' · ' + esc(bezug) : ''}</span><br><b>${esc(w.titel)}</b></span>
         <span class="bdg ${w.status === 'neu' ? 'warn' : w.status === 'umgesetzt' ? 'ok' : ['abgelehnt', 'doppelt'].includes(w.status) ? 'no' : 'info'}">${esc(WU_ST[w.status] || w.status)}</span></div>
       <p>${esc(w.text)}</p>
+      ${w.bild ? `<a href="#" data-wbild="${esc(w.bild)}"><img class="skz" data-wsrc="${esc(w.bild)}" alt="Skizze"></a>` : ''}
+      ${oeff ? `<span class="small">${w.versteckt ? '🙈 <b>ausgeblendet</b> – nur Einreicher und Spielleitung sehen ihn' : `👍 <b>${w.stimmen || 0}</b> Stimme${w.stimmen === 1 ? '' : 'n'} · öffentlich`}</span>` : '<span class="small muted">🔒 nur für die Spielleitung</span>'}
       ${w.antwort ? `<div class="ant"><b class="small">Deine Antwort:</b> ${esc(w.antwort)}</div>` : ''}
       <span class="small muted">von <b>${esc(w.name)}</b>${w.konto ? '' : ' (Konto gelöscht)'} · ${esc(ago(w.erstellt))}${meta ? ' · ' + esc(meta) : ''}</span>
       <div class="row">${w.status === 'neu' ? '<button class="mini" data-wa="gesehen">👀 Angeschaut</button>' : ''}
-        <button class="mini" data-wa="bearbeiten">Status &amp; Antwort …</button><button class="mini danger" data-wa="loeschen">Löschen</button></div></div>`;
+        <button class="mini" data-wa="bearbeiten">Status &amp; Antwort …</button>
+        ${oeff ? `<button class="mini" data-wa="verstecken">${w.versteckt ? '👁 Wieder zeigen' : '🙈 Ausblenden'}</button>` : ''}
+        <button class="mini danger" data-wa="loeschen">Löschen</button></div></div>`;
   }
   function wuList() {
-    const L = wu.wuensche.filter((w) => wuFilter === 'alle' || (wuFilter === 'offen' ? ['neu', 'angeschaut', 'geplant'].includes(w.status) : w.art === wuFilter));
+    let L = wu.wuensche.filter((w) => wuFilter === 'alle' || wuFilter === 'beliebt' || (wuFilter === 'offen' ? ['neu', 'angeschaut', 'geplant'].includes(w.status) : w.art === wuFilter));
+    if (wuFilter === 'beliebt') L = L.filter((w) => (w.stimmen || 0) > 0).sort((a, b) => b.stimmen - a.stimmen);
     return L.map(wuHtml).join('') || '<p class="small muted" style="margin:0">Nichts in dieser Ansicht.</p>';
   }
   async function renderWuensche() {
@@ -990,13 +998,17 @@
     catch (e) { wu = null; wuFail(e); return; }
     if (tab !== 'wuensche') return;
     const n = (f) => wu.wuensche.filter(f).length;
-    const F = [['offen', 'Offen'], ['alle', 'Alle'], ...Object.entries(WU_ART)];
+    const F = [['offen', 'Offen'], ['beliebt', '👍 Beliebt'], ['alle', 'Alle'], ...Object.entries(WU_ART)];
     $('#root').innerHTML = `<div class="main">
       <section class="card actions" style="gap:10px"><div class="sumrow"><span><b>${wu.offen}</b> neu</span><span><b>${n((w) => w.status === 'geplant')}</b> geplant</span>
         <span><b>${n((w) => w.status === 'umgesetzt')}</b> umgesetzt</span><span><b>${wu.wuensche.length}</b> insgesamt</span></div>
         <div class="row"><div class="seg">${F.map(([k, v]) => `<button data-wf="${k}" aria-pressed="${wuFilter === k}">${esc(v)}</button>`).join('')}</div>
         <button class="mini" data-wa="reload">Neu laden</button></div></section>
       <div id="wuList" class="actions" style="gap:10px">${wuList()}</div></div>`;
+    wuBilder();
+  }
+  async function wuBilder() {
+    for (const img of document.querySelectorAll('img[data-wsrc]')) if (!img.src) img.src = await N.api.wunschBildUrl(img.dataset.wsrc).catch(() => '');
   }
   function wuFail(e) {
     const m = N.errMsg(e);
@@ -1013,7 +1025,9 @@
   }
   root.addEventListener('click', (e) => {
     const f = e.target.closest('[data-wf]');
-    if (f) { wuFilter = f.dataset.wf; document.querySelectorAll('[data-wf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wf === wuFilter))); $('#wuList').innerHTML = wuList(); return; }
+    if (f) { wuFilter = f.dataset.wf; document.querySelectorAll('[data-wf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wf === wuFilter))); $('#wuList').innerHTML = wuList(); wuBilder(); return; }
+    const bl = e.target.closest('[data-wbild]');
+    if (bl) { e.preventDefault(); N.api.wunschBildUrl(bl.dataset.wbild).then((u) => window.open(u, '_blank')); return; }
     const b = e.target.closest('[data-wa]'); if (!b) return;
     const a = b.dataset.wa;
     if (a === 'reload') { renderWuensche(); return; }
@@ -1027,8 +1041,12 @@
         (el) => wuDo('wunsch_setzen', { p_id: w.id, p_status: el.querySelector('#st').value, p_antwort: el.querySelector('#an').value }, 'Gespeichert ✓'));
       el.querySelector('#an').focus();
     }
-    else if (a === 'loeschen') admSheet(`<h2>Löschen?</h2><p class="small">„${esc(w.titel)}“ von ${esc(w.name)} wird endgültig gelöscht (z. B. Spam). Der Spieler sieht ihn danach auch nicht mehr.</p>`,
-        () => wuDo('wunsch_loeschen', { p_id: w.id }, 'Gelöscht'));
+    else if (a === 'verstecken') wuDo('wunsch_verstecken', { p_id: w.id, p_versteckt: !w.versteckt }, w.versteckt ? 'Wieder in der öffentlichen Liste' : 'Ausgeblendet – nicht mehr öffentlich');
+    else if (a === 'loeschen') admSheet(`<h2>Löschen?</h2><p class="small">„${esc(w.titel)}“ von ${esc(w.name)} wird endgültig gelöscht${w.bild ? ', das Bild auch' : ''} (z. B. Spam). Der Spieler sieht ihn danach auch nicht mehr${w.stimmen ? ', die ' + w.stimmen + ' Stimmen sind weg' : ''}. Nur ausblenden geht mit „🙈 Ausblenden“.</p>`,
+        async () => {
+          if (w.bild) await N.api.wunschBildLoeschen(w.bild, admPin()).catch((e) => N.toast('Bild nicht gelöscht: ' + N.errMsg(e), 'err'));
+          return wuDo('wunsch_loeschen', { p_id: w.id }, 'Gelöscht');
+        });
   });
   function addAction(k, j, silent) {
     const t = T(), v = j >= 0 ? VORLAGEN[k][j] : null;

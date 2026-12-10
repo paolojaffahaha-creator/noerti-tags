@@ -46,6 +46,22 @@
   .count { font-size: 12px; color: var(--muted); text-align: right; margin-top: -4px; }
   .tipp { font-size: 13.5px; background: var(--white); border: 2px dashed var(--ink); border-radius: 10px; padding: 8px 10px; margin: 0; }
   .back { align-self: flex-start; padding-left: 0; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { flex: 1; font: 700 14px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 8px 10px; cursor: pointer; min-height: 42px; position: relative; }
+  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--white); }
+  .tabs .dot { position: absolute; top: -5px; right: 6px; min-width: 20px; height: 20px; border-radius: 99px; background: var(--err); color: var(--white); font-size: 12px; display: grid; place-items: center; border: 2px solid var(--white); padding: 0 4px; }
+  .filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+  .filter .seg button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  .w .fuss { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .vote { font: 700 15px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 5px 14px; cursor: pointer; min-height: 38px; }
+  .vote[aria-pressed="true"] { background: var(--marker); box-shadow: 2px 2px 0 var(--ink); }
+  .vote:disabled { cursor: default; opacity: 1; background: var(--paper); border-style: dashed; }
+  .skizze { display: block; padding: 0; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--paper); cursor: zoom-in; max-width: 100%; }
+  .skizze img { display: block; width: 100%; max-height: 220px; object-fit: contain; background: var(--white); }
+  .bildwahl { display: flex; gap: 10px; align-items: center; }
+  .bildwahl img { width: 72px; height: 72px; object-fit: cover; border: 2px solid var(--ink); border-radius: 10px; }
+  .hinweis { font-size: 12.5px; color: var(--muted); margin: 0; }
+  .gross img { width: 100%; border-radius: 10px; border: 2px solid var(--ink); }
 </style>
 </head>
 <body>
@@ -62,26 +78,30 @@
 <script src="../app/pwa.js"></script>
 <script>
 (async () => {
-  const { api, types, esc, toast, sheet, closeSheet, errMsg, fmtDate } = Noerti;
+  const { api, types, esc, toast, sheet, closeSheet, errMsg, fmtDate, shrinkImage } = Noerti;
   const app = document.getElementById('app');
   const qs = new URLSearchParams(location.search);
   const ARTEN = {
-    figur:    { icon: '🖐️', name: 'Neue Figur', sub: 'Welchen Nörti soll es geben?', titel: 'z. B. Astronauten-Nörti',
-                text: 'Wie sieht er aus? Accessoire, Farben, Pose …', tipp: 'Je genauer, desto besser: Was trägt er, was hält er in der Hand, welche Farben?' },
-    attacke:  { icon: '⚔️', name: 'Attacke', sub: 'Neue Aktion für einen Nörti', titel: 'z. B. Plattenwurf',
+    figur:    { icon: '🖐️', name: 'Neue Figur', sub: 'Welchen Nörti soll es geben?', titel: 'z. B. Astronauten-Nörti', bild: 'Skizze oder Foto (optional)',
+                text: 'Wie sieht er aus? Accessoire, Farben, Pose …', tipp: 'Je genauer, desto besser: Was trägt er, was hält er in der Hand, welche Farben? Eine Skizze hilft dem Zeichner sehr.' },
+    attacke:  { icon: '⚔️', name: 'Attacke', sub: 'Neue Aktion für einen Nörti', titel: 'z. B. Plattenwurf', bild: 'Skizze (optional)',
                 text: 'Was passiert? z. B. „trifft zweimal, wenn der erste Wurf klappt“', tipp: 'Zahlen musst du nicht kennen – beschreib einfach, was die Attacke tun soll. Das Balancing macht die Spielleitung.' },
-    idee:     { icon: '💡', name: 'Spielidee', sub: 'Neue Funktion, Regel, Modus', titel: 'z. B. Turnier am Wochenende',
+    idee:     { icon: '💡', name: 'Spielidee', sub: 'Neue Funktion, Regel, Modus', titel: 'z. B. Turnier am Wochenende', bild: 'Bild (optional)',
                 text: 'Was wünschst du dir und warum?', tipp: '' },
-    fehler:   { icon: '🐞', name: 'Fehler melden', sub: 'Etwas klappt nicht', titel: 'z. B. Würfel bleibt hängen',
+    fehler:   { icon: '🐞', name: 'Fehler melden', sub: 'Etwas klappt nicht', titel: 'z. B. Würfel bleibt hängen', bild: 'Bildschirmfoto (optional)',
                 text: 'Was hast du gemacht, was ist passiert, was hättest du erwartet?', tipp: 'Seite und Gerät schicken wir automatisch mit.' },
-    feedback: { icon: '💬', name: 'Feedback', sub: 'Lob, Kritik, alles andere', titel: 'z. B. Liga macht Spaß!',
+    feedback: { icon: '💬', name: 'Feedback', sub: 'Lob, Kritik, alles andere', titel: 'z. B. Liga macht Spaß!', bild: '',
                 text: 'Was möchtest du der Spielleitung sagen?', tipp: '' }
   };
+  const OEFF = ['figur', 'attacke', 'idee'];
   const KATEGORIEN = { angriff: 'Angriff', verteidigung: 'Verteidigung', ausweichen: 'Ausweichen', auftanken: 'Auftanken' };
   const STATUS = { neu: 'neu', angeschaut: 'angeschaut 👀', geplant: 'geplant 🛠️', umgesetzt: 'umgesetzt 🎉', abgelehnt: 'abgelehnt', doppelt: 'schon gewünscht' };
   const missing = (e) => /function|schema cache/i.test(errMsg(e));
   const FEHLT = 'Wünsche kommen gleich – der SQL-Nachtrag 025 fehlt noch in Supabase.';
-  let me = null, allTypes = [], list = [];
+  const VIEW = 'noerti-wuensche-ansicht';
+  let me = null, allTypes = [], mine = [], alle = null;
+  let view = (() => { try { return localStorage.getItem(VIEW) || 'alle'; } catch { return 'alle'; } })(), sort = 'beliebt', filt = '';
+  const setView = (v) => { view = v; try { localStorage.setItem(VIEW, v); } catch {} };
   const tname = (id) => (allTypes.find((t) => t.id === id) || {}).name || 'Typ ' + id;
   // Woher kam der Spieler? (für Fehlermeldungen: ?von=liga/ oder die vorige Seite der App)
   const vonSeite = (() => {
@@ -93,11 +113,14 @@
     const ua = navigator.userAgent;
     const os = /Android [\d.]+/.exec(ua)?.[0] || (/iPhone|iPad/.test(ua) ? 'iOS ' + ((/OS ([\d_]+)/.exec(ua) || [])[1] || '').replace(/_/g, '.') : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : 'anderes');
     const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-    const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · App' : '';
-    return `${os} · ${br}${app} · ${innerWidth}×${innerHeight}`;
+    const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · App' : '';
+    return `${os} · ${br}${inApp} · ${innerWidth}×${innerHeight}`;
   };
+  async function bilderLaden(root) {
+    for (const img of root.querySelectorAll('img[data-bild]')) img.src = await api.wunschBildUrl(img.dataset.bild).catch(() => '');
+  }
 
-  // ---------- Übersicht ----------
+  // ---------- Laden ----------
   async function load() {
     allTypes = await types().catch(() => []);
     try { me = await api.me(); } catch { me = null; }
@@ -112,54 +135,106 @@
       ['art', 'figur'].forEach((k) => qs.delete(k)); history.replaceState(null, '', './' + (qs.toString() ? '?' + qs : ''));
       return form(art, { figur });
     }
-    try { list = await api.meineWuensche(); }
+    try { mine = await api.meineWuensche(); }
     catch (e) { app.innerHTML = `<h1 class="disp">Wünsche</h1><div class="card">${missing(e) ? FEHLT : 'Gerade nicht erreichbar: ' + esc(errMsg(e))}</div>`; return; }
-    renderList();
-    if (list.some((w) => !w.gelesen)) api.wuenscheGesehen().catch(() => {});
+    try { alle = await api.wuenscheListe(sort); } catch { alle = null; }   // ohne Nachtrag 026: nur „Meine“
+    const hl = +((/w=(\d+)/.exec(location.hash) || [])[1] || 0);
+    if (hl) setView(mine.some((w) => w.id === hl) || !alle ? 'meine' : 'alle');
+    if (!alle) setView('meine');
+    render(hl);
+    if (mine.some((w) => !w.gelesen)) api.wuenscheGesehen().catch(() => {});
   }
 
-  function card(w, hl) {
+  // ---------- Karten ----------
+  function card(w, hl, inAlle) {
     const a = ARTEN[w.art] || ARTEN.feedback;
     const bezug = [w.figur ? tname(w.figur) : '', w.kategorie ? KATEGORIEN[w.kategorie] : ''].filter(Boolean).join(' · ');
-    return `<article class="card w ${!w.gelesen ? 'neu' : ''} ${hl ? 'hl' : ''}" id="w${w.id}">
+    const privat = !OEFF.includes(w.art) ? 'nur für die Spielleitung' : w.oeffentlich === false ? 'ausgeblendet – nur du und die Spielleitung sehen ihn' : '';
+    const vote = alle && OEFF.includes(w.art) && w.oeffentlich !== false
+      ? (w.mein ? `<button class="vote" disabled title="Für den eigenen Wunsch kann man nicht stimmen">👍 ${w.stimmen || 0}</button>`
+               : `<button class="vote" data-vote="${w.id}" aria-pressed="${!!w.ich}" aria-label="${w.ich ? 'Stimme zurücknehmen' : 'Dafür stimmen'} (${w.stimmen} Stimmen)">👍 ${w.stimmen || 0}</button>`) : '';
+    return `<article class="card w ${!inAlle && !w.gelesen ? 'neu' : ''} ${hl ? 'hl' : ''}" id="w${w.id}">
       <div class="head"><span><span class="small muted">${a.icon} ${esc(a.name)}${bezug ? ' · ' + esc(bezug) : ''}</span><br><b>${esc(w.titel)}</b></span>
         <span class="status st-${esc(w.status)}">${esc(STATUS[w.status] || w.status)}</span></div>
       <p>${esc(w.text)}</p>
-      ${w.antwort ? `<div class="antwort"><b>ANTWORT DER SPIELLEITUNG${!w.gelesen ? ' · NEU' : ''}</b>${esc(w.antwort)}</div>` : ''}
-      <span class="meta">geschickt am ${esc(fmtDate(w.erstellt))}${w.geaendert ? ' · zuletzt bearbeitet am ' + esc(fmtDate(w.geaendert)) : ''}</span>
-      ${w.status === 'neu' ? `<button class="btn-text back" data-weg="${w.id}" style="padding:4px 0;min-height:0">Zurückziehen</button>` : ''}
+      ${w.bild ? `<button class="skizze" data-gross="${esc(w.bild)}" aria-label="Bild groß ansehen"><img data-bild="${esc(w.bild)}" alt="Skizze zu ${esc(w.titel)}"></button>` : ''}
+      ${w.antwort ? `<div class="antwort"><b>ANTWORT DER SPIELLEITUNG${!inAlle && !w.gelesen ? ' · NEU' : ''}</b>${esc(w.antwort)}</div>` : ''}
+      <div class="fuss"><span class="meta">${inAlle ? `von <b>${esc(w.mein ? 'dir' : w.name)}</b> · ` : 'geschickt '}am ${esc(fmtDate(w.erstellt))}${!inAlle && w.geaendert ? ' · bearbeitet am ' + esc(fmtDate(w.geaendert)) : ''}${privat ? `<br>🔒 ${privat}` : ''}</span>${vote}</div>
+      ${!inAlle && w.status === 'neu' ? `<button class="btn-text back" data-weg="${w.id}" style="padding:4px 0;min-height:0">Zurückziehen</button>` : ''}
     </article>`;
   }
 
-  function renderList() {
-    const hl = +((/w=(\d+)/.exec(location.hash) || [])[1] || 0);
+  function render(hl) {
+    const neu = mine.filter((w) => !w.gelesen).length;
+    const liste = view === 'alle' ? (alle || []).filter((w) => !filt || w.art === filt) : mine;
     app.innerHTML = `
       <section class="sec"><h1 class="disp">Wünsche &amp; Feedback</h1>
-        <p class="muted" style="margin:0">Welchen Nörti soll es als Nächstes geben? Welche Attacke fehlt? Was nervt? Schick es der Spielleitung – du bekommst eine Antwort hier und per 🔔, wenn du Push-Nachrichten eingeschaltet hast.</p></section>
-      <section class="sec"><h2>Was möchtest du schicken?</h2>
-        <div class="arten">${Object.entries(ARTEN).map(([k, a], i, all) => `<button class="art ${i === all.length - 1 && all.length % 2 ? 'wide' : ''}" data-art="${k}">
-          <span class="ic" aria-hidden="true">${a.icon}</span><span><b>${esc(a.name)}</b><br><small>${esc(a.sub)}</small></span></button>`).join('')}</div></section>
-      <section class="sec"><h2>Deine Einträge${list.length ? ` (${list.length})` : ''}</h2>
-        ${list.length ? list.map((w) => card(w, w.id === hl)).join('') : '<p class="small muted" style="margin:0">Noch nichts geschickt.</p>'}</section>`;
-    app.querySelectorAll('[data-art]').forEach((b) => b.onclick = () => form(b.dataset.art, {}));
+        <p class="muted" style="margin:0">Welchen Nörti soll es als Nächstes geben? Welche Attacke fehlt? Was nervt? Schick es der Spielleitung – und gib den Ideen der anderen ein 👍.</p>
+        <button class="btn-main" id="neu">＋ WUNSCH ODER FEEDBACK</button></section>
+      ${alle ? `<nav class="tabs" role="tablist">
+        <button role="tab" data-view="alle" aria-selected="${view === 'alle'}">Alle Wünsche (${alle.length})</button>
+        <button role="tab" data-view="meine" aria-selected="${view === 'meine'}">Meine (${mine.length})${neu ? `<span class="dot" aria-label="${neu} neue Antworten">${neu}</span>` : ''}</button></nav>` : '<h2>Deine Einträge</h2>'}
+      ${view === 'alle' ? `<div class="filter"><div class="seg">${[['', 'Alle'], ...OEFF.map((k) => [k, ARTEN[k].icon + ' ' + ARTEN[k].name.replace('Neue ', '')])].map(([k, v]) =>
+          `<button data-filt="${k}" aria-pressed="${filt === k}">${esc(v)}</button>`).join('')}</div>
+        <div class="seg">${[['beliebt', 'Beliebt'], ['neu', 'Neu']].map(([k, v]) => `<button data-sort="${k}" aria-pressed="${sort === k}">${v}</button>`).join('')}</div></div>
+        <p class="hinweis">Fehler und Feedback sieht nur die Spielleitung. Wird ein Wunsch umgesetzt, bekommt jeder mit 👍 eine Nachricht.</p>` : ''}
+      <section class="sec">${liste.length ? liste.map((w) => card(w, w.id === hl, view === 'alle')).join('')
+        : `<p class="small muted" style="margin:0">${view === 'alle' ? 'Noch keine Wünsche – schick den ersten!' : 'Noch nichts geschickt.'}</p>`}</section>`;
+    app.querySelector('#neu').onclick = pickArt;
+    app.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => { setView(b.dataset.view); render(); });
+    app.querySelectorAll('[data-filt]').forEach((b) => b.onclick = () => { filt = b.dataset.filt; keep(render); });
+    app.querySelectorAll('[data-sort]').forEach((b) => b.onclick = async () => {
+      sort = b.dataset.sort; try { alle = await api.wuenscheListe(sort); } catch (e) { toast(errMsg(e), 'err'); } keep(render);
+    });
+    app.querySelectorAll('[data-vote]').forEach((b) => b.onclick = () => stimme(+b.dataset.vote, b));
+    app.querySelectorAll('[data-gross]').forEach((b) => b.onclick = async () => {
+      const url = await api.wunschBildUrl(b.dataset.gross).catch(() => '');
+      const el = sheet(`<div class="gross"><img src="${esc(url)}" alt=""></div><button class="btn-main" id="ok">SCHLIESSEN</button>`);
+      el.querySelector('#ok').onclick = closeSheet;
+    });
     app.querySelectorAll('[data-weg]').forEach((b) => b.onclick = () => {
-      const el = sheet(`<h2>Zurückziehen?</h2><p>Der Eintrag wird gelöscht. Das geht nur, solange die Spielleitung ihn noch nicht angeschaut hat.</p>
+      const w = mine.find((x) => x.id === +b.dataset.weg);
+      const el = sheet(`<h2>Zurückziehen?</h2><p>Der Eintrag wird gelöscht${w && w.bild ? ', das Bild auch' : ''}. Das geht nur, solange die Spielleitung ihn noch nicht angeschaut hat.</p>
         <button class="btn-main" id="ok">JA, ZURÜCKZIEHEN</button><button class="btn-text" id="no">Abbrechen</button>`);
       el.querySelector('#no').onclick = closeSheet;
       el.querySelector('#ok').onclick = async (ev) => {
         ev.target.disabled = true;
-        try { await api.wunschZurueckziehen(+b.dataset.weg); closeSheet(); toast('Zurückgezogen.'); load(); }
+        try { await api.wunschZurueckziehen(w.id, w.bild); closeSheet(); toast('Zurückgezogen.'); load(); }
         catch (e) { ev.target.disabled = false; toast(errMsg(e), 'err'); }
       };
     });
-    if (hl && document.getElementById('w' + hl)) document.getElementById('w' + hl).scrollIntoView({ block: 'center' });
+    bilderLaden(app);
+    const t = hl && document.getElementById('w' + hl); if (t) t.scrollIntoView({ block: 'center' });
+  }
+  const keep = (fn) => { const y = scrollY; fn(); scrollTo(0, y); };
+
+  async function stimme(id, btn) {
+    const w = (alle || []).find((x) => x.id === id); if (!w) return;
+    const an = !w.ich;
+    Object.assign(w, { ich: an, stimmen: (w.stimmen || 0) + (an ? 1 : -1) });
+    btn.setAttribute('aria-pressed', String(an)); btn.textContent = '👍 ' + w.stimmen; btn.disabled = true;
+    try { const r = await api.wunschStimme(id, an); Object.assign(w, { ich: r.ich, stimmen: r.stimmen }); if (an) toast('Danke für dein 👍'); }
+    catch (e) { Object.assign(w, { ich: !an, stimmen: w.stimmen + (an ? -1 : 1) }); toast(errMsg(e), 'err'); }
+    btn.disabled = false; btn.setAttribute('aria-pressed', String(!!w.ich)); btn.textContent = '👍 ' + w.stimmen;
+  }
+
+  // ---------- Neu: Art wählen ----------
+  function pickArt() {
+    window.scrollTo(0, 0);
+    app.innerHTML = `<button class="btn-text back" id="back">← Zurück</button>
+      <section class="sec"><h1 class="disp">Was möchtest du schicken?</h1>
+        <div class="arten">${Object.entries(ARTEN).map(([k, a], i, all) => `<button class="art ${i === all.length - 1 && all.length % 2 ? 'wide' : ''}" data-art="${k}">
+          <span class="ic" aria-hidden="true">${a.icon}</span><span><b>${esc(a.name)}</b><br><small>${esc(a.sub)}</small></span></button>`).join('')}</div>
+        <p class="hinweis">🖐️ ⚔️ 💡 sehen alle Spieler und können 👍 geben. 🐞 💬 gehen nur an die Spielleitung.</p></section>`;
+    app.querySelector('#back').onclick = () => render();
+    app.querySelectorAll('[data-art]').forEach((b) => b.onclick = () => form(b.dataset.art, {}));
   }
 
   // ---------- Formular ----------
   function form(art, pre) {
     window.scrollTo(0, 0);
     const a = ARTEN[art];
-    let kat = null;
+    let kat = null, blob = null, vorschau = '';
     const figurFeld = art === 'attacke' || art === 'fehler' || art === 'feedback';
     const opts = (allTypes || []).filter((t) => !/^Figur \d{3}$/.test(t.name || '')).map((t) => `<option value="${esc(t.id)}" ${pre.figur === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
     app.innerHTML = `<button class="btn-text back" id="back">← Zurück</button>
@@ -172,16 +247,32 @@
         <label class="field">Titel<input id="titel" maxlength="60" autocomplete="off" placeholder="${esc(a.titel)}"></label>
         <label class="field">Beschreibung<textarea id="text" maxlength="500" placeholder="${esc(a.text)}"></textarea></label>
         <div class="count" id="cnt">0 / 500</div>
+        ${a.bild ? `<div class="field">${esc(a.bild)}<div class="bildwahl" id="bw"></div><input type="file" id="file" accept="image/*" hidden></div>` : ''}
         ${art === 'fehler' ? `<p class="small muted" style="margin:0">Wird mitgeschickt: ${vonSeite ? 'Seite ' + esc(vonSeite) + ' · ' : ''}${esc(geraet())}</p>` : ''}
+        <p class="hinweis">${OEFF.includes(art) ? '👀 Alle Spieler sehen deinen Wunsch mit deinem Namen und können 👍 geben.' : '🔒 Nur die Spielleitung sieht das.'}</p>
         <button class="btn-main" id="send">ABSCHICKEN</button>
       </form>`;
-    app.querySelector('#back').onclick = load;
+    app.querySelector('#back').onclick = () => (mine.length || alle ? pickArt() : load());
     const t = app.querySelector('#titel'), x = app.querySelector('#text'), cnt = app.querySelector('#cnt');
     x.oninput = () => { cnt.textContent = `${x.value.length} / 500`; };
     app.querySelectorAll('#kat [data-k]').forEach((b) => b.onclick = () => {
       kat = kat === b.dataset.k ? null : b.dataset.k;
       app.querySelectorAll('#kat [data-k]').forEach((y) => y.setAttribute('aria-pressed', String(y.dataset.k === kat)));
     });
+    const bw = app.querySelector('#bw'), file = app.querySelector('#file');
+    const drawBild = () => {
+      if (!bw) return;
+      bw.innerHTML = blob ? `<img src="${vorschau}" alt="Vorschau"><button type="button" class="btn-text" id="bweg">Entfernen</button>`
+        : '<button type="button" class="btn" id="bwahl" style="width:auto">📷 Bild wählen</button>';
+      if (blob) bw.querySelector('#bweg').onclick = () => { URL.revokeObjectURL(vorschau); blob = null; drawBild(); };
+      else bw.querySelector('#bwahl').onclick = () => file.click();
+    };
+    if (file) file.onchange = async () => {
+      const f = file.files && file.files[0]; file.value = ''; if (!f) return;
+      try { blob = await shrinkImage(f); vorschau = URL.createObjectURL(blob); drawBild(); }
+      catch (e) { toast(errMsg(e), 'err'); }
+    };
+    drawBild();
     app.querySelector('#f').onsubmit = async (ev) => {
       ev.preventDefault();
       const titel = t.value.trim(), text = x.value.trim();
@@ -191,10 +282,15 @@
       const figur = app.querySelector('#figur') ? app.querySelector('#figur').value || null : null;
       const meta = art === 'fehler' ? { seite: vonSeite, geraet: geraet() } : null;
       try {
-        await api.wunschEinreichen({ art, titel, text, figur, kategorie: kat, meta });
-        toast('Danke! Die Spielleitung schaut es sich an ✓');
-        load();
-      } catch (e) { btn.disabled = false; toast(missing(e) ? FEHLT : errMsg(e), 'err'); }
+        let bild = null;
+        if (blob) { btn.textContent = 'BILD WIRD HOCHGELADEN …'; bild = await api.wunschSkizzeHochladen(blob); }
+        const w = await api.wunschEinreichen({ art, titel, text, figur, kategorie: kat, meta, bild });
+        toast(OEFF.includes(art) ? 'Danke! Dein Wunsch steht jetzt in der Liste ✓' : 'Danke! Die Spielleitung schaut es sich an ✓');
+        setView('meine'); history.replaceState(null, '', location.pathname + location.search + '#w=' + w.id); load();
+      } catch (e) {
+        btn.disabled = false; btn.textContent = 'ABSCHICKEN';
+        toast(missing(e) ? FEHLT : /bucket|wunsch-skizzen/i.test(errMsg(e)) ? 'Bilder gehen erst nach SQL-Nachtrag 026 – ohne Bild nochmal versuchen.' : errMsg(e), 'err');
+      }
     };
     t.focus();
   }

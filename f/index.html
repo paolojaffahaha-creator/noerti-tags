@@ -170,6 +170,7 @@
         ${main}
         ${offen.length ? `<button class="btn" id="reward">⭐ ${offen.length === 1 ? 'Belohnung' : offen.length + ' Belohnungen'} wählen (Level ${offen.join(', ')})</button>` : ''}
         ${readonly ? '' : '<button class="btn" id="arena">In die Arena</button>'}
+        <a class="btn-text" style="text-align:center" href="../wuensche/?art=attacke&amp;figur=${encodeURIComponent(fig.type_id)}">⚔️ Neue Attacke für ${esc(type ? type.name : 'diesen Nörti')} wünschen</a>
         ${readonly && fig.owner_name && !fig.is_mine ? `<a class="btn" href="../tausch/?an=${encodeURIComponent(fig.owner_name)}&will=${encodeURIComponent(fig.public_id)}">🤝 ${esc(fig.owner_name)} ein Tauschangebot machen</a>` : ''}
       </div>
       ${!readonly && !fig.is_mine ? `<p class="small muted hint">${fig.owner_name ? `<b>Übernehmen</b> heißt tauschen: Die Figur wechselt in deine Sammlung und behält Level und Freundebuch. Nur, wenn ${esc(fig.owner_name)} einverstanden ist.` : `<b>Einsammeln:</b> Die Figur gehört dann dir und levelt ab jetzt für dich. Ist es deine allererste, wird sie dein ⭐ Starter mit doppelten XP und Start-Geschenk.`} <b>Kämpfen</b> geht auch ohne Einsammeln. <a href="../anleitung/">So geht's →</a></p>` : ''}

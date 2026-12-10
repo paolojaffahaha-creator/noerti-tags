@@ -1321,7 +1321,8 @@
       ${F.zuschauer ? '<div class="actions"><a class="btn-main" href="../liga/">ZUR LIGA</a></div>'
         : F.online ? `<div class="actions"><a class="btn-main" href="../liga/">ZUR LIGA</a><a class="btn" href="../sammlung/">Meine Sammlung</a></div>
         <p class="small muted" style="margin:0;text-align:center">Neue Belohnungen wählst du in deiner Sammlung.</p>` : `<div class="actions"><button class="btn-main" id="again" ${F.report && !F.report.error ? '' : 'disabled'}>REVANCHE</button>
-        <button class="btn" id="lobby">Aufstellung ändern</button><a class="btn" href="../bestenliste/">Bestenliste</a></div>`}`;
+        <button class="btn" id="lobby">Aufstellung ändern</button><a class="btn" href="../bestenliste/">Bestenliste</a></div>`}
+      <p class="small muted" style="margin:0;text-align:center">Idee für eine Attacke oder ist etwas schiefgelaufen? <a href="../wuensche/?von=arena/">💡 Wünsche &amp; Feedback</a></p>`;
     const rt = app.querySelector('#retry'); if (rt) rt.onclick = () => { F.report = null; renderEnde(); };
     app.querySelectorAll('[data-rw]').forEach((b) => b.onclick = () => {
       const side = b.dataset.rw[0], fi = +b.dataset.rw.slice(1), sf = F.setup[side].figs[fi];
