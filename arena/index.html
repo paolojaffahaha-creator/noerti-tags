@@ -423,6 +423,12 @@
   .bench-row .bench-toggle[aria-expanded=true] { background:var(--paper); }
   .bench-preview { grid-column:1/-1; padding:4px 3px 8px; }
   .bench-preview p { margin:0 0 8px; }
+  .scout-team { display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:6px; }
+  .scout-team button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 3px; border:2px solid var(--ink); border-radius:12px; background:white; color:var(--ink); font:700 12px/1.2 var(--body); cursor:pointer; overflow-wrap:anywhere; }
+  .scout-team button[aria-pressed=true] { background:#fff1b5; box-shadow:inset 0 0 0 2px var(--marker); }
+  .scout-team .thumb { width:38px; height:38px; }
+  .scout-team small { font-size:11px; color:var(--muted); }
+  .scout-body { display:grid; gap:10px; min-width:0; }
   .balance { display:grid; grid-template-columns:1fr auto auto; gap:5px 12px; align-items:center; margin-top:8px; font-variant-numeric:tabular-nums; }
   .balance b { overflow-wrap:anywhere; }
   .balance span { text-align:right; font-weight:700; }
@@ -1019,16 +1025,30 @@
     const button = document.createElement('button');
     button.className = 'inspect';
     button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-label', 'Aktionen von ' + f.name + ' ansehen');
+    button.setAttribute('aria-label', K.bank(s, side).length ? 'Aktionen des Gegnerteams ansehen' : 'Aktionen von ' + f.name + ' ansehen');
     button.innerHTML = '<span>🔍 Aktionen</span>';
     app.querySelector('.fig.far').append(button);
     button.onclick = () => {
-      const cards = scoutCards(s, side, 'Du');
-      const el = sheet(`<div class="scout-head"><h2 id="scout-name">${esc(f.name)}</h2><button aria-label="Schließen">✕</button></div>
-        <p><b>Level ${f.level} · ❤️ ${f.lp}/${f.lpMax} · 🍺 ${f.noerten}/${f.noertenMax}</b></p>
-        <p class="small muted">Mögliche Aktionen · Für Details antippen</p>
-        <div class="moves">${cards}</div>`);
+      const active = s.teams[side].active, bank = K.bank(s, side);
+      const roster = bank.length ? `<div class="scout-team" role="group" aria-label="Gegnerische Figuren">
+        ${[{ f, i:active }, ...bank].map(({ f:fig, i }) => `<button data-scout="${i}" aria-pressed="${i === active}">
+          <small>${i === active ? 'Aktiv' : 'Bank'}</small><span class="thumb hatch">${thumb(fig)}</span>${esc(fig.name)}</button>`).join('')}
+      </div>` : '';
+      const el = sheet(`<div class="scout-head"><h2 id="scout-name">${bank.length ? 'Gegnerteam' : esc(f.name)}</h2><button aria-label="Schließen">✕</button></div>
+        ${roster}<div class="scout-body" aria-live="polite"></div>`);
       el.setAttribute('aria-labelledby', 'scout-name');
+      const choices = el.querySelectorAll('[data-scout]');
+      const show = i => {
+        const fig = s.teams[side].figs[i];
+        choices.forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.scout === i)));
+        el.querySelector('.scout-body').innerHTML = `
+          <p><b>Level ${fig.level} · ❤️ ${fig.lp}/${fig.lpMax} · 🍺 ${fig.noerten}/${fig.noertenMax}</b></p>
+          <p class="small muted">${i === active ? 'Mögliche Aktionen' : 'Bank · Aktuelle Werte'} · Für Details antippen</p>
+          <div class="moves">${scoutCards(previewState(s, side, i), side, 'Du')}</div>`;
+        el.scrollTop = 0;
+      };
+      choices.forEach(b => b.onclick = () => show(+b.dataset.scout));
+      show(active);
       const close = () => { closeSheet(); button.focus({preventScroll:true}); };
       el.querySelector('button').onclick = close;
       el.onkeydown = e => { if (e.key === 'Escape') close(); };
@@ -1060,12 +1080,16 @@
       </div>`).join('')}</div>`;
   }
 
+  // Nur für die Berechnung als aktiv betrachten. Der echte Zug bleibt unverändert.
+  function previewState(s, side, i) {
+    return { ...s, teams: { ...s.teams, [side]: { ...s.teams[side], active: i } } };
+  }
+
   function bindBench(root, s, side) {
     root.querySelectorAll('[data-preview]').forEach(button => button.onclick = () => {
       const i = +button.dataset.preview, panel = root.querySelector('#bench-' + i);
       if (!panel.hasChildNodes()) {
-        // Nur für die Berechnung als aktiv betrachten. Der echte Zug bleibt unverändert.
-        const preview = { ...s, teams: { ...s.teams, [side]: { ...s.teams[side], active: i } } };
+        const preview = previewState(s, side, i);
         panel.innerHTML = `<p class="small muted">Vorschau mit aktuellen Werten · Für Details antippen</p>
           <div class="moves">${scoutCards(preview, side, 'Gegner')}</div>`;
       }
