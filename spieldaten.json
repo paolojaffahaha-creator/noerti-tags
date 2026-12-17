@@ -22,9 +22,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "pollenwolke",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pollenwolke"
           }
         ],
         "5": [
@@ -36,15 +36,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "blaetterdach",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "blaetterdach"
           },
           {
             "art": "verbessern",
-            "aktion": "giesskanne",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "giesskanne"
           }
         ],
         "7": [
@@ -76,9 +76,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "pollenwolke",
             "feld": "effekt",
-            "wert": 10
+            "wert": 10,
+            "aktion": "pollenwolke"
           }
         ],
         "11": [
@@ -114,9 +114,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "dornenranke",
             "feld": "effekt",
-            "wert": 2
+            "wert": 2,
+            "aktion": "dornenranke"
           }
         ],
         "15": [
@@ -140,9 +140,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "dornenranke",
             "feld": "wert",
-            "wert": 4
+            "wert": 4,
+            "aktion": "dornenranke"
           }
         ],
         "18": [
@@ -164,6 +164,7 @@
           }
         ]
       },
+      "rolle": "Störer – schwächt den Gegner mit Gebrabbel und Gift, hält selbst wenig aus",
       "tempo": 6,
       "aktionen": [
         {
@@ -180,9 +181,9 @@
           "effekte": [
             {
               "art": "chance",
+              "wann": "erfolg",
               "wert": -20,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
@@ -207,9 +208,9 @@
           "effekte": [
             {
               "art": "gift",
+              "wann": "erfolg",
               "wert": 5,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 3
             }
           ],
@@ -228,9 +229,9 @@
           "kosten": 18,
           "sonder": {},
           "wuerfe": {
+            "n": 4,
             "art": "kette",
             "chance": 70,
-            "n": 4,
             "steigerung": 3
           },
           "effekte": [],
@@ -278,49 +279,15 @@
           "effekte": [
             {
               "art": "schutz",
+              "wann": "immer",
               "wert": 25,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 2
             }
           ],
           "ausgaenge": [
             {
               "wert": 60,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "im_wind",
-          "kat": "ausweichen",
-          "name": "Weg wehen",
-          "start": true,
-          "kosten": 6,
-          "sonder": {},
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 45
-          },
-          "effekte": [
-            {
-              "art": "chance",
-              "wert": -15,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
               "anteil": 100
             }
           ]
@@ -354,9 +321,9 @@
             "lp": 8
           },
           "wuerfe": {
+            "n": 3,
             "art": "mehrfach",
-            "chance": 70,
-            "n": 3
+            "chance": 70
           },
           "effekte": [],
           "ausgaenge": [
@@ -368,8 +335,7 @@
         }
       ],
       "lp_faktor": 0.95,
-      "noerten_faktor": 1.05,
-      "rolle": "Störer – schwächt den Gegner mit Gebrabbel und Gift, hält selbst wenig aus"
+      "noerten_faktor": 1.05
     },
     "002": {
       "name": "Wichtel",
@@ -393,9 +359,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "kickflip",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "kickflip"
           }
         ],
         "5": [
@@ -407,15 +373,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "helm_auf",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "helm_auf"
           },
           {
             "art": "verbessern",
-            "aktion": "energydrink",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "energydrink"
           }
         ],
         "7": [
@@ -447,9 +413,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "ollie",
-            "feld": "chance",
-            "wert": 5
+            "kat": "verteidigung",
+            "feld": "kosten",
+            "wert": -1
           }
         ],
         "11": [
@@ -485,9 +451,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "kickflip",
             "feld": "wert",
-            "wert": 4
+            "wert": 4,
+            "aktion": "kickflip"
           }
         ],
         "15": [
@@ -511,9 +477,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "grind",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "grind"
           }
         ],
         "18": [
@@ -535,6 +501,7 @@
           }
         ]
       },
+      "rolle": "Flink – das höchste Tempo, packt Geschenke aus dem Glücksrad",
       "tempo": 8,
       "aktionen": [
         {
@@ -571,10 +538,10 @@
           },
           "effekte": [
             {
-              "art": "ausweichen",
+              "art": "schutz",
+              "wann": "erfolg",
               "wert": 15,
               "ziel": "selbst",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
@@ -593,9 +560,9 @@
           "kosten": 18,
           "sonder": {},
           "wuerfe": {
+            "n": 5,
             "art": "kette",
             "chance": 70,
-            "n": 5,
             "steigerung": 2
           },
           "effekte": [],
@@ -626,57 +593,29 @@
           ]
         },
         {
-          "id": "ollie",
-          "kat": "ausweichen",
-          "name": "Geschenke holen",
-          "start": true,
-          "kosten": 6,
+          "id": "salto",
+          "kat": "verteidigung",
+          "name": "Kaminrutsche",
+          "start": false,
+          "kosten": 8,
           "sonder": {},
           "wuerfe": {
             "art": "einfach",
-            "chance": 55
+            "chance": 65
           },
           "effekte": [
             {
-              "art": "chance",
-              "wert": 15,
+              "art": "tempo",
+              "wert": 2,
               "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
               "wann": "erfolg",
               "runden": 1
             }
           ],
           "ausgaenge": [
             {
-              "wert": 0,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "salto",
-          "kat": "ausweichen",
-          "name": "Kaminrutsche",
-          "start": false,
-          "kosten": 8,
-          "sonder": {
-            "gegenschlag": 12
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 50
-          },
-          "effekte": [],
-          "ausgaenge": [
-            {
-              "wert": 0,
-              "anteil": 100
+              "anteil": 100,
+              "wert": 40
             }
           ]
         },
@@ -730,8 +669,7 @@
         }
       ],
       "lp_faktor": 0.9,
-      "noerten_faktor": 1,
-      "rolle": "Flink – das höchste Tempo, weicht gern aus und packt Geschenke aus dem Glücksrad"
+      "noerten_faktor": 1
     },
     "003": {
       "name": "Doggylover",
@@ -755,9 +693,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "pfotenhiebe",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pfotenhiebe"
           }
         ],
         "5": [
@@ -769,15 +707,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "hund_als_schild",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "hund_als_schild"
           },
           {
             "art": "verbessern",
-            "aktion": "schluck",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "schluck"
           }
         ],
         "7": [
@@ -809,9 +747,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "pfotenhiebe",
             "feld": "n",
-            "wert": 1
+            "wert": 1,
+            "aktion": "pfotenhiebe"
           }
         ],
         "11": [
@@ -847,9 +785,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "hund_als_schild",
             "feld": "wert",
-            "wert": 5
+            "wert": 5,
+            "aktion": "hund_als_schild"
           }
         ],
         "15": [
@@ -873,9 +811,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "wildes_toben",
             "feld": "wert",
-            "wert": 2
+            "wert": 2,
+            "aktion": "wildes_toben"
           }
         ],
         "18": [
@@ -897,6 +835,7 @@
           }
         ]
       },
+      "rolle": "Zäh – viele Lebenspunkte, Mehrfach-Treffer und der Hund als Schild",
       "tempo": 4,
       "aktionen": [
         {
@@ -907,9 +846,9 @@
           "kosten": 18,
           "sonder": {},
           "wuerfe": {
+            "n": 3,
             "art": "mehrfach",
-            "chance": 65,
-            "n": 3
+            "chance": 65
           },
           "effekte": [],
           "ausgaenge": [
@@ -927,10 +866,10 @@
           "kosten": 20,
           "sonder": {},
           "wuerfe": {
-            "art": "zufall",
-            "chance": 75,
             "n": 2,
-            "bis": 4
+            "art": "zufall",
+            "bis": 4,
+            "chance": 75
           },
           "effekte": [],
           "ausgaenge": [
@@ -996,51 +935,15 @@
           "effekte": [
             {
               "art": "chance",
+              "wann": "erfolg",
               "wert": -15,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
           "ausgaenge": [
             {
               "wert": 50,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "verstecken",
-          "kat": "ausweichen",
-          "name": "Hinterm Hund verstecken",
-          "start": true,
-          "kosten": 6,
-          "sonder": {
-            "fest": true
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 45
-          },
-          "effekte": [
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "chance",
-              "wert": 20,
-              "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
               "anteil": 100
             }
           ]
@@ -1087,8 +990,7 @@
         }
       ],
       "lp_faktor": 1.15,
-      "noerten_faktor": 1,
-      "rolle": "Zäh – viele Lebenspunkte, Mehrfach-Treffer und der Hund als Schild"
+      "noerten_faktor": 1
     },
     "004": {
       "name": "Original Nörti",
@@ -1112,9 +1014,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "fingerschnipp",
             "feld": "wert",
-            "wert": 2
+            "wert": 2,
+            "aktion": "fingerschnipp"
           }
         ],
         "5": [
@@ -1126,15 +1028,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "klein_machen",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "klein_machen"
           },
           {
             "art": "verbessern",
-            "aktion": "schluck",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "schluck"
           }
         ],
         "7": [
@@ -1226,9 +1128,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "doppelfeige",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "doppelfeige"
           }
         ],
         "18": [
@@ -1250,6 +1152,7 @@
           }
         ]
       },
+      "rolle": "Allrounder – verlässliche Treffer und viele Arten zu tanken",
       "tempo": 6,
       "aktionen": [
         {
@@ -1279,9 +1182,9 @@
           "kosten": 24,
           "sonder": {},
           "wuerfe": {
+            "n": 2,
             "art": "mehrfach",
-            "chance": 75,
-            "n": 2
+            "chance": 75
           },
           "effekte": [],
           "ausgaenge": [
@@ -1299,9 +1202,9 @@
           "kosten": 20,
           "sonder": {},
           "wuerfe": {
+            "n": 5,
             "art": "kette",
             "chance": 70,
-            "n": 5,
             "steigerung": 2
           },
           "effekte": [],
@@ -1345,9 +1248,9 @@
           "effekte": [
             {
               "art": "noerten",
+              "wann": "erfolg",
               "wert": -12,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
@@ -1359,65 +1262,29 @@
           ]
         },
         {
-          "id": "seitschritt",
-          "kat": "ausweichen",
-          "name": "Seitschritt",
-          "start": true,
-          "kosten": 6,
-          "sonder": {},
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 50
-          },
-          "effekte": [
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "chance",
-              "wert": 20,
-              "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
-              "anteil": 100
-            }
-          ]
-        },
-        {
           "id": "wegrollen",
-          "kat": "ausweichen",
+          "kat": "verteidigung",
           "name": "Wegrollen",
           "start": false,
           "kosten": 4,
-          "sonder": {
-            "halb": true
-          },
+          "sonder": {},
           "wuerfe": {
             "art": "einfach",
-            "chance": 50
+            "chance": 65
           },
           "effekte": [
             {
               "art": "chance",
+              "wann": "erfolg",
               "wert": 20,
               "ziel": "selbst",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
           "ausgaenge": [
             {
-              "wert": 0,
-              "anteil": 100
+              "anteil": 100,
+              "wert": 40
             }
           ]
         },
@@ -1471,9 +1338,9 @@
           "kosten": 0,
           "sonder": {},
           "wuerfe": {
+            "n": 4,
             "art": "mehrfach",
-            "chance": 75,
-            "n": 4
+            "chance": 75
           },
           "effekte": [],
           "ausgaenge": [
@@ -1485,8 +1352,7 @@
         }
       ],
       "lp_faktor": 1,
-      "noerten_faktor": 1,
-      "rolle": "Allrounder – verlässliche Treffer und viele Arten zu tanken"
+      "noerten_faktor": 1
     },
     "005": {
       "name": "Edles Nörti",
@@ -1510,9 +1376,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "abtauchen",
-            "feld": "chance",
-            "wert": 5
+            "kat": "verteidigung",
+            "feld": "kosten",
+            "wert": -1
           }
         ],
         "5": [
@@ -1524,15 +1390,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "boxenwand",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "boxenwand"
           },
           {
             "art": "verbessern",
-            "aktion": "schluck",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "schluck"
           }
         ],
         "7": [
@@ -1564,9 +1430,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "boxenwand",
             "feld": "wert",
-            "wert": 4
+            "wert": 4,
+            "aktion": "boxenwand"
           }
         ],
         "11": [
@@ -1598,15 +1464,15 @@
         "14": [
           {
             "art": "verbessern",
-            "aktion": "bass_drop",
             "feld": "wert",
-            "wert": 5
+            "wert": 5,
+            "aktion": "bass_drop"
           },
           {
             "art": "verbessern",
-            "aktion": "boxenwand",
             "feld": "wert",
-            "wert": 6
+            "wert": 6,
+            "aktion": "boxenwand"
           }
         ],
         "15": [
@@ -1630,9 +1496,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "schallwelle",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "schallwelle"
           }
         ],
         "18": [
@@ -1654,6 +1520,7 @@
           }
         ]
       },
+      "rolle": "Glücksritter – langsam, aber mit großen Treffern aus dem Glücksrad",
       "tempo": 3,
       "aktionen": [
         {
@@ -1697,16 +1564,16 @@
           "effekte": [
             {
               "art": "schaden",
+              "wann": "immer",
               "wert": 40,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 1
             },
             {
               "art": "chance",
+              "wann": "immer",
               "wert": 10,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 1
             }
           ],
@@ -1724,7 +1591,7 @@
           "start": false,
           "kosten": 12,
           "sonder": {
-            "unausweichlich": true
+            "durchschlag": 20
           },
           "wuerfe": {
             "art": "einfach",
@@ -1755,43 +1622,6 @@
           "ausgaenge": [
             {
               "wert": 15,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "abtauchen",
-          "kat": "ausweichen",
-          "name": "Vornehm zurücklehnen",
-          "start": true,
-          "kosten": 6,
-          "sonder": {
-            "fest": true,
-            "halb": true
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 40
-          },
-          "effekte": [
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "chance",
-              "wert": 20,
-              "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
               "anteil": 100
             }
           ]
@@ -1829,9 +1659,9 @@
           "effekte": [
             {
               "art": "tank",
+              "wann": "immer",
               "wert": 6,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 2
             }
           ],
@@ -1844,8 +1674,7 @@
         }
       ],
       "lp_faktor": 1.1,
-      "noerten_faktor": 1,
-      "rolle": "Glücksritter – langsam, aber mit großen Treffern aus dem Glücksrad"
+      "noerten_faktor": 1
     },
     "006": {
       "name": "Dj Nörti",
@@ -1869,9 +1698,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "dj_beat",
             "feld": "wert",
-            "wert": 1
+            "wert": 1,
+            "aktion": "dj_beat"
           }
         ],
         "5": [
@@ -1883,15 +1712,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "dj_kopfhoerer",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "dj_kopfhoerer"
           },
           {
             "art": "verbessern",
-            "aktion": "dj_mate",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "dj_mate"
           }
         ],
         "7": [
@@ -1923,9 +1752,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "dj_scratch",
             "feld": "wert",
-            "wert": 2
+            "wert": 2,
+            "aktion": "dj_scratch"
           }
         ],
         "11": [
@@ -1961,9 +1790,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "dj_mate",
             "feld": "wert",
-            "wert": 4
+            "wert": 4,
+            "aktion": "dj_mate"
           }
         ],
         "15": [
@@ -1987,9 +1816,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "dj_beat",
             "feld": "wert",
-            "wert": 1
+            "wert": 1,
+            "aktion": "dj_beat"
           }
         ],
         "18": [
@@ -2011,6 +1840,7 @@
           }
         ]
       },
+      "rolle": "Rhythmus – Ketten-Beats, Tempo-Tricks und der große Drop",
       "tempo": 6,
       "aktionen": [
         {
@@ -2021,9 +1851,9 @@
           "kosten": 16,
           "sonder": {},
           "wuerfe": {
+            "n": 4,
             "art": "kette",
             "chance": 65,
-            "n": 4,
             "steigerung": 3
           },
           "effekte": [],
@@ -2042,16 +1872,16 @@
           "kosten": 14,
           "sonder": {},
           "wuerfe": {
+            "n": 2,
             "art": "mehrfach",
-            "chance": 80,
-            "n": 2
+            "chance": 80
           },
           "effekte": [
             {
               "art": "tempo",
+              "wann": "erfolg",
               "wert": -1,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 2
             }
           ],
@@ -2122,49 +1952,15 @@
           "effekte": [
             {
               "art": "schaden",
+              "wann": "erfolg",
               "wert": -30,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
           "ausgaenge": [
             {
               "wert": 35,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "dj_moonwalk",
-          "kat": "ausweichen",
-          "name": "Moonwalk",
-          "start": true,
-          "kosten": 6,
-          "sonder": {},
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 50
-          },
-          "effekte": [
-            {
-              "art": "tempo",
-              "wert": 2,
-              "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 2
-            },
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
               "anteil": 100
             }
           ]
@@ -2202,9 +1998,9 @@
           "effekte": [
             {
               "art": "tank",
+              "wann": "immer",
               "wert": 6,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 3
             }
           ],
@@ -2217,8 +2013,7 @@
         }
       ],
       "lp_faktor": 0.9,
-      "noerten_faktor": 1.05,
-      "rolle": "Rhythmus – Ketten-Beats, Tempo-Tricks und der große Drop"
+      "noerten_faktor": 1.05
     },
     "007": {
       "name": "Super Nörti",
@@ -2242,9 +2037,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "sn_superschlag",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "sn_superschlag"
           }
         ],
         "5": [
@@ -2256,15 +2051,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "sn_cape",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "sn_cape"
           },
           {
             "art": "verbessern",
-            "aktion": "sn_fruehstueck",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "sn_fruehstueck"
           }
         ],
         "7": [
@@ -2296,9 +2091,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "sn_superschlag",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "sn_superschlag"
           }
         ],
         "11": [
@@ -2358,9 +2153,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "sn_ueberschall",
             "feld": "wert",
-            "wert": 5
+            "wert": 5,
+            "aktion": "sn_ueberschall"
           }
         ],
         "18": [
@@ -2382,6 +2177,7 @@
           }
         ]
       },
+      "rolle": "Held – harter Superschlag, schnell, schützt sich mit dem Cape",
       "tempo": 7,
       "aktionen": [
         {
@@ -2488,27 +2284,20 @@
           ]
         },
         {
-          "id": "sn_abheben",
-          "kat": "ausweichen",
-          "name": "Abheben",
-          "start": true,
-          "kosten": 6,
+          "id": "sn_sturzflug",
+          "kat": "verteidigung",
+          "name": "Sturzflug",
+          "start": false,
+          "kosten": 8,
           "sonder": {},
           "wuerfe": {
             "art": "einfach",
-            "chance": 50
+            "chance": 65
           },
           "effekte": [
             {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "chance",
-              "wert": 20,
+              "art": "tempo",
+              "wert": 2,
               "ziel": "selbst",
               "wann": "erfolg",
               "runden": 1
@@ -2516,29 +2305,8 @@
           ],
           "ausgaenge": [
             {
-              "wert": 0,
-              "anteil": 100
-            }
-          ]
-        },
-        {
-          "id": "sn_sturzflug",
-          "kat": "ausweichen",
-          "name": "Sturzflug",
-          "start": false,
-          "kosten": 8,
-          "sonder": {
-            "gegenschlag": 12
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 45
-          },
-          "effekte": [],
-          "ausgaenge": [
-            {
-              "wert": 0,
-              "anteil": 100
+              "anteil": 100,
+              "wert": 40
             }
           ]
         },
@@ -2575,9 +2343,9 @@
           "effekte": [
             {
               "art": "schaden",
+              "wann": "immer",
               "wert": 25,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 1
             }
           ],
@@ -2590,8 +2358,7 @@
         }
       ],
       "lp_faktor": 1,
-      "noerten_faktor": 0.95,
-      "rolle": "Held – harter Superschlag, schnell, schützt sich mit dem Cape"
+      "noerten_faktor": 0.95
     },
     "008": {
       "name": "Glücks Nörti",
@@ -2615,9 +2382,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "gl_klee",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "gl_klee"
           }
         ],
         "5": [
@@ -2629,15 +2396,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "gl_teddy",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "gl_teddy"
           },
           {
             "art": "verbessern",
-            "aktion": "gl_keks",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "gl_keks"
           }
         ],
         "7": [
@@ -2669,9 +2436,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "gl_klee",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "gl_klee"
           }
         ],
         "11": [
@@ -2707,9 +2474,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "gl_vierblatt",
             "feld": "n",
-            "wert": 1
+            "wert": 1,
+            "aktion": "gl_vierblatt"
           }
         ],
         "15": [
@@ -2733,9 +2500,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "gl_teddy",
             "feld": "chance",
-            "wert": 10
+            "wert": 10,
+            "aktion": "gl_teddy"
           }
         ],
         "18": [
@@ -2757,6 +2524,7 @@
           }
         ]
       },
+      "rolle": "Glückspilz – Angriff, Abwehr und Tanken laufen über das Glücksrad",
       "tempo": 5,
       "aktionen": [
         {
@@ -2798,10 +2566,10 @@
           "kosten": 20,
           "sonder": {},
           "wuerfe": {
-            "art": "zufall",
-            "chance": 75,
             "n": 1,
-            "bis": 4
+            "art": "zufall",
+            "bis": 4,
+            "chance": 75
           },
           "effekte": [],
           "ausgaenge": [
@@ -2860,72 +2628,36 @@
           ]
         },
         {
-          "id": "gl_glueck",
-          "kat": "ausweichen",
-          "name": "Glück gehabt",
-          "start": true,
-          "kosten": 6,
-          "sonder": {
-            "fest": true
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 50
-          },
-          "effekte": [
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            },
-            {
-              "art": "chance",
-              "wert": 20,
-              "ziel": "selbst",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
-              "anteil": 100
-            }
-          ]
-        },
-        {
           "id": "gl_toitoi",
-          "kat": "ausweichen",
+          "kat": "verteidigung",
           "name": "Toi, toi, toi",
           "start": false,
           "kosten": 6,
           "sonder": {},
           "wuerfe": {
             "art": "einfach",
-            "chance": 50
+            "chance": 65
           },
           "effekte": [
             {
               "art": "chance",
+              "wann": "erfolg",
               "wert": 25,
               "ziel": "selbst",
-              "wann": "erfolg",
               "runden": 1
             },
             {
               "art": "schaden",
+              "wann": "erfolg",
               "wert": 20,
               "ziel": "selbst",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
           "ausgaenge": [
             {
-              "wert": 0,
-              "anteil": 100
+              "anteil": 100,
+              "wert": 40
             }
           ]
         },
@@ -2970,9 +2702,9 @@
           "effekte": [
             {
               "art": "regen",
+              "wann": "immer",
               "wert": 5,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 2
             }
           ],
@@ -2985,8 +2717,7 @@
         }
       ],
       "lp_faktor": 1,
-      "noerten_faktor": 1,
-      "rolle": "Glückspilz – Angriff, Abwehr und Tanken laufen über das Glücksrad"
+      "noerten_faktor": 1
     },
     "009": {
       "name": "Piratennörti",
@@ -3010,9 +2741,9 @@
         "4": [
           {
             "art": "verbessern",
-            "aktion": "pi_saebel",
             "feld": "wert",
-            "wert": 1
+            "wert": 1,
+            "aktion": "pi_saebel"
           }
         ],
         "5": [
@@ -3024,15 +2755,15 @@
         "6": [
           {
             "art": "verbessern",
-            "aktion": "pi_holzbein",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pi_holzbein"
           },
           {
             "art": "verbessern",
-            "aktion": "pi_rum",
             "feld": "wert",
-            "wert": 3
+            "wert": 3,
+            "aktion": "pi_rum"
           }
         ],
         "7": [
@@ -3064,9 +2795,9 @@
         "10": [
           {
             "art": "verbessern",
-            "aktion": "pi_saebel",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pi_saebel"
           }
         ],
         "11": [
@@ -3102,9 +2833,9 @@
           },
           {
             "art": "verbessern",
-            "aktion": "pi_pluendern",
             "feld": "effekt",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pi_pluendern"
           }
         ],
         "15": [
@@ -3128,9 +2859,9 @@
         "17": [
           {
             "art": "verbessern",
-            "aktion": "pi_kanone",
             "feld": "chance",
-            "wert": 5
+            "wert": 5,
+            "aktion": "pi_kanone"
           }
         ],
         "18": [
@@ -3152,6 +2883,7 @@
           }
         ]
       },
+      "rolle": "Plünderer – langsam auf dem Holzbein, Doppelhieb mit dem Säbel, klaut Nörten",
       "tempo": 4,
       "aktionen": [
         {
@@ -3162,9 +2894,9 @@
           "kosten": 18,
           "sonder": {},
           "wuerfe": {
+            "n": 2,
             "art": "mehrfach",
-            "chance": 75,
-            "n": 2
+            "chance": 75
           },
           "effekte": [],
           "ausgaenge": [
@@ -3188,9 +2920,9 @@
           "effekte": [
             {
               "art": "noerten",
+              "wann": "erfolg",
               "wert": -8,
               "ziel": "gegner",
-              "wann": "erfolg",
               "runden": 1
             }
           ],
@@ -3271,36 +3003,6 @@
           ]
         },
         {
-          "id": "pi_bord",
-          "kat": "ausweichen",
-          "name": "Über Bord",
-          "start": true,
-          "kosten": 5,
-          "sonder": {
-            "fest": true,
-            "halb": true
-          },
-          "wuerfe": {
-            "art": "einfach",
-            "chance": 40
-          },
-          "effekte": [
-            {
-              "art": "noerten",
-              "wert": -10,
-              "ziel": "gegner",
-              "wann": "erfolg",
-              "runden": 1
-            }
-          ],
-          "ausgaenge": [
-            {
-              "wert": 0,
-              "anteil": 100
-            }
-          ]
-        },
-        {
           "id": "pi_rum",
           "kat": "auftanken",
           "name": "Buddel Rum",
@@ -3337,9 +3039,9 @@
           "effekte": [
             {
               "art": "tank",
+              "wann": "immer",
               "wert": 6,
               "ziel": "selbst",
-              "wann": "immer",
               "runden": 3
             }
           ],
@@ -3352,8 +3054,7 @@
         }
       ],
       "lp_faktor": 1.1,
-      "noerten_faktor": 1,
-      "rolle": "Plünderer – langsam auf dem Holzbein, Doppelhieb mit dem Säbel, klaut Nörten"
+      "noerten_faktor": 1
     }
   },
   "format": 2,
@@ -3373,6 +3074,7 @@
         "wert": 72
       }
     ],
+    "streifer": 0.5,
     "xp_kurve": [
       40,
       90,
@@ -3397,6 +3099,9 @@
     "pegel_max": 100,
     "pegel_pct": 20,
     "max_runden": 12,
+    "patzer_bis": 1,
+    "abwehr_bonus": 35,
+    "ruhe_schaden": 70,
     "xp_begegnung": 20,
     "kampf_noerten": [
       {
@@ -3412,56 +3117,60 @@
         "wert": 100
       }
     ],
+    "liga_live_uhr": 1,
     "xp_niederlage": 10,
-    "ausweichen_max": 75,
-    "ausweichen_min": 25,
+    "frische_kosten": 50,
     "kampf_standard": 1,
     "konter_noerten": 10,
-    "konter_schaden": 15,
+    "konter_schaden": 0,
     "konter_treffer": 20,
+    "liga_nachtruhe": 1,
     "pegel_ab_runde": 3,
     "starter_faktor": 2,
+    "abtausch_faktor": 0.8,
+    "frist_auftanken": 1,
+    "liga_frist_auto": 0,
+    "liga_frist_live": 90,
+    "liga_strafzonen": [
+      {
+        "ab": 24,
+        "bis": 2,
+        "von": 2,
+        "zug": 3
+      },
+      {
+        "ab": 6,
+        "bis": 8,
+        "von": 3,
+        "zug": 1
+      }
+    ],
     "sammlung_faktor": 0.5,
+    "frische_erholung": 20,
     "getroffen_faktor": 1.25,
+    "liga_frist_async": 10800,
+    "liga_tag_min_std": 6,
     "starter_geschenk": 90,
     "xp_unentschieden": 20,
-    "ausweichen_pro_tempo": 5,
+    "liga_async_strafe": 1,
+    "liga_live_zugzeit": 60,
+    "liga_live_bank_max": 30,
+    "liga_versaeumt_max": 3,
+    "abwehr_chance_bonus": 10,
+    "liga_live_auszeit_s": 60,
+    "liga_live_auszeiten": 2,
+    "liga_bestaetigung_std": 12,
+    "liga_tagesende_strafe": 1,
+    "frische_noerten_faktor": 0.5,
+    "liga_tag_wartezeit_min": 30,
+    "liga_async_zuglimit_std": 24,
+    "liga_frist_nacheinander": 1800,
+    "liga_straf_intervall_min": 30,
+    "auftanken_streifer_faktor": 0.5,
+    "liga_live_einschlafen_max": 5,
     "auftanken_getroffen_faktor": 0,
     "verteidigung_fehlschlag_faktor": 1,
     "auftanken_gegen_verteidigen_faktor": 2,
-    "frische_kosten": 50,
-    "frische_erholung": 20,
-    "frische_noerten_faktor": 0.5,
-    "liga_frist_live": 90,
-    "liga_frist_nacheinander": 1800,
-    "liga_async_zuglimit_std": 24,
-    "liga_frist_async": 10800,
-    "liga_versaeumt_max": 3,
-    "liga_tagesende_strafe": 1,
-    "liga_tag_wartezeit_min": 30,
-    "liga_frist_auto": 0,
-    "liga_live_uhr": 1,
-    "liga_live_zugzeit": 35,
-    "liga_live_bank_max": 30,
-    "liga_live_auszeiten": 2,
-    "liga_live_auszeit_s": 60,
-    "liga_live_einschlafen_max": 3,
-    "frist_auftanken": 1,
-    "liga_async_strafe": 1,
-    "liga_straf_intervall_min": 30,
-    "liga_nachtruhe": 1,
-    "liga_strafzonen": [{ "ab": 24, "zug": 3, "von": 2, "bis": 2 }, { "ab": 6, "zug": 1, "von": 3, "bis": 8 }],
-    "liga_bestaetigung_std": 12,
-    "liga_tag_min_std": 6,
-    "abwehr_bonus": 35,
-    "abwehr_chance_bonus": 10,
-    "ruhe_schaden": 70,
-    "ausweichen_fehlschlag_faktor": 1.25,
-    "ausweichen_gegenschlag": 6,
-    "abtausch_faktor": 0.8,
-    "streifer": 0.5,
-    "patzer_bis": 1,
-    "auftanken_streifer_faktor": 0.5,
-    "ausweichen_streifer_faktor": 0.9
+    "dreieck": true
   }
 }

@@ -981,10 +981,15 @@
   const gameData = () => (gameP ||= api.getGameData().catch(() => null)
     .then((g) => (g && g.data && g.data.format >= 2 ? g
       : json('spieldaten.json').then((data) => ({ version: g ? g.version : 0, data, note: 'Startwerte', created_at: null, stale: !!g }))))
-    .then((g) => { const k = g && g.data && g.data.regeln && g.data.regeln.xp_kurve; if (Array.isArray(k) && k.length === 19) XP_KURVE = k.map(Number); return g; }));
+    .then((g) => {
+      if (window.NoertiKampf && !g.data.regeln.dreieck) g = { ...g, data: NoertiKampf.dreieck(g.data), migriert: true };
+      const k = g && g.data && g.data.regeln && g.data.regeln.xp_kurve; if (Array.isArray(k) && k.length === 19) XP_KURVE = k.map(Number); return g; }));
   // Spieldaten einer bestimmten Version (Online-Duell: beide Handys rechnen mit derselben Version); 0/alt → Startwerte
-  const gameDataVersion = (v) => (!v ? gameData() : api.getGameData(v).catch(() => null)
-    .then((g) => (g && g.data && g.data.format >= 2 ? g : gameData())));
+  const gameDataVersion = (v) => (!v ? gameData() : api.getGameData(v)
+    .then(g => {
+      if (!g || !g.data || g.data.format < 2 || Number(g.version) !== Number(v)) throw new Error('Die Regelversion des Duells ist nicht verfügbar. Bitte erneut laden.');
+      return g;
+    }));
   if (MOCK) document.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div'); b.className = 'mockbar';
     b.innerHTML = 'Testmodus mit Beispieldaten – nichts wird gespeichert. <a href="?mock=0">Beenden</a>';

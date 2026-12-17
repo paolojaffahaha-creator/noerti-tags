@@ -219,7 +219,11 @@
   /* Infokasten mit Teamfarbe */
   .ibox { border-left: 7px solid var(--tc); }
   /* kompakte Bühne beim Wählen */
-  .stage.compact { height: 236px; } .stage.mid { height: 286px; }
+  #app:has(.moves) { gap:9px !important; }
+  .stage.compact { height: 210px; }
+  .stage.compact:has(.badges) { height:260px; }
+  .stage.compact .nm b { font-size:13px; white-space:normal; overflow-wrap:anywhere; line-height:1.05; max-height:2.1em; }
+  .stage.compact .nm { align-items:center; } .stage.mid { height: 286px; }
   .stage.mid .fig.far { top: 30px; } .stage.mid .fig.near { bottom: 28px; }
   .stage.compact .fig.far { top: 24px; right: 8%; } .stage.compact .fig.near { bottom: 22px; }
   .stage.compact .sprite { width: 70px; height: 70px; } .stage.compact .fig.near .sprite { width: 80px; height: 80px; }
@@ -236,20 +240,6 @@
   .cost small { font-size: 14px; }
   .tank b { font: 400 16px var(--disp); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sec-h { font: 700 12px var(--body); color: var(--muted); letter-spacing: .05em; margin: 2px 2px -4px; display: flex; justify-content: space-between; }
-  .acard { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; text-align: left; width: 100%; font: 15px var(--body); color: var(--ink);
-    background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px 8px 8px; cursor: pointer; min-height: 64px; position: relative; }
-  .acard[aria-pressed="true"] { background: var(--marker); border-width: 3px; box-shadow: 4px 4px 0 var(--ink); transform: translate(-2px, -2px); }
-  .acard:disabled { cursor: default; background: #F1F2F5; color: var(--muted); }
-  .acard:disabled .big, .acard:disabled .cost { opacity: .45; }
-  .acard .big { height: 48px; border-radius: 10px; background: var(--ink); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
-  .acard .big b { font: 400 21px var(--disp); }
-  .acard .big small { font: 700 9px var(--body); letter-spacing: .05em; margin-top: 3px; color: var(--marker); }
-  .acard .big.heal { background: var(--lp); } .acard .big.heal small { color: var(--white); }
-  .acard .big.fx { background: var(--sound); } .acard .big.fx small { color: var(--white); }
-  .acard .mid { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .acard .mid > b { font: 400 17px var(--disp); line-height: 1.1; }
-  .acard .extra { font-size: 12px; color: var(--muted); }
-  .acard .why { font-size: 12px; font-weight: 700; color: var(--err); }
   .hitbar { display: flex; align-items: center; gap: 6px; font: 700 12px var(--body); font-variant-numeric: tabular-nums; }
   .hitbar .segs { flex: 1; display: grid; grid-template-columns: repeat(20, 1fr); gap: 1px; max-width: 150px; }
   .hitbar .segs i { height: 8px; border-radius: 2px; background: var(--bad-l); }
@@ -306,28 +296,11 @@
   .bilanz { text-align: center; font: 400 18px var(--disp); }
   .reward { align-self: flex-start; margin-top: 4px; font: 700 13px var(--body); background: var(--marker); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 10px; cursor: pointer; color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
   .reward.big { font-size: 15px; padding: 8px 14px; align-self: stretch; }
-  .ktiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ktile { text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white); border: 3px solid var(--ink); border-radius: 16px; padding: 10px; cursor: pointer;
-    display: flex; flex-direction: column; gap: 3px; min-height: 128px; box-shadow: 4px 4px 0 var(--ink); position: relative; min-width: 0; }
-  .ktile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; background: var(--kc); border-radius: 12px 12px 0 0; }
-  .ktile .ki { font-size: 28px; line-height: 1; margin-top: 6px; }
-  .ktile b { font: 400 18px var(--disp); color: var(--kc); line-height: 1.1; }
-  .ktile .kn { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-  .ktile[aria-pressed="true"] { background: var(--marker); }
-  .ktile[aria-pressed="true"] .kn { color: var(--ink); font-weight: 700; }
-  .ktile:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
-  .ktile:disabled { cursor: default; background: #F1F2F5; opacity: .6; box-shadow: none; }
-  .ktile .why { font-size: 12px; font-weight: 700; color: var(--err); }
-  .ktile .vsrow { margin-top: auto; }
   .vsrow .r { background: #E6F4EC; }
   .swbtn { font: 500 15px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px; min-height: 48px; cursor: pointer; text-align: left; }
   .swbtn[aria-pressed="true"] { background: var(--marker); box-shadow: 3px 3px 0 var(--ink); }
   .swbtn:disabled { opacity: .5; cursor: default; }
   .back { font: 500 14px var(--body); background: none; border: 0; color: var(--ink); text-decoration: underline; cursor: pointer; padding: 6px 2px; align-self: flex-start; min-height: 40px; }
-  .acard .extra { line-height: 1.3; }
-  .acard .big { padding: 0 3px; min-height: 48px; height: auto; }
-  .acard .big b.sm { font-size: 16px; } .acard .big b.xs { font-size: 12.5px; }
-  .acard .big b { white-space: nowrap; }
   .wheel { display: flex; width: 100%; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
   .wheel i { font-style: normal; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; background: #FFF3C4; border-right: 2px solid var(--ink); min-width: 0; transition: background .1s; }
   .wheel i:last-child { border-right: 0; }
@@ -364,15 +337,6 @@
     border: 3px solid var(--ink); border-radius: 14px; padding: 10px 12px; cursor: pointer; box-shadow: 4px 4px 0 var(--ink); }
   .again .ic { font: 400 26px var(--disp); }
   .again b { font: 400 17px var(--disp); display: block; }
-  .again:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
-  /* Zugwahl in einem Schritt: Kachel zeigt bei nur einer Aktion gleich deren Werte */
-  .ktile .kv { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-  .ktile .kv strong { font: 400 20px var(--disp); line-height: 1.1; white-space: nowrap; }
-  .ktile .kv small { font-size: 11.5px; color: var(--muted); }
-  .ktile .kc { font-size: 12px; color: var(--muted); }
-  .ktile .more { position: absolute; right: 8px; top: 12px; font: 700 11px var(--body); background: var(--white); border: 1.5px solid var(--ink); border-radius: 99px; padding: 0 7px; }
-  .picked { display: flex; flex-direction: column; gap: 6px; }
-  .picked .acard { cursor: default; }
   /* Aufdecken-Countdown */
   .count3 { text-align: center; padding: 30px 12px; display: flex; flex-direction: column; gap: 16px; align-items: center; }
   .count3 .num { font: 400 96px/1 var(--disp); }
@@ -434,6 +398,22 @@
   .auszeit { font: 600 14px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 6px 14px; min-height: 40px; cursor: pointer; margin-top: 6px; }
   .auszeit:disabled { opacity: .55; cursor: default; }
   .strafe { color: var(--err); font-weight: 700; }
+  .move { position:relative; border:2px solid var(--ink); border-left:7px solid var(--kc); border-radius:14px; background:white; box-shadow:2px 3px var(--ink); overflow:hidden; }
+  .move button { cursor:pointer; color:inherit; border:0; background:none; font:500 13px/1.35 var(--body); }
+  .move .pick { display:grid; gap:2px; padding:9px 45px 9px 11px; text-align:left; width:100%; overflow-wrap:anywhere; }
+  .move .pick:disabled { background:#f3f4f6; color:var(--muted); cursor:default; }
+  .move .pick[aria-pressed=true] { background:#fff1b5; box-shadow:inset 0 0 0 3px var(--marker); }
+  .move .pick[aria-pressed=true] strong:before { content:"✓ "; }
+  .move button:focus-visible { outline:3px dashed var(--sound); outline-offset:-4px; }
+  .move strong { font:400 17px/1.15 var(--disp); }
+  .move small { font-size:12px; font-weight:700; color:var(--muted); }
+  .move .info { position:absolute; top:0; right:0; width:44px; height:44px; font-size:23px; }
+  .move .why { color:var(--err); font-weight:700; }
+  .moves { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+  .move-more { border:0; background:none; font:700 13px var(--body); cursor:pointer; color:var(--ink); padding:10px; }
+  .move-detail { display:grid; gap:9px; font:14px/1.4 var(--body); overflow-wrap:anywhere; }
+  .move-detail div { border-top:1px solid var(--line); padding-top:8px; }
+  .move-detail b { display:block; }
 </style>
 </head>
 <body>
@@ -446,9 +426,9 @@
   <aside class="chatdock" id="chat" hidden aria-label="Chat"></aside>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../app/common.js"></script>
+<script src="../app/common.js?dreieck=1"></script>
 <script src="../app/pwa.js"></script>
-<script src="../app/kampf.js"></script>
+<script src="../app/kampf.js?dreieck=1"></script>
 <script src="../app/feier.js"></script>
 <script>
 (async () => {
@@ -535,21 +515,21 @@
     if (a.wuerfe.art === 'kette') d.push(`Kette: weiter bis zum ersten Fehlwurf${a.wuerfe.steigerung ? `, +${a.wuerfe.steigerung} je Glied` : ''}`);
     const so = a.sonder;
     if (so.durchschlag) d.push(`schlägt ${so.durchschlag} % der Abwehr durch`);
-    if (so.lebensraub) d.push(`heilt ${so.lebensraub} % des Schadens`);
+    if (so.lebensraub) d.push(`Du heilst ${so.lebensraub} % des Schadens`);
     if (so.rueckstoss) d.push(`Rückstoß −${so.rueckstoss} LP`);
     if (so.unausweichlich) d.push('unausweichlich');
     if (so.zuerst) d.push('immer zuerst dran');
     if (so.fest) d.push('Tempo zählt nicht');
     if (so.halb) d.push('misslingt es: nur halber Schaden');
     if (so.gegenschlag) d.push(`klappt es: ${so.gegenschlag} Gegenschlag`);
-    if (so.lp) d.push(`+${so.lp} LP`);
-    for (const e of a.effekte) d.push(`${e.wann === 'erfolg' ? 'Erfolg' : e.wann === 'fehlschlag' ? 'Fehlschlag' : 'immer'}: ${e.ziel === 'gegner' ? 'Gegner ' : ''}${K.fxText(e)}`);
+    if (so.lp) d.push(`Du +${so.lp} LP bei Erfolg vor Multiplikator`);
+    for (const e of a.effekte) d.push(`${e.wann === 'erfolg' ? 'Erfolg' : e.wann === 'fehlschlag' ? 'Fehlschlag' : 'immer'}: ${e.ziel === 'gegner' ? 'Gegner ' : 'Du '}${K.fxText(e).replace(/(Trefferchance [−+]\d+) %/, '$1 Pkt.')}`);
     return d;
   }
   function actLabel(s, side, a) {
     const f = K.aktiv(s, side);
     if (a.typ === 'wechseln') return { t: '🔄 Wechsel', d: 'zu ' + s.teams[side].figs[a.i].name, kat: 'wechseln' };
-    const x = f.aktionen[a.i], b = big(x, x.wuerfe.chance);
+    const x = K.anzeige(s.regeln, f.aktionen[a.i]), b = big(x, x.wuerfe.chance);
     return { t: x.name, d: x.kat === 'ausweichen' ? (s.regeln && s.regeln.streifer > 0 ? 'Würfelduell' : 'ganz oder gar nicht') : `${b.v} ${b.u.toLowerCase()}`, kat: x.kat };
   }
 
@@ -640,7 +620,7 @@
   function offen(e) { try { return K.ausbau(game.data, e.type_id, e.level, e.wahlen || {}).offen; } catch { return []; } }
   function optionCard(t, o, i) {
     let extra = '';
-    if (o.art === 'lernt') { const a = (t.aktionen || []).find((x) => x.id === o.aktion); if (a) { const x = K.aktionBauen(a, []), b = big(x, x.wuerfe.chance); extra = `<span class="small muted">${esc(KAT_UI[x.kat].icon)} ${KAT_UI[x.kat].name} · ${esc(b.v)} ${b.u.toLowerCase()} · ${x.wuerfe.chance < 100 ? x.wuerfe.chance + ' %' : 'sicher'} · ${x.kosten} Nörten</span>${details(x).map((d) => `<span class="small muted">${esc(d)}</span>`).join('')}`; } }
+    if (o.art === 'lernt') { const a = (t.aktionen || []).find((x) => x.id === o.aktion); if (a) { const x = K.anzeige(game.data.regeln, K.aktionBauen(a, [])), b = big(x, x.wuerfe.chance); extra = `<span class="small muted">${esc(KAT_UI[x.kat].icon)} ${KAT_UI[x.kat].name} · ${esc(b.v)} ${b.u.toLowerCase()} · ${x.wuerfe.chance < 100 ? x.wuerfe.chance + ' %' : 'sicher'} · ${x.kosten} Nörten</span>${details(x).map((d) => `<span class="small muted">${esc(d)}</span>`).join('')}`; } }
     return `<button class="choice-card" data-opt="${i}"><b>${esc(K.optionText(t, o))}</b>${extra}</button>`;
   }
   // Belohnung wählen (Level-Pfad). Wer die Figur in der Hand hat, wählt – endgültig.
@@ -887,7 +867,7 @@
     return t[k] || t[b + '|' + a] || '';
   }
   function helpSheet() {
-    const R = game.data.regeln, f = komma(R.getroffen_faktor);
+    const R = F.s.regeln, f = komma(R.getroffen_faktor);
     const node = (x, y, ic, t) => `<g><circle cx="${x}" cy="${y}" r="34" fill="#fff" stroke="var(--ink)" stroke-width="3"/><text x="${x}" y="${y + 2}" font-size="26" text-anchor="middle">${ic}</text><text x="${x}" y="${y + 52}" font-size="13" font-weight="700" text-anchor="middle" fill="var(--ink)" font-family="Rubik, sans-serif">${t}</text></g>`;
     const arrow = (x1, y1, x2, y2, lx, ly) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--okc)" stroke-width="4" marker-end="url(#ah)"/><text x="${lx}" y="${ly}" font-size="11" font-weight="700" text-anchor="middle" fill="var(--okc)" font-family="Rubik, sans-serif">schlägt</text>`;
     sheet(`<h2>Wer schlägt wen?</h2>
@@ -899,11 +879,10 @@
       </svg>
       <div class="rules">
         <div><span>🍺</span><span><b>Nörten</b> sind die Ausdauer im Krug: Fast jede Aktion kostet welche, nur Auftanken füllt nach. Fehlen sie, ist die Aktion ausgegraut.</span></div>
-        <div><span>🎯</span><span>Jede Figur hat eigene <b>Aktionen</b> in vier Kategorien. Wer wen schlägt, entscheidet die <b>Kategorie</b> – wie stark, entscheidet die Aktion.</span></div>
+        <div><span>🎯</span><span>Jede Figur hat eigene <b>Aktionen</b>. Tippe auf ⓘ für alle Details. Wer wen schlägt, entscheidet die <b>Kategorie</b> – wie stark, entscheidet die Aktion.</span></div>
         <div><span>⚔️</span><span><b>Angriff</b> trifft beim Auftanken mit ×${f}. Gegen Verteidigung wird abgewehrt – greift die Abwehr, bekommt der Gegner einen Konter.${R.abtausch_faktor ? ` Greifen beide an, gibt es nur ×${komma(R.abtausch_faktor)} (Schlagabtausch).` : ''}</span></div>
-        <div><span>🛡️</span><span><b>Verteidigung</b> würfelt, ob die Abwehr greift (z. B. −40 % Schaden oder ein Schild, das Punkte schluckt)${R.abwehr_bonus > 0 ? ` – plus ${R.abwehr_bonus} % Grundschutz` : ''}. Greift sie, gibt es einen <b>Konter</b>: +${R.konter_treffer} % Treffer in der nächsten Runde, Angreifer verliert ${R.konter_noerten} Nörten${R.konter_schaden > 0 ? ` und sofort ${R.konter_schaden} LP` : ''}.</span></div>
+        <div><span>🛡️</span><span>Die <b>Abwehr</b> zeigt den Schutz inklusive Bonus. Bei voller Abwehr und mindestens einem Treffer oder Streifer konterst du, wenn du überlebst. ${konterText(R)}</span></div>
         <div><span>🍺</span><span><b>Auftanken</b> füllt den Krug – wie viel, steht auf der Karte. Verteidigt der Gegner nur, gibt es ×${komma(R.auftanken_gegen_verteidigen_faktor)}${R.ruhe_schaden > 0 ? ` und man ist <b>aufgeladen</b>: nächste Runde +${R.ruhe_schaden} % Schaden` : ''}. Wird man getroffen, ${R.auftanken_getroffen_faktor > 0 ? `nur ×${komma(R.auftanken_getroffen_faktor)}` : 'ist alles verschüttet – kein einziger Nörti'}${R.streifer > 0 && R.auftanken_streifer_faktor > 0 ? `; nur gestreift: ×${komma(R.auftanken_streifer_faktor)}` : ''}.</span></div>
-        <div><span>💨</span><span><b>Ausweichen</b> ist die riskante Wahl: Würfelduell gegen einen Angriff (Tempo hilft). Klappt es, geht alles daneben${R.ausweichen_gegenschlag > 0 ? `, der Angreifer verliert ${R.ausweichen_gegenschlag} LP` : ''}, und bei vielen Figuren <b>stolpert</b> er (steht auf der Karte unter „Erfolg“). ${R.streifer > 0 ? `Knapp daneben: ×${komma(R.ausweichen_streifer_faktor ?? 1)} Schaden. Patzer: ×${komma(R.ausweichen_fehlschlag_faktor ?? R.getroffen_faktor)}.` : `Sonst gibt es ×${f} Schaden.`}</span></div>
         <div><span>✨</span><span><b>Effekte</b> wirken ab der nächsten Runde und stehen als Plakette im Infokasten.</span></div>
         <div><span>🤝</span><span><b>Reihenfolge:</b> Wer zuletzt gewählt hat, wählt in der nächsten Runde zuerst – so wandert das Handy nur einmal pro Runde.</span></div>
         <div><span>🔄</span><span><b>Wechseln</b> kostet die Runde. Die neue Figur steckt den Angriff dieser Runde ein – bringt aber einen eigenen vollen Krug mit.</span></div>
@@ -919,7 +898,7 @@
       <div class="bar" aria-hidden="true"><div style="width:${Math.min(100, Math.round((s.runde - 1) / s.maxRunden * 100))}%"></div></div></div>`;
   }
   const hitbar = (chance) => {
-    const n = K.need(chance), R = (game.data && game.data.regeln) || {}, pz = R.streifer > 0 ? (R.patzer_bis ?? 1) : 99;
+    const n = K.need(chance), R = F.s.regeln, pz = R.streifer > 0 ? (R.patzer_bis ?? 1) : 99;
     return `<span class="hitbar"><span class="segs" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => `<i class="${i + 1 >= n ? 'g' : i + 1 > pz ? 's' : ''}"></i>`).join('')}</span>${chance >= 100 ? 'sicher' : `${chance} %`}</span>`;
   };
 
@@ -928,63 +907,99 @@
     return `<i style="width:${pct(lo)}%"></i>${hi > lo ? `<i class="cost" style="left:${pct(lo)}%;width:${pct(hi - lo)}%"></i>` : ''}`;
   }
 
-  // Wählen in zwei Schritten: erst Kategorie (F.cat), dann Aktion daraus
+  const konterText = R => `Gegner −${R.konter_noerten} Nörten${R.konter_schaden ? ' und −' + R.konter_schaden + ' LP' : ''}. Du +${R.konter_treffer} Pkt. Trefferchance nächste Runde.`;
+
+  // Nur öffentliche Zustandsdaten lesen. Keine gegnerische Wahl und keine Zufallswürfe.
+  function zugText(s, side, { a, chance }) {
+    const R = s.regeln, f = K.aktiv(s, side), gegner = K.aktiv(s, other(side));
+    const x = K.anzeige(R, a), w = a.wuerfe, so = a.sonder;
+    const kosten = a.kosten ? `Du −${a.kosten} Nörten` : 'Kostenlos';
+    const meta = `${kosten} · ${chance} % ${a.kat === 'verteidigung' ? 'volle Abwehr' : w.art !== 'einfach' ? 'je Wurf' : a.kat === 'angriff' && hurts(a) ? 'Volltreffer' : 'Erfolg'}`;
+    const kurz = [], mehr = [];
+    const zeile = (titel, text) => mehr.push(`<div><b>${esc(titel)}</b>${esc(text)}</div>`);
+    const werte = fn => [...new Set(a.ausgaenge.map(o => fn(o.wert)))].map(komma).join(' / ');
+    const st = R.streifer && (a.kat !== 'angriff' || hurts(a)) ? R.streifer : 0;
+    const halb = st ? Math.max(0, 100 - chance - (R.patzer_bis ?? 1) * 5) : 0;
+    if (chance < 100) zeile('W20 pro Wurf', `${chance} % voll · ${halb} % Streifer · ${100 - chance - halb} % ohne Wirkung`);
+    if (a.kat === 'angriff' && hurts(a)) {
+      const dmg = (faktor, q = 1) => werte(v => K.schaden(s, f, gegner, v, q, faktor));
+      const treffer = faktor => `${dmg(faktor)} LP${halb ? ' · Streifer ' + dmg(faktor, st) + ' LP' : ''}`;
+      kurz.push(w.art === 'kette' ? `Gegner · ${dmg(1)} LP zum Start, bis zu ${w.n} Hiebe` : `Gegner · ${times(a)}${dmg(1)} LP Grundschaden`);
+      zeile('Gegen Angriff', treffer(R.abtausch_faktor || 1) + ' je Hieb. Wer zuerst K. o. geht, greift nicht mehr an.');
+      zeile('Gegen Tanken', treffer(R.getroffen_faktor) + `. Nachschub bei Volltreffer ×${komma(R.auftanken_getroffen_faktor)}, bei reinem Streifer ×${komma(R.auftanken_streifer_faktor ?? R.auftanken_getroffen_faktor)}.`);
+      for (const d of gegner.aktionen.filter(y => y.kat === 'verteidigung')) {
+        const durch = 1 - (so.durchschlag || 0) / 100;
+        const schutz = d.ausgaenge.map(o => K.abwehrWert(R, d, o.wert, 1, durch));
+        zeile('Gegen ' + d.name, schutz.map(v => d.sonder.schild ? `${v} Schildpunkte insgesamt` : `${komma(v)} % Schutz`).join(' oder ') + ' bei voller Abwehr. Dann kann dein Gegner kontern.');
+      }
+      zeile('Wenn der Gegner kontert', `Du verlierst ${R.konter_noerten} Nörten${R.konter_schaden ? ' und ' + R.konter_schaden + ' LP' : ''}. Gegner nächste Runde +${R.konter_treffer} Pkt. Trefferchance.`);
+      if (halb) zeile('Zusatzeffekte', 'Auch ein Streifer zählt als Erfolg, selbst bei vollständig geblocktem Schaden.');
+    } else if (a.kat === 'verteidigung') {
+      const schutz = q => werte(v => K.abwehrWert(R, a, v, q)) + (so.schild ? ' Schildpunkte insgesamt' : ' % weniger Schaden');
+      kurz.push('Du · ' + schutz(1), 'Konter · ' + konterText(R));
+      zeile('Gegen Angriff', 'Bei voller Abwehr ' + schutz(1) + '. Durchschlag kann den Schutz senken.' + (halb ? ' Streifer · ' + schutz(st) + ', kein Konter.' : ''));
+      zeile('Konter', 'Einmal bei voller Abwehr, wenn du überlebst und mindestens ein Hieb trifft oder streift. Auch bei 0 Schaden.');
+      zeile('Gegen Tanken', `Gegner tankt ×${komma(R.auftanken_gegen_verteidigen_faktor)}${R.ruhe_schaden ? ' und erhält bei Erfolg nächste Runde +' + R.ruhe_schaden + ' % Schaden' : ''}.`);
+      zeile('Gegen Abwehr', 'Beide zahlen ihre Kosten. Kein Konter.');
+    } else if (a.kat === 'auftanken') {
+      const platz = Math.max(0, f.noertenMax - f.noerten + a.kosten);
+      const ertrag = m => werte(v => Math.min(platz, Math.round(v * m + 1e-9)));
+      const bonus = R.ruhe_schaden ? `Bei Erfolg +${R.ruhe_schaden} % Schaden nächste Runde.` : '';
+      kurz.push(platz === 0 ? 'Krug voll · +0 Nörten' : w.art === 'einfach' ? `Du +${ertrag(1)} Nörten · Platz für ${platz}` : `Du +${times(a)}${range(a)} Nörten · Platz für ${platz}`);
+      zeile('Dein Krug', `${f.noerten} von ${f.noertenMax} Nörten. Grundwert +${times(a)}${range(a)}. Überschuss verfällt.`);
+      if (bonus) kurz.push('Gegen Abwehr · ' + bonus.replace('Bei Erfolg ', ''));
+      const tank = m => w.art === 'einfach' ? '+' + ertrag(m) + ' Nörten' : 'Ertrag ×' + komma(m);
+      zeile('Gegen Tanken', tank(1) + ' bei vollem Erfolg.' + (halb ? ' Eigener Streifer · ' + tank(st) + '.' : ''));
+      zeile('Gegen Abwehr', tank(R.auftanken_gegen_verteidigen_faktor) + ' bei vollem Erfolg. ' + bonus);
+      zeile('Gegen Angriff', `Erlittener Schaden ×${komma(R.getroffen_faktor)}. Bei Volltreffer ${tank(R.auftanken_getroffen_faktor)}, bei reinem Streifer ${tank(R.auftanken_streifer_faktor ?? R.auftanken_getroffen_faktor)}. Bei Patzer des Gegners normaler Ertrag.`);
+    } else if (a.kat === 'ausweichen') kurz.push('Würfelduell gegen Angriff · ältere Kampfversion');
+    else kurz.push('Nur Effekte · kein direkter Schaden');
+    const extra = details(x);
+    if (x.ausgaenge.length > 1) {
+      extra.shift();
+      const sum = x.ausgaenge.reduce((n, o) => n + Math.max(0, o.anteil), 0) || 1;
+      const unit = a.kat === 'angriff' ? 'LP Grundschaden' : a.kat === 'auftanken' ? 'Nörten' : so.schild ? 'Schildpunkte' : '% Schutz';
+      zeile('Glücksrad bei vollem Erfolg', x.ausgaenge.map(o => `${Math.round(100 * o.anteil / sum)} % Chance auf ${o.wert} ${unit}`).join(' · '));
+    }
+    if (w.art !== 'einfach') zeile('Würfe', w.art === 'kette' ? `Bis zu ${w.n} Hiebe, +${w.steigerung || 0} Basis je Glied. Ende bei Streifer oder Patzer. Die Zahlen gelten für den ersten Hieb.` : extra[0]);
+    if (w.art !== 'einfach') extra.shift();
+    kurz.push(...extra);
+    for (const e of a.effekte) if (!K.FX[e.art]?.sofort) {
+      const bis = s.runde + (e.runden || 1);
+      zeile(K.FX[e.art]?.name || 'Effekt', `${e.ziel === 'gegner' ? 'Gegner' : 'Du'} · Runde ${s.runde + 1}${bis > s.runde + 1 ? ' bis ' + bis : ''}`);
+    }
+    return { meta, kurz, mehr };
+  }
+
   function renderPick() {
     const s = F.s, side = F.side, f = K.aktiv(s, side), o = K.optionen(s, side);
     const sel = (a) => F.choice && F.choice.typ === a.typ && F.choice.i === a.i;
     const chosenA = F.choice && F.choice.typ === 'aktion' ? f.aktionen[F.choice.i] : null;
-    const delta = !chosenA ? 0 : chosenA.kat === 'auftanken' ? chosenA.kosten - Math.round(K.erwartung(chosenA, game.data.regeln).ev) : chosenA.kosten;
+    const delta = chosenA?.kosten || 0;
     const max = f.noertenMax, now = f.noerten, after = Math.max(0, Math.min(max, now - delta));
     const chosen = F.choice ? actLabel(s, side, F.choice) : null;
-    const first = s.runde === 1 && side === 'A';
     const sw = F.choice && F.choice.typ === 'wechseln' ? s.teams[side].figs[F.choice.i] : null;
-    const cat = F.cat && (F.cat === 'wechseln' || o.aktionen.some((x) => x.a.kat === F.cat)) ? F.cat : null;
-
-    // Aktionskarte mit allen Werten (Liste in einer Kategorie, und als Vorschau der Wahl)
-    const acard = ({ i, a, ok, chance }, show) => {
-      const b = big(a, chance), det = details(a);
-      const showBar = a.kat === 'ausweichen' || chance < 100;
-      const tank = a.kat === 'auftanken';
-      const tag = show ? 'div' : 'button';
-      return `<${tag} class="acard" ${show ? '' : `data-a='{"typ":"aktion","i":${i}}'`} aria-pressed="${show || sel({ typ: 'aktion', i })}" ${ok || show ? '' : 'disabled'}>
-        <span class="big ${b.cls || ''}"><b class="${b.v.length > 6 ? 'xs' : b.v.length > 3 ? 'sm' : ''}">${esc(b.v)}</b><small>${b.u}</small></span>
-        <span class="mid"><b>${esc(a.name)}</b>${showBar ? hitbar(chance) : '<span class="extra">sicher</span>'}
-          ${det.map((d) => `<span class="extra">${esc(d)}</span>`).join('')}${ok ? '' : `<span class="why">Zu wenig Nörten – erst auftanken</span>`}</span>
-        <span class="cost ${tank && !a.kosten ? 'free' : ''}"><span>${a.kosten ? '−' + a.kosten : tank ? '+' : '0'}</span><small>🍺</small></span></${tag}>`;
+    const texts = o.aktionen.map(x => zugText(s, side, x));
+    const karte = ({ i, a, ok }) => {
+      const ui = KAT_UI[a.kat], t = texts[i], stark = VS[a.kat].s[0];
+      return `<div class="move" style="--kc:${ui.c}">
+        <button class="pick" data-a='{"typ":"aktion","i":${i}}' aria-pressed="${!!sel({typ:'aktion', i})}" ${ok ? '' : 'disabled'}>
+          <small>${ui.icon} ${ui.name}${stark ? ' · stark gegen ' + NAME[stark] : ''}</small>
+          <strong>${esc(a.name)}</strong><b>${esc(t.meta)}</b>
+          ${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}
+          ${ok ? '' : `<span class="why">Dir fehlen ${a.kosten - now} Nörten</span>`}</button>
+        <button class="info" data-info="${i}" aria-label="Details zu ${esc(a.name)}" aria-haspopup="dialog">ⓘ</button></div>`;
     };
-    let body;
-    if (!cat) {   // Kategorien. Hat eine Kategorie nur eine Aktion, wählt die Kachel sie direkt.
-      const tiles = K.KAT.map((k) => {
-        const list = o.aktionen.filter((x) => x.a.kat === k), okN = list.filter((x) => x.ok).length;
-        const pressed = chosenA && chosenA.kat === k;
-        const style = `style="--kc:${KAT_UI[k].c}"`, dis = okN ? '' : 'disabled';
-        const head = `<span class="ki">${KAT_UI[k].icon}</span><b>${KAT_UI[k].name}</b>`;
-        const tail = `${okN ? '' : '<span class="why">Zu wenig Nörten</span>'}${vsRow(k)}`;
-        if (list.length === 1) {
-          const x = list[0], b = big(x.a, x.chance), tank = k === 'auftanken';
-          const odds = k === 'ausweichen' ? '' : x.chance < 100 ? `${x.chance} %` : 'sicher';
-          const cost = x.a.kosten ? `−${x.a.kosten} 🍺` : tank ? '' : 'kostet nichts';
-          return `<button class="ktile" data-a='{"typ":"aktion","i":${x.i}}' ${style} aria-pressed="${!!pressed}" ${dis}>${head}
-            <span class="kn">${esc(x.a.name)}</span>
-            <span class="kv"><strong>${esc(b.v)}</strong><small>${esc(b.u.toLowerCase())}${odds ? ' · ' + odds : ''}</small></span>
-            ${cost ? `<span class="kc">${cost}</span>` : ''}${tail}</button>`;
-        }
-        const cheapest = list.length ? Math.min(...list.map((x) => x.a.kosten)) : 0;
-        return `<button class="ktile" data-cat="${k}" ${style} aria-pressed="${!!pressed}" ${dis}>${head}<span class="more">${list.length} ›</span>
-          <span class="kn">${pressed ? `✓ ${esc(chosenA.name)}` : `${list.length} Aktionen zur Wahl${cheapest ? ` · ab ${cheapest} 🍺` : ''}`}</span>${tail}</button>`;
-      }).join('');
-      const chosenO = chosenA && o.aktionen.find((x) => x.i === F.choice.i);
-      body = `<div class="sec-h"><span>WAS SOLL ${esc(f.name.toUpperCase())} TUN?</span></div>
-        <div class="ktiles">${tiles}</div>
-        <button class="swbtn" id="sw" aria-pressed="${!!sw}" ${o.wechseln.length ? '' : 'disabled'}>🔄 ${sw ? `Wechsel zu <b>${esc(sw.name)}</b>` : o.wechseln.length ? `Auswechseln · ${o.wechseln.length} auf der Bank` : 'Auswechseln · niemand auf der Bank'}</button>
-        ${chosenO ? `<div class="picked"><div class="sec-h"><span>GEWÄHLT</span></div>${acard(chosenO, true)}</div>` : ''}`;
-    } else {      // Kategorie mit mehreren Aktionen: Aktion wählen
-      const cards = o.aktionen.filter((x) => x.a.kat === cat).map((x) => acard(x, false)).join('');
-      body = `<div class="sec-h"><span>${KAT_UI[cat].icon} ${KAT_UI[cat].name.toUpperCase()}</span></div>
-        <button class="back" id="back">← andere Kategorie</button>
-        ${vsRow(cat)}<div class="actlist">${cards}</div>`;
-    }
-
+    const gruppen = [...new Set(o.aktionen.map(x => x.a.kat))].map(k => {
+      const list = o.aktionen.filter(x => x.a.kat === k);
+      const aktiv = list.find(x => x.a === chosenA) || list.find(x => x.ok) || list[0];
+      if (list.length === 1) return karte(aktiv);
+      const offen = F.cat === k;
+      return `<div class="moves">${(offen ? list : [aktiv]).map(karte).join('')}
+        <button class="move-more" data-cat="${k}" aria-expanded="${offen}">${offen ? 'Weniger anzeigen ▴' : 'Alle ' + list.length + ' Aktionen · ' + NAME[k] + ' ▾'}</button></div>`;
+    });
+    const body = `<div class="moves">${gruppen.join('')}</div>
+      ${s.teams[side].figs.length > 1 ? `<button class="swbtn" id="sw" aria-pressed="${!!sw}" ${o.wechseln.length ? '' : 'disabled'}>🔄 ${sw ? 'Wechsel zu ' + esc(sw.name) : 'Auswechseln · ' + o.wechseln.length + ' auf der Bank'}</button>` : ''}`;
     app.innerHTML = `<div class="pickhead"><span class="tchip t${side}" style="background:var(--t${side})">${esc(s.teams[side].name.toUpperCase())} WÄHLT</span>
         <span class="small muted" style="flex:1;text-align:right">Runde ${s.runde} / ${s.maxRunden}</span>
         <button class="help" id="help" aria-label="Wer schlägt wen? Regeln anzeigen">?</button></div>
@@ -992,21 +1007,24 @@
       ${stage(s, side, chosen ? { [side]: bubbleText(chosen) } : null, true)}
       <div class="tank" aria-label="Nörten von ${esc(f.name)}: ${now} von ${max}">
         ${mug(after, max, 22)}<span class="meter">${meter(now, after, max)}</span>
-        <b>${after === now ? `${now} Nörten` : `${now} → ${after}${delta < 0 ? ' (Ø)' : ''}`}</b></div>
-      ${first ? `<p class="small" style="margin:0;text-align:center">Neu hier? <a href="#" id="help2">So funktioniert „Wer schlägt wen“</a></p>` : ''}
+        <b>${after === now ? `${now} Nörten` : `${now} → ${after}`}</b></div>
       ${body}
       ${chosen ? `<div class="sticky confirm"><button class="btn-main" id="lock">${esc(chosen.t.replace(/^\p{Extended_Pictographic}️?\s*/u, '').toUpperCase())} FESTLEGEN<small>${F.online ? (F.st.gegner_gewaehlt ? 'danach wird aufgedeckt' : `geht verdeckt an ${esc(s.teams[other(side)].name)}`) : side === firstSide(s) ? `danach ist ${esc(s.teams[other(side)].name)} dran` : 'danach wird aufgedeckt'}</small></button></div>` : ''}`;
     const rerender = () => { const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); };
     app.querySelector('#help').onclick = helpSheet;
-    const h2 = app.querySelector('#help2'); if (h2) h2.onclick = (e) => { e.preventDefault(); helpSheet(); };
-    app.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => {
-      F.cat = b.dataset.cat;
-      const ok = o.aktionen.filter((x) => x.a.kat === F.cat && x.ok);
-      if (ok.length === 1) F.choice = { typ: 'aktion', i: ok[0].i };          // nur eine Aktion: gleich vorwählen
-      else if (!(chosenA && chosenA.kat === F.cat)) F.choice = null;
+    app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.info, { a, chance } = o.aktionen[i], t = texts[i];
+      const el = sheet(`<h2>${esc(a.name)}</h2>${vsRow(a.kat)}
+        <div class="move-detail"><b>${esc(t.meta)}</b>${hitbar(chance)}
+        ${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}${t.mehr.join('')}</div>
+        <button class="btn">Zurück zur Auswahl</button>`);
+      el.querySelector('button').onclick = () => { closeSheet(); b.focus({preventScroll:true}); };
+      el.scrollTop = 0;
+    });
+    app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+      F.cat = F.cat === b.dataset.cat ? null : b.dataset.cat;
       saveF(); rerender();
     });
-    const bk = app.querySelector('#back'); if (bk) bk.onclick = () => { F.cat = null; saveF(); rerender(); };
     app.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { F.choice = JSON.parse(b.dataset.a); saveF(); rerender(); });
     const swb = app.querySelector('#sw'); if (swb) swb.onclick = () => {
       const el = sheet(`<h2>Wen einwechseln?</h2><div class="pick-list">${o.wechseln.map((w) => { const b = s.teams[side].figs[w.i];
@@ -1060,11 +1078,21 @@
     const bub = F.played ? null : { A: bubbleText(labels.A), B: bubbleText(labels.B) };
     const acts = F.last.acts || {};
     const vd = acts.A && acts.B ? verdict(d.regeln, labels.A.kat, labels.B.kat) : '';
+    const bilanz = ['A','B'].map(side => {
+      const delta = v => v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '±0';
+      return before.teams[side].figs.map((f, i) => {
+        const nach = F.s.teams[side].figs[i];
+        if (nach.lp === f.lp && nach.noerten === f.noerten && i !== F.s.teams[side].active) return '';
+        return `<div><b>${esc(f.name)}</b> · ${delta(nach.lp - f.lp)} LP · ${delta(nach.noerten - f.noerten)} Nörten</div>`;
+      }).join('');
+    }).join('');
     const ch = (x) => `<div class="choice t${x}"><span class="who">${esc(d.teams[x].name)}</span><b>${esc(labels[x].t)}</b>${labels[x].d ? `<span class="d">${esc(labels[x].d)}</span>` : ''}</div>`;
     app.innerHTML = `${roundBar({ runde, maxRunden: d.maxRunden, regeln: d.regeln, groesse: d.groesse }, 'Aufdecken!')}
       <div class="reveal2">${ch('A')}<span class="vs">VS</span>${ch('B')}</div>${vd ? `<div class="verdict">${esc(vd)}</div>` : ''}
       ${stage(d, F.online ? F.me : 'A', bub).replace('class="stage ', 'class="stage mid ')}
       <div class="dialog" id="dlg" aria-live="polite"></div>
+      <details class="card small" id="bilanz" ${F.played ? '' : 'hidden'}><summary style="cursor:pointer;font-weight:700">Runde ${runde} · Was hat sich geändert?</summary>
+        ${bilanz}<ul>${ev.filter(e => e.text && ['lp','noerten','konter','aufgeladen','effekt','wechsel'].includes(e.t)).map(e => `<li>${esc(e.text)}</li>`).join('')}</ul></details>
       <div class="actions" style="gap:0"><button class="btn-main" id="next" ${F.played ? '' : 'disabled'}>WEITER</button>
       <div class="revbar">${F.played ? '<span></span>' : '<button class="skip" id="skip">Animation überspringen</button>'}
         <button class="tempo" id="tempo" aria-pressed="${speed === 2}" aria-label="Animationstempo, gerade ${speed}-fach">Tempo ${speed}×</button></div></div>`;
@@ -1200,6 +1228,7 @@
     // Endstand sicher anzeigen
     for (const x of ['A', 'B']) { d.teams[x] = JSON.parse(JSON.stringify(F.s.teams[x])); box(x); }
     if (!ev.some((e) => e.t === 'ende')) say(`Runde ${runde} ist vorbei. Weiter zu Runde ${F.s.runde}!`, true);
+    $('#bilanz').hidden = false;
     next.disabled = false; const sk = $('#skip'); if (sk) sk.remove();
   }
 
@@ -1487,7 +1516,16 @@
       return;
     }
     if (quiet && F && F.online && F.phase === 'reveal') return;         // Aufdecken läuft: danach wird ohnehin neu geladen
-    if (!F || !F.online || F.version == null) game = await Noerti.gameDataVersion(st.game_version);
+    if (!F || !F.online || F.version == null || game.version !== st.game_version) {
+      try {
+        if (!st.game_version && !Noerti.MOCK) throw new Error('Die Regelversion des Duells fehlt.');
+        game = await Noerti.gameDataVersion(st.game_version);
+      } catch (e) {
+        app.innerHTML = `<div class="card actions"><p class="warn">${esc(errMsg(e))}</p><button class="btn" id="retryRules">Erneut laden</button></div>`;
+        app.querySelector('#retryRules').onclick = () => onlineLaden(false, true);
+        return;
+      }
+    }
     const mk = (side) => ({ name: st.namen[side], figs: (st.team[side] || []).map((f) => ({ key: f.public_id, type_id: f.type_id, level: f.level, wahlen: f.wahlen || {},
       name: f.nickname || typeName(f.type_id), owner: st.namen[side], frische: f.frische })) });
     const setup = { A: mk('A'), B: mk('B'), opts: {}, spieler: { ...st.namen } };

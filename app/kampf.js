@@ -8,7 +8,9 @@
 (function (root) {
   'use strict';
   const FORMAT = 2;
-  const KAT = ['angriff', 'verteidigung', 'ausweichen', 'auftanken'];
+  const KAT = ['angriff', 'verteidigung', 'auftanken'];
+  // Historische Liga-Züge adressieren die sortierte Liste per Index.
+  const LEGACY_KAT = ['angriff', 'verteidigung', 'ausweichen', 'auftanken'];
   const MAX_PRO_KAT = 3;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const step5 = (c) => clamp(Math.round(c / 5) * 5, 5, 100);
@@ -21,7 +23,7 @@
   const FX = {
     chance:     { name: 'Trefferchance', text: (w) => `Trefferchance ${w > 0 ? '+' : '−'}${Math.abs(w)} %` },
     schaden:    { name: 'Schaden', text: (w) => `Schaden ${w > 0 ? '+' : '−'}${Math.abs(w)} %` },
-    ausweichen: { name: 'Ausweichen', text: (w) => `Ausweichen ${w > 0 ? '+' : '−'}${Math.abs(w)} %` },
+    ausweichen: { legacy: true, name: 'Ausweichen', text: (w) => `Ausweichen ${w > 0 ? '+' : '−'}${Math.abs(w)} %` },
     schutz:     { name: 'Schutz', text: (w) => `${w} % weniger Schaden` },
     tempo:      { name: 'Tempo', text: (w) => `Tempo ${w > 0 ? '+' : '−'}${Math.abs(w)}` },
     gift:       { name: 'Nachschaden', text: (w) => `${w} Schaden pro Runde` },
@@ -35,6 +37,41 @@
     const r = e.runden || 1;
     return d.text(e.wert) + (d.sofort ? '' : r > 1 ? ` (${r} Runden)` : ' (nächste Runde)');
   };
+
+  // Nur aktuelle Daten umstellen. Alte Duelle behalten ihre unveränderte Version.
+  function dreieck(data) {
+    if (data.regeln.dreieck) return data;
+    const d = copy(data);
+    d.regeln.dreieck = true;
+    d.regeln.konter_schaden = 0;
+    for (const k of Object.keys(d.regeln)) if (k.startsWith('ausweichen_')) delete d.regeln[k];
+    for (const t of Object.values(d.typen)) {
+      const weg = new Set(t.aktionen.filter(a => a.kat === 'ausweichen' && a.start).map(a => a.id));
+      t.aktionen = t.aktionen.filter(a => !weg.has(a.id));
+      t.rolle = t.rolle?.replace('weicht gern aus und ', '');
+      for (const a of t.aktionen) {
+        if (a.kat === 'ausweichen') {
+          // Freigeschaltete Aktionen behalten ID und Wahlplatz.
+          a.kat = 'verteidigung';
+          a.sonder = {};
+          a.wuerfe = { art: 'einfach', chance: 65 };
+          a.ausgaenge = [{ anteil: 100, wert: 40 }];
+          if (!a.effekte?.length) a.effekte = [{ art: 'tempo', wert: 2, ziel: 'selbst', wann: 'erfolg', runden: 1 }];
+        }
+        if (a.sonder?.unausweichlich) {
+          delete a.sonder.unausweichlich;
+          a.sonder.durchschlag ||= 20;
+        }
+        for (const e of a.effekte || []) if (e.art === 'ausweichen') e.art = 'schutz';
+      }
+      for (const opts of Object.values(t.pfad || {})) for (const [i, o] of opts.entries()) {
+        if (weg.has(o.aktion) || o.kat === 'ausweichen') {
+          opts[i] = { art: 'verbessern', kat: 'verteidigung', feld: 'kosten', wert: -1 };
+        }
+      }
+    }
+    return d;
+  }
 
   // ---------- Level-Pfad ----------
   // pfad: { "<level>": [option, …] } – eine Option = fest, mehrere = der Besitzer wählt (figures.wahlen = { "<level>": index }).
@@ -115,13 +152,13 @@
     const aktionen = [];
     for (const id of b.gelernt) {
       const a = (t.aktionen || []).find((x) => x.id === id);
-      if (!a || !KAT.includes(a.kat)) continue;
+      if (!a || !(data.regeln.dreieck ? KAT : LEGACY_KAT).includes(a.kat)) continue;
       proKat[a.kat] = (proKat[a.kat] || 0) + 1;
       if (proKat[a.kat] > MAX_PRO_KAT) continue;
       aktionen.push(aktionBauen(a, b.verb));
     }
     if (!aktionen.some((a) => a.kat === 'auftanken')) aktionen.push(aktionBauen(NOTTANK, []));
-    aktionen.sort((x, y) => KAT.indexOf(x.kat) - KAT.indexOf(y.kat));
+    aktionen.sort((x, y) => LEGACY_KAT.indexOf(x.kat) - LEGACY_KAT.indexOf(y.kat));
     const lpBasis = opts.lp ?? standard(R, 'kampf_lp'), noBasis = opts.noerten ?? standard(R, 'kampf_noerten');
     const lpMax = Math.max(1, Math.round(lpBasis * b.lpF)), noMax = Math.max(10, Math.round(noBasis * b.noF));
     // Frische (Online-Liga): müde Figuren starten mit weniger Nörten – fehlende Frische × frische_noerten_faktor (Vorgabe ½)
@@ -169,12 +206,29 @@
     return step5(a.sonder.fest ? clamp(c, 5, 95) : clamp(c, R.ausweichen_min, R.ausweichen_max));
   }
 
+  const abwehrChance = (R, a) => Math.min(100, a.wuerfe.chance + (R.abwehr_chance_bonus || 0));
+  function abwehrWert(R, a, wert, q = 1, durch = 1) {
+    const bonus = R.abwehr_bonus || 0;
+    return a.sonder.schild ? Math.round(wert * (1 + bonus / 50) * q * durch) : clamp((wert + bonus) * q, 0, 100) * durch;
+  }
+  function anzeige(R, a) {
+    if (a.kat !== 'verteidigung') return a;
+    return { ...a, wuerfe: { ...a.wuerfe, chance: abwehrChance(R, a) },
+      ausgaenge: a.ausgaenge.map(o => ({ ...o, wert: abwehrWert(R, a, o.wert) })) };
+  }
+  function schaden(s, x, y, basis, q, faktor, block = 0) {
+    const schutz = clamp(mod(s, y, 'schutz'), 0, 100);
+    const boost = 1 + (mod(s, x, 'schaden') + pegel(s)) / 100;
+    const dmg = Math.round(basis * q * boost * faktor * (1 - block / 100) * (1 - schutz / 100) + 1e-9);
+    return basis > 0 && dmg < 1 && block < 100 && schutz < 100 ? 1 : dmg;
+  }
+
   // Welche Aktionen sind gerade möglich?
   function optionen(s, side) {
     const f = aktiv(s, side), opp = aktiv(s, OTHER[side]);
     return {
       aktionen: f.aktionen.map((a, i) => ({ i, a, ok: f.noerten >= a.kosten,
-        chance: a.kat === 'ausweichen' ? ausweichChance(s, f, a, opp) : trefferChance(s, f, a) })),
+        chance: a.kat === 'verteidigung' ? abwehrChance(s.regeln, a) : a.kat === 'ausweichen' ? ausweichChance(s, f, a, opp) : trefferChance(s, f, a) })),
       wechseln: bank(s, side).map(({ f: b, i }) => ({ i, name: b.name }))
     };
   }
@@ -310,20 +364,19 @@
         }
       } else if (d && d.kat === 'verteidigung') {
         rolled[Y] = true;
-        const qd = wurfQ(Y, d, Math.min(100, d.wuerfe.chance + (R.abwehr_chance_bonus || 0)), d.name, 'Abwehr klappt!', 'Abwehr hält halb!', 'Abwehr misslingt!');
+        const qd = wurfQ(Y, d, abwehrChance(R, d), d.name, 'Abwehr klappt!', 'Abwehr hält halb!', 'Abwehr misslingt!');
         blockOk = qd >= 1;
         if (qd > 0) {
           // Abwehr-Bonus: +Prozentpunkte auf die Reduktion, Schilde ×(1 + Bonus/50); ein Streifer (qd < 1) hält nur anteilig
-          const v = radWurf(Y, d), durch = 1 - clamp(a.sonder.durchschlag || 0, 0, 100) / 100, ab = R.abwehr_bonus || 0;
-          if (d.sonder.schild) schild = Math.round(v * (1 + ab / 50) * qd * durch); else block = clamp((v + ab) * qd, 0, 100) * durch;
+          const v = radWurf(Y, d), durch = 1 - clamp(a.sonder.durchschlag || 0, 0, 100) / 100;
+          const wert = abwehrWert(R, d, v, qd, durch);
+          if (d.sonder.schild) schild = wert; else block = wert;
           if (durch < 1) push({ t: 'info', side: X, text: `${a.name} schlägt durch die Abwehr!` });
         } else factor = R.verteidigung_fehlschlag_faktor ?? 1;
         wirken(Y, d, blockOk ? 'erfolg' : 'fehlschlag');
       } else if (d && d.kat === 'auftanken') factor = R.getroffen_faktor;
       else if (d && d.kat === 'angriff' && R.abtausch_faktor) factor = R.abtausch_faktor;
 
-      const schutz = clamp(mod(s, fy, 'schutz'), 0, 100);
-      const boost = 1 + (mod(s, fx, 'schaden') + pegel(s)) / 100;
       const n = anzahl(a, rng);
       if (a.wuerfe.art === 'zufall') push({ t: 'info', side: X, text: `${a.name}: ${n} Würfe!` });
       let hits = 0, total = 0, full = 0;
@@ -334,9 +387,7 @@
         if (q >= 1) full++;
         const base = radWurf(X, a, label) + (a.wuerfe.art === 'kette' ? (a.wuerfe.steigerung || 0) * hits : 0);
         hits++;
-        let dmg = base * q * boost * factor * (1 - block / 100) * (1 - schutz / 100);
-        dmg = Math.round(dmg + 1e-9);
-        if (base > 0 && dmg < 1 && block < 100 && schutz < 100) dmg = 1;
+        let dmg = schaden(s, fx, fy, base, q, factor, block);
         let absorbed = 0;
         if (schild > 0) { absorbed = Math.min(schild, dmg); schild -= absorbed; dmg -= absorbed; }
         total += dmg; fy.lp = Math.max(0, fy.lp - dmg);
@@ -354,8 +405,9 @@
       if (full) wasHit[Y] = true; else if (hits) streif[Y] = true;
       if (d && d.kat === 'verteidigung' && blockOk && hits && fy.lp > 0) {
         fy.fx.push({ art: 'chance', wert: R.konter_treffer, von: s.runde + 1, bis: s.runde + 1, quelle: 'Konter' });
-        fx.noerten = Math.max(0, fx.noerten - R.konter_noerten);
-        push({ t: 'konter', side: Y, text: `Konter! ${fy.name} trifft nächste Runde +${R.konter_treffer} %, ${fx.name} verliert ${R.konter_noerten} Nörten.` });
+        const entzug = Math.min(fx.noerten, R.konter_noerten);
+        fx.noerten -= entzug;
+        push({ t: 'konter', side: Y, text: `Konter! ${fy.name} trifft nächste Runde +${R.konter_treffer} %, ${fx.name} verliert ${entzug} Nörten.` });
         nVal(X, fx, '');
         if (R.konter_schaden > 0 && !fx.ko) {                  // Konter schlägt sofort zurück
           fx.lp = Math.max(0, fx.lp - R.konter_schaden);
@@ -541,7 +593,7 @@
     return { ev, max, nichts, avg, chance: a.wuerfe.chance, streifer: pStreif, proNoerti: a.kosten > 0 ? ev / a.kosten : null };
   }
 
-  const api = { FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel,
+  const api = { dreieck, anzeige, abwehrWert, schaden, FORMAT, KAT, MAX_PRO_KAT, FX, fxText, ausbau, optionText, aktionBauen, figur, neu, optionen, gueltig, runde, ersetzen, aktiv, bank, zufall, need, step5, erwartung, ausweichChance, mod, pegel,
     rng, fristAktion, aufloesen, autoErsetzen, zeitstrafe, schritt, nachrechnen, lpAnteil, zeitEnde };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NoertiKampf = api;
 })(typeof window !== 'undefined' ? window : globalThis);

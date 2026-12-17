@@ -48,7 +48,7 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
   /* Kategorien */
-  .c-angriff { --c: var(--atk); } .c-verteidigung { --c: var(--def); } .c-ausweichen { --c: var(--eva); } .c-auftanken { --c: var(--tank); }
+  .c-angriff { --c: var(--atk); } .c-verteidigung { --c: var(--def); } .c-auftanken { --c: var(--tank); }
   .cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
   .cat { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; background: var(--white); display: flex; flex-direction: column; }
   .cat > .hd { background: var(--c); color: var(--white); padding: 7px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 2px solid var(--ink); }
@@ -205,7 +205,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../app/common.js?v=2026-12-07"></script>
 <script src="../app/pwa.js"></script>
-<script src="../app/kampf.js"></script>
+<script src="../app/kampf.js?dreieck=1"></script>
 <script>
 (() => {
   const N = window.Noerti, K = window.NoertiKampf, { esc } = N;
@@ -216,7 +216,6 @@
   const KAT = {
     angriff:      { label: 'Angriff',      unit: 'Schaden',          big: (a) => bigNum(a, '') },
     verteidigung: { label: 'Verteidigung', unit: 'Reduktion %',      big: (a) => a.sonder.schild ? bigNum(a, '', ' ⛨') : '−' + bigNum(a, '', '%') },
-    ausweichen:   { label: 'Ausweichen',   unit: '',                 big: (a) => a.wuerfe.chance + '%' },
     auftanken:    { label: 'Auftanken',    unit: 'Nörten',           big: (a) => '+' + bigNum(a, '') }
   };
   const WURF = { einfach: '1 Wurf', mehrfach: 'Mehrfach', zufall: 'Zufällige Anzahl', kette: 'Kette' };
@@ -243,7 +242,6 @@
       ['Verstärken (kein Schaden)', { kosten: 15, wuerfe: W(100), ausgaenge: O([0]), effekte: [E('immer', 'selbst', 'schaden', 50)] }],
       ['Lebensraub', { kosten: 15, wuerfe: W(85), ausgaenge: O([12]), sonder: { lebensraub: 50 } }],
       ['Durchschlag', { kosten: 20, wuerfe: W(80), ausgaenge: O([14]), sonder: { durchschlag: 50 } }],
-      ['Unausweichlich', { kosten: 12, wuerfe: W(100), ausgaenge: O([8]), sonder: { unausweichlich: true } }],
       ['Zuerst dran', { kosten: 10, wuerfe: W(95), ausgaenge: O([8]), sonder: { zuerst: true } }],
       ['Rückstoß', { kosten: 25, wuerfe: W(80), ausgaenge: O([32]), sonder: { rueckstoss: 8 } }],
       ['Nörten-Klau', { kosten: 15, wuerfe: W(85), ausgaenge: O([6]), effekte: [E('erfolg', 'gegner', 'noerten', -10), E('erfolg', 'selbst', 'noerten', 10)] }]
@@ -255,13 +253,6 @@
       ['Stufen-Block (Glücksrad)', { kosten: 5, wuerfe: W(100), ausgaenge: O([25, 50], [50, 40], [100, 10]) }],
       ['Dauerschutz', { kosten: 10, wuerfe: W(100), ausgaenge: O([25]), effekte: [E('immer', 'selbst', 'schutz', 20, 2)] }],
       ['Provozieren', { kosten: 5, wuerfe: W(80), ausgaenge: O([30]), effekte: [E('immer', 'gegner', 'chance', -15)] }]
-    ],
-    ausweichen: [
-      ['Tempo-Duell', { kosten: 10, wuerfe: W(50) }],
-      ['Feste Chance', { kosten: 10, wuerfe: W(45), sonder: { fest: true } }],
-      ['Halb und halb', { kosten: 8, wuerfe: W(40), sonder: { fest: true, halb: true } }],
-      ['Mit Gegenschlag', { kosten: 12, wuerfe: W(35), sonder: { gegenschlag: 12 } }],
-      ['Rückenwind', { kosten: 10, wuerfe: W(50), effekte: [E('erfolg', 'selbst', 'chance', 15)] }]
     ],
     auftanken: [
       ['Sicher', { kosten: 0, wuerfe: W(100), ausgaenge: O([25]) }],
@@ -295,7 +286,7 @@
   }
   function sub(a0) {
     const a = norm(a0), p = [];
-    p.push(a.kat === 'ausweichen' ? (a.sonder.fest ? 'feste Chance' : '± Tempo') : a.wuerfe.chance >= 100 ? 'sicher' : `${a.wuerfe.chance} %`);
+    p.push(a.wuerfe.chance >= 100 ? 'sicher' : `${a.wuerfe.chance} %`);
     if (a.ausgaenge.length > 1) p.push('Glücksrad');
     if (a.wuerfe.art === 'kette') p.push('Kette');
     p.push(`${a.kosten} N`);
@@ -316,7 +307,7 @@
     $('#saveHint').textContent = d ? 'Ungespeicherte Änderungen (Entwurf bleibt auf diesem Gerät)' : 'Keine Änderungen';
   }
   function setStatus() {
-    $('#status').innerHTML = base.stale
+    $('#status').innerHTML = base.migriert ? 'Drei Kategorien und kein direkter Konterschaden. Speichern übernimmt diese Umstellung für neue Liga-Duelle.' : base.stale
       ? `<span class="warn">In der Datenbank liegt noch Version ${base.version} im alten Format (Kampfsystem v1).</span> Angezeigt werden die neuen Startwerte – mit „Speichern“ werden sie zur aktuellen Version.`
       : base.version
         ? `Version <b>${base.version}</b>${base.note ? ` „${esc(base.note)}“` : ''} · gespeichert ${esc(N.fmtDate(base.created_at))} · gilt für alle Spieler`
@@ -345,7 +336,7 @@
           <label class="f">Name der Figur<input data-p="typen.${sel}.name" value="${esc(t.name || '')}" placeholder="${esc(fileName(sel))}" maxlength="28"><small>leer = ${esc(fileName(sel))}</small></label>
           <label class="f">LP-Faktor<input data-p="typen.${sel}.lp_faktor" data-num data-live type="number" step="0.05" min="0.3" max="3" inputmode="decimal" value="${t.lp_faktor ?? 1}"><small data-hint="lp">bei „Normal“: ${lpN} LP</small></label>
           <label class="f">Nörten-Faktor<input data-p="typen.${sel}.noerten_faktor" data-num data-live type="number" step="0.05" min="0.3" max="3" inputmode="decimal" value="${t.noerten_faktor ?? 1}"><small data-hint="no">bei „Normal“: ${Math.round(standardWert('kampf_noerten') * (t.noerten_faktor ?? 1))} Nörten</small></label>
-          <label class="f">Tempo (1–10)<input data-p="typen.${sel}.tempo" data-num type="number" min="1" max="10" inputmode="numeric" value="${t.tempo}"><small>±${R.ausweichen_pro_tempo} % Ausweichen je Punkt</small></label>
+          <label class="f">Tempo (1–10)<input data-p="typen.${sel}.tempo" data-num type="number" min="1" max="10" inputmode="numeric" value="${t.tempo}"><small>Bestimmt die Angriffsreihenfolge</small></label>
         </div>
         <label class="f">Rolle (für die Spielanleitung)<input data-p="typen.${sel}.rolle" value="${esc(t.rolle || '')}" placeholder="z. B. Störer – schwächt den Gegner" maxlength="90"><small>Ein kurzer Satz, wie die Figur spielt. Steht unter „So geht's“ → Die Figuren.</small></label>
         ${stdBlock()}
@@ -434,7 +425,6 @@
     if (i < 0) return '<p class="muted small">Noch keine Aktion – oben eine hinzufügen.</p>';
     const a = t.aktionen[i], p = `typen.${sel}.aktionen.${i}`, k = a.kat, w = { art: 'einfach', chance: 100, n: 1, ...(a.wuerfe || {}) }, so = a.sonder || {};
     const ab = lerntAb(t, a.id);
-    const hasOuts = k !== 'ausweichen';
     const artOk = k === 'angriff' || k === 'auftanken';
     const outs = (a.ausgaenge && a.ausgaenge.length ? a.ausgaenge : [{ anteil: 100, wert: 0 }]);
     const unit = k === 'verteidigung' ? (so.schild ? 'Schild-Punkte' : 'Reduktion %') : KAT[k].unit;
@@ -443,13 +433,9 @@
           <label class="f">Durchschlag %<input data-p="${p}.sonder.durchschlag" data-num type="number" min="0" max="100" step="5" value="${so.durchschlag || ''}" placeholder="0"><small>ignoriert Teil der Abwehr</small></label>
           <label class="f">Lebensraub %<input data-p="${p}.sonder.lebensraub" data-num type="number" min="0" max="100" step="5" value="${so.lebensraub || ''}" placeholder="0"><small>heilt Anteil des Schadens</small></label>
           <label class="f">Rückstoß LP<input data-p="${p}.sonder.rueckstoss" data-num type="number" min="0" max="50" value="${so.rueckstoss || ''}" placeholder="0"><small>eigener Schaden bei Treffer</small></label></div>
-        <label class="chk"><input type="checkbox" data-p="${p}.sonder.unausweichlich" ${so.unausweichlich ? 'checked' : ''}> Unausweichlich (Ausweichen klappt nie)</label>
         <label class="chk"><input type="checkbox" data-p="${p}.sonder.zuerst" ${so.zuerst ? 'checked' : ''}> Zuerst dran (vor jedem Tempo)</label>`,
       verteidigung: `<label class="chk"><input type="checkbox" data-p="${p}.sonder.schild" data-rerender ${so.schild ? 'checked' : ''}> Schild: Wert = Punkte, die insgesamt geschluckt werden (statt %)</label>
         <p class="small muted" style="margin:0">Gelingt der Wurf, gibt es zusätzlich den Konter aus den Kampfregeln (+${data.regeln.konter_treffer} % Treffer, Angreifer −${data.regeln.konter_noerten} Nörten${data.regeln.konter_schaden > 0 ? ` und −${data.regeln.konter_schaden} LP` : ''}). Misslingt er: Schaden × ${fmt(data.regeln.verteidigung_fehlschlag_faktor, 2)}.</p>`,
-      ausweichen: `<label class="chk"><input type="checkbox" data-p="${p}.sonder.fest" ${so.fest ? 'checked' : ''}> Feste Chance (Tempo zählt nicht)</label>
-        <label class="chk"><input type="checkbox" data-p="${p}.sonder.halb" ${so.halb ? 'checked' : ''}> Misslingt es: nur halber Schaden statt × ${fmt(data.regeln.ausweichen_fehlschlag_faktor ?? data.regeln.getroffen_faktor, 2)}</label>
-        <div class="grid"><label class="f">Gegenschlag (Schaden)<input data-p="${p}.sonder.gegenschlag" data-num type="number" min="0" max="50" value="${so.gegenschlag || ''}" placeholder="0"><small>wenn das Ausweichen klappt</small></label></div>`,
       auftanken: `<div class="grid"><label class="f">Heilt zusätzlich LP<input data-p="${p}.sonder.lp" data-num type="number" min="0" max="80" value="${so.lp || ''}" placeholder="0"></label></div>
         <p class="small muted" style="margin:0">Wird man dabei getroffen: ${data.regeln.auftanken_getroffen_faktor > 0 ? `× ${fmt(data.regeln.auftanken_getroffen_faktor, 2)}` : 'alles verschüttet (× 0)'} · verteidigt der Gegner nur: × ${fmt(data.regeln.auftanken_gegen_verteidigen_faktor, 2)}.</p>`
     }[k];
@@ -464,55 +450,54 @@
         </div>
         <label class="chk"><input type="checkbox" data-p="${p}.start" data-rerender ${a.start ? 'checked' : ''}> Ab Start verfügbar</label>
         ${a.start ? '' : `<p class="small ${ab ? 'muted' : 'eff-low'}" style="margin:0">${ab ? `Wird im Level-Pfad auf Level ${ab} gelernt.` : 'Wird noch nirgends gelernt – im Level-Pfad als „Neue Aktion“ eintragen.'}</p>`}
-        <div class="block"><div class="bh"><b>${k === 'ausweichen' ? 'Ausweich-Chance' : k === 'verteidigung' ? 'Abwehr-Wurf' : 'Würfe'}</b><span class="small muted">${artOk ? WURF_TXT[w.art] : k === 'ausweichen' ? (so.fest ? 'feste Chance' : `± ${data.regeln.ausweichen_pro_tempo} % je Tempo-Unterschied, ${data.regeln.ausweichen_min}–${data.regeln.ausweichen_max} %`) : 'ein Wurf: greift die Abwehr?'}</span></div>
+        <div class="block"><div class="bh"><b>${k === 'verteidigung' ? 'Abwehr-Wurf' : 'Würfe'}</b><span class="small muted">${artOk ? WURF_TXT[w.art] : 'ein Wurf: greift die Abwehr?'}</span></div>
           ${artOk ? `<div class="seg">${Object.entries(WURF).map(([x, l]) => `<button data-wurf="${x}" aria-pressed="${x === w.art}">${l}</button>`).join('')}</div>` : ''}
           ${artOk && w.art !== 'einfach' ? `<div class="grid">
             <label class="f">${w.art === 'kette' ? 'max. Glieder' : w.art === 'zufall' ? 'von' : 'Anzahl'}<input data-p="${p}.wuerfe.n" data-num type="number" min="1" max="8" value="${w.n || 1}"></label>
             ${w.art === 'zufall' ? `<label class="f">bis<input data-p="${p}.wuerfe.bis" data-num type="number" min="1" max="8" value="${w.bis || w.n || 1}"></label>` : ''}
             ${w.art === 'kette' ? `<label class="f">+ Wert je Glied<input data-p="${p}.wuerfe.steigerung" data-num type="number" min="0" max="20" value="${w.steigerung || 0}"></label>` : ''}</div>` : ''}
-          <label class="f">${k === 'ausweichen' ? 'Grundchance %' : 'Erfolgschance je Wurf %'}<input data-p="${p}.wuerfe.chance" data-num type="number" min="5" max="100" step="5" inputmode="numeric" value="${w.chance}"></label>
+          <label class="f">Erfolgschance je Wurf %<input data-p="${p}.wuerfe.chance" data-num type="number" min="5" max="100" step="5" inputmode="numeric" value="${w.chance}"></label>
           <div class="d20" id="d20" aria-hidden="true"></div>
           ${data.regeln.streifer > 0 ? `<p class="small muted" style="margin:0">Grün = voller Erfolg · Gelb = Streifer (× ${fmt(data.regeln.streifer, 2)}) · Rot = Patzer.</p>` : ''}
         </div>
-        ${hasOuts ? `<div class="block"><div class="bh"><b>Ausgänge bei Erfolg</b><span class="small muted">mehrere Zeilen = Glücksrad</span></div>
+        <div class="block"><div class="bh"><b>Ausgänge bei Erfolg</b><span class="small muted">mehrere Zeilen = Glücksrad</span></div>
           <div class="line heads"><span>${unit}</span><span>Anteil %</span><span></span></div>
           <div class="lines">${outs.map((o, j) => `<div class="line"><input class="in" data-p="${p}.ausgaenge.${j}.wert" data-num type="number" min="0" max="200" aria-label="${unit}" value="${o.wert}"><input class="in" data-p="${p}.ausgaenge.${j}.anteil" data-num type="number" min="0" max="100" aria-label="Anteil" value="${o.anteil}"><button class="x" data-act="delOut" data-j="${j}" aria-label="Ausgang entfernen" ${outs.length < 2 ? 'disabled' : ''}>×</button></div>`).join('')}</div>
           <button class="dashed" data-act="addOut">+ Ausgang (Glücksrad)</button>
-          <div class="stack" id="stack"></div></div>` : ''}
+          <div class="stack" id="stack"></div></div>
       </div><div>
         <div class="block"><div class="bh"><b>Effekte</b><span class="small muted">wirken ab der nächsten Runde</span></div>
           <div class="lines">${(a.effekte || []).map((e, j) => { const q = `${p}.effekte.${j}`, sofort = K.FX[e.art] && K.FX[e.art].sofort;
             return `<div class="line fx">
               <select class="in" data-p="${q}.wann" aria-label="Wann">${Object.entries(WANN).map(([x, l]) => `<option value="${x}" ${x === (e.wann || 'immer') ? 'selected' : ''}>${l}</option>`).join('')}</select>
               <select class="in" data-p="${q}.ziel" aria-label="Ziel">${Object.entries(ZIEL).map(([x, l]) => `<option value="${x}" ${x === (e.ziel || 'selbst') ? 'selected' : ''}>${l}</option>`).join('')}</select>
-              <select class="in" data-p="${q}.art" data-rerender aria-label="Wirkung">${Object.entries(K.FX).map(([x, d]) => `<option value="${x}" ${x === e.art ? 'selected' : ''}>${d.name}</option>`).join('')}</select>
+              <select class="in" data-p="${q}.art" data-rerender aria-label="Wirkung">${Object.entries(K.FX).filter(([x]) => K.FX[x].legacy !== true).map(([x, d]) => `<option value="${x}" ${x === e.art ? 'selected' : ''}>${d.name}</option>`).join('')}</select>
               <input class="in" data-p="${q}.wert" data-num type="number" min="-100" max="100" aria-label="Wert" value="${e.wert}">
               ${sofort ? '<span class="small muted">sofort</span>' : `<input class="in" data-p="${q}.runden" data-num type="number" min="1" max="5" aria-label="Runden" value="${e.runden || 1}" title="Runden">`}
               <button class="x" data-act="delFx" data-j="${j}" aria-label="Effekt entfernen">×</button></div>`; }).join('') || '<span class="small muted">Keine Effekte.</span>'}</div>
           <button class="dashed" data-act="addFx">+ Effekt</button>
-          <p class="small muted" style="margin:0">Werte: Chance/Schaden/Ausweichen in %, Schutz = % weniger Schaden, Nachschaden/Heilung/Nörten pro Runde als Zahl. Negativ = schwächer (z. B. Gegner −15 % Trefferchance).</p></div>
+          <p class="small muted" style="margin:0">Werte: Chance/Schaden in %, Schutz = % weniger Schaden, Nachschaden/Heilung/Nörten pro Runde als Zahl. Negativ = schwächer (z. B. Gegner −15 % Trefferchance).</p></div>
         <div class="block"><div class="bh"><b>Sonderregeln</b></div>${sonder}</div>
         <div class="block"><div class="bh"><b>Kennzahlen</b><span class="small muted">rechnet live</span></div><div class="summary" id="sum"></div></div>
-        <div class="block"><div class="bh"><b>Karte in der Arena</b></div><div id="pcard"></div></div>
+        <div class="block"><div class="bh"><b>Wirkung in der Arena</b></div><div id="pcard"></div></div>
       </div></div></section>`;
   }
 
   function refreshCalc() {
     const t = T(); if (!t) return;
     const a0 = t.aktionen.find((a) => a.id === selAct); if (!a0) return;
-    const a = norm(a0), e = K.erwartung(a0, data.regeln), k = a.kat;
+    const a = K.anzeige(data.regeln, norm(a0)), e = K.erwartung(a, data.regeln), k = a.kat;
     const d = $('#d20'); if (d) d.innerHTML = Array.from({ length: 20 }, (_, i) => `<span class="${i + 1 >= K.need(a.wuerfe.chance) ? 'ok' : (data.regeln.streifer > 0 && i + 1 > (data.regeln.patzer_bis ?? 1)) ? 'st' : ''}">${i + 1}</span>`).join('');
     const st = $('#stack');
     if (st) { const tot = a.ausgaenge.reduce((x, o) => x + Math.max(0, o.anteil), 0) || 1, C = ['#FFE08A', '#BFE8CF', '#C9D8FB', '#F7C6C7', '#E2D6FB'];
       st.innerHTML = a.ausgaenge.map((o, j) => `<div style="flex:${Math.max(0.001, o.anteil)};background:${C[j % 5]}">${Math.round(Math.max(0, o.anteil) / tot * 100)} %: ${o.wert}</div>`).join(''); }
     const unit = k === 'angriff' ? 'Schaden' : k === 'auftanken' ? 'Nörten' : '';
     let rows;
-    if (k === 'ausweichen') rows = [[`${a.wuerfe.chance} %`, a.sonder.fest ? 'feste Chance' : 'bei gleichem Tempo'], [a.kosten, 'Nörten-Kosten'], [a.sonder.gegenschlag || '–', 'Gegenschlag']];
-    else if (k === 'verteidigung') rows = [[a.sonder.schild ? fmt(e.ev) : `${fmt(e.ev, 0)} %`, a.sonder.schild ? 'Ø geschluckt' : 'Ø Schutz'], [`${fmt((1 - (1 - a.wuerfe.chance / 100)) * 100, 0)} %`, 'Abwehr greift'], [a.kosten, 'Nörten-Kosten']];
+    if (k === 'verteidigung') rows = [[a.sonder.schild ? fmt(e.ev) : `${fmt(e.ev, 0)} %`, a.sonder.schild ? 'Ø geschluckt' : 'Ø Schutz'], [`${fmt((1 - (1 - a.wuerfe.chance / 100)) * 100, 0)} %`, 'Abwehr greift'], [a.kosten, 'Nörten-Kosten']];
     else rows = [[fmt(e.ev), `Ø ${unit}`], [fmt(e.max, 0), `max. ${unit}`], [`${fmt(e.nichts * 100, 0)} %`, 'gar nichts'], ...(k === 'angriff' ? [[e.proNoerti == null ? '–' : fmt(e.proNoerti, 2), 'Schaden je Nörti']] : [])];
     $('#sum').innerHTML = rows.map((r) => `<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join('');
     const fx = (a.effekte || []).map((x) => K.fxText(x)).filter(Boolean);
-    $('#pcard').innerHTML = `<div class="pcard c-${k}"><div class="big">${esc(KAT[k].big(a0))}</div><div class="info"><b>${esc(a.name)}</b>${a.wuerfe.chance < 100 ? mini20(a.wuerfe.chance) : ''}<span class="small muted">${esc(sub(a0))}${fx.length ? ' · ' + esc(fx.join(', ')) : ''}</span></div></div>`;
+    $('#pcard').innerHTML = `<div class="pcard c-${k}"><div class="big">${esc(KAT[k].big(a))}</div><div class="info"><b>${esc(a.name)}</b>${a.wuerfe.chance < 100 ? mini20(a.wuerfe.chance) : ''}<span class="small muted">${esc(sub(a))}${fx.length ? ' · ' + esc(fx.join(', ')) : ''}</span></div></div>`;
     const ti = $('#aeTitle'); if (ti) ti.textContent = a.name;
     const c = $('#cats'); if (c) c.innerHTML = catsHtml();
     const lp = $('[data-hint="lp"]'); if (lp) lp.textContent = `bei „Normal“: ${Math.round(standardWert('kampf_lp') * (t.lp_faktor ?? 1))} LP`;
@@ -581,7 +566,7 @@
         return `<tr>${i === 0 ? `<td rowspan="${acts.length}"><b>${esc(id)} ${esc(figName(id))}</b><br><span class="muted">LP ×${fmt(t.lp_faktor ?? 1, 2)} · N ×${fmt(t.noerten_faktor ?? 1, 2)} · Tempo ${t.tempo}</span></td>` : ''}
         <td><span class="c-${a.kat}" style="color:var(--c);font-weight:700">${KAT[a.kat].label.slice(0, 4)}.</span> ${esc(a.name)} <span class="muted">(${ab})</span></td>
         <td class="n">${esc(KAT[a.kat].big(a))}</td><td class="n">${norm(a).wuerfe.chance} %</td><td class="n">${a.kosten || 0}</td>
-        <td class="n">${a.kat === 'ausweichen' ? '–' : fmt(e.ev)}</td><td class="n ${e.proNoerti != null && a.kat === 'angriff' ? (e.proNoerti < 0.5 ? 'eff-low' : e.proNoerti > 0.9 ? 'eff-high' : '') : ''}">${a.kat === 'angriff' && e.proNoerti != null ? fmt(e.proNoerti, 2) : '–'}</td></tr>`; }).join('');
+        <td class="n">${fmt(e.ev)}</td><td class="n ${e.proNoerti != null && a.kat === 'angriff' ? (e.proNoerti < 0.5 ? 'eff-low' : e.proNoerti > 0.9 ? 'eff-high' : '') : ''}">${a.kat === 'angriff' && e.proNoerti != null ? fmt(e.proNoerti, 2) : '–'}</td></tr>`; }).join('');
     }).join('');
     $('#root').innerHTML = `<div class="main">
       <section class="card ink actions" style="gap:10px"><h2>Probekämpfe</h2>
@@ -634,8 +619,6 @@
     ['Konter (gelungene Abwehr)', [['konter_treffer', 'nächste Runde Trefferchance + %'], ['konter_noerten', 'Angreifer verliert Nörten'], ['konter_schaden', 'Angreifer verliert sofort LP']]],
     ['Auftanken', [['auftanken_getroffen_faktor', 'Ertrag × wenn man getroffen wird', 0.05], ['auftanken_streifer_faktor', 'Ertrag × wenn man nur gestreift wird', 0.05], ['auftanken_gegen_verteidigen_faktor', 'Ertrag × wenn der Gegner nur verteidigt', 0.05],
       ['ruhe_schaden', 'Aufgeladen: nächste Runde Schaden + %']]],
-    ['Ausweichen', [['ausweichen_pro_tempo', '% pro Tempo-Unterschied'], ['ausweichen_min', 'mindestens %'], ['ausweichen_max', 'höchstens %'], ['ausweichen_gegenschlag', 'gelungen: Angreifer verliert LP'],
-      ['ausweichen_streifer_faktor', 'knapp (Streifer): Schaden ×', 0.05], ['ausweichen_fehlschlag_faktor', 'Patzer: Schaden ×', 0.05]]],
     ['Kampf', [['max_runden', 'Max. Runden pro Figur im Team']]],
     ['Pegel (Schaden steigt, damit Kämpfe nicht ewig dauern)', [['pegel_ab_runde', 'ab Runde (0 = aus)'], ['pegel_pct', 'Schaden + % pro Runde'], ['pegel_max', 'höchstens + %']]],
     ['Erfahrung (XP) – rechnet die Datenbank', [['xp_sieg', 'Sieg'], ['xp_niederlage', 'Niederlage'], ['xp_unentschieden', 'Unentschieden'], ['xp_begegnung', 'Bonus: neuer Freund (nur live)'],
@@ -661,7 +644,7 @@
       ${REGELN.map(([title, fields]) => `<section class="card actions"><b>${title}</b><div class="grid">${fields.map(([k, label, step, def]) =>
         `<label class="f">${label}<input data-p="regeln.${k}" data-num type="number" step="${step || 1}" inputmode="decimal" value="${r[k] ?? def ?? 0}"></label>`).join('')}</div></section>`).join('')}
       ${kurve}
-      <p class="small muted" style="margin:0">Der Kreislauf bleibt fest: Angriff schlägt Auftanken, Auftanken schlägt Verteidigung, Verteidigung schlägt Angriff. Ausweichen ist die riskante Sonderwahl.</p></div>`;
+      <p class="small muted" style="margin:0">Der Kreislauf bleibt fest: Angriff schlägt Auftanken, Auftanken schlägt Verteidigung, Verteidigung schlägt Angriff.</p></div>`;
   }
 
   // ---------- Tab: Versionen ----------
@@ -738,7 +721,7 @@
     if (b.dataset.sel) { sel = b.dataset.sel; selAct = null; render(); return; }
     if (b.dataset.selact) { selAct = b.dataset.selact; keepScroll(render); $('#aed') && $('#aed').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     const t = T(), a = t && t.aktionen.find((x) => x.id === selAct);
-    if (b.dataset.kat && a) { a.kat = b.dataset.kat; if (a.kat === 'ausweichen') { a.ausgaenge = [{ anteil: 100, wert: 0 }]; } if (!['angriff', 'auftanken'].includes(a.kat)) a.wuerfe = { art: 'einfach', chance: a.wuerfe.chance }; keepScroll(render); return; }
+    if (b.dataset.kat && a) { a.kat = b.dataset.kat; if (!['angriff', 'auftanken'].includes(a.kat)) a.wuerfe = { art: 'einfach', chance: a.wuerfe.chance }; keepScroll(render); return; }
     if (b.dataset.wurf && a) { const w = a.wuerfe; w.art = b.dataset.wurf; if (w.art === 'einfach') { delete w.n; delete w.bis; delete w.steigerung; } else w.n = Math.max(w.n || 1, w.art === 'zufall' ? 2 : 3); if (w.art === 'zufall') w.bis = Math.max(w.bis || 0, w.n + 2); else delete w.bis; if (w.art === 'kette') w.steigerung ??= 2; else delete w.steigerung; keepScroll(render); return; }
     const act = b.dataset.act;
     if (act === 'stdPick') { $('#stdFile').click(); return; }
@@ -787,7 +770,7 @@
       const g = await N.api.getGameData(+b.dataset.v);
       if (!g.data || !(g.data.format >= 2)) { N.toast('Diese Version ist im alten Format (Kampfsystem v1) und passt nicht mehr.', 'err'); return; }
       if (dirty() && !confirm('Ungespeicherte Änderungen gehen verloren. Trotzdem laden?')) return;
-      data = clone(g.data); tab = 'figuren'; render(); N.toast(`Version ${g.version} geladen – mit „Speichern“ wird sie zur aktuellen`);
+      data = clone(K.dreieck(g.data)); tab = 'figuren'; render(); N.toast(`Version ${g.version} geladen – mit „Speichern“ wird sie zur aktuellen`);
     }
   });
   // ---------- Tab: Spieler (verwalten, Nachtrag 014) ----------
@@ -1052,7 +1035,7 @@
     const t = T(), v = j >= 0 ? VORLAGEN[k][j] : null;
     const name = v ? (j === 0 ? `Neue ${KAT[k].label}` : v[0].replace(/\s*\(.*\)$/, '')) : `Neue ${KAT[k].label}`;
     const a = { id: slug(name, t.aktionen), kat: k, name: name.slice(0, 24), start: !t.aktionen.some((x) => x.kat === k && x.start),
-      kosten: 0, wuerfe: { art: 'einfach', chance: k === 'ausweichen' ? 50 : 100 }, ausgaenge: [{ anteil: 100, wert: k === 'ausweichen' ? 0 : 10 }], effekte: [], sonder: {}, ...(v ? clone(v[1]) : {}) };
+      kosten: 0, wuerfe: { art: 'einfach', chance: 100 }, ausgaenge: [{ anteil: 100, wert: 10 }], effekte: [], sonder: {}, ...(v ? clone(v[1]) : {}) };
     a.effekte ||= []; a.sonder ||= {}; if (!a.ausgaenge) a.ausgaenge = [{ anteil: 100, wert: 0 }];
     t.aktionen.push(a); selAct = a.id;
     if (!silent) { keepScroll(render); $('#aed') && $('#aed').scrollIntoView({ block: 'start' }); }
@@ -1079,7 +1062,7 @@
         if (w.chance % 5 || w.chance < 5 || w.chance > 100) out.push(`${n} / ${a.name}: Chance in 5er-Schritten (5–100)`);
         if (w.art && w.art !== 'einfach' && !(w.n >= 1 && w.n <= 8)) out.push(`${n} / ${a.name}: 1–8 Würfe`);
         if (w.art === 'zufall' && !(w.bis >= w.n)) out.push(`${n} / ${a.name}: „bis“ muss mindestens „von“ sein`);
-        if (a.kat !== 'ausweichen' && !((a.ausgaenge || []).reduce((x, o) => x + (o.anteil > 0 ? o.anteil : 0), 0) > 0)) out.push(`${n} / ${a.name}: Ausgänge brauchen einen Anteil`);
+        if (!((a.ausgaenge || []).reduce((x, o) => x + (o.anteil > 0 ? o.anteil : 0), 0) > 0)) out.push(`${n} / ${a.name}: Ausgänge brauchen einen Anteil`);
         if (a.kat === 'verteidigung' && !(a.sonder || {}).schild && (a.ausgaenge || []).some((o) => o.wert > 100)) out.push(`${n} / ${a.name}: Reduktion höchstens 100 %`);
         (a.effekte || []).forEach((x) => { if (!K.FX[x.art]) out.push(`${n} / ${a.name}: unbekannter Effekt`); });
       });
@@ -1090,14 +1073,14 @@
     }
     return out;
   }
-  $('#discard').onclick = () => { if (confirm('Alle ungespeicherten Änderungen verwerfen?')) { data = clone(base.stale ? base.data : saved); render(); } };
+  $('#discard').onclick = () => { if (confirm('Alle ungespeicherten Änderungen verwerfen?')) { data = clone(base.stale || base.migriert ? base.data : saved); render(); } };
   $('#save').onclick = () => {
     const errs = problems();
     if (errs.length) { N.sheet(`<h2>Noch nicht ganz</h2><ul style="margin:0;padding-left:20px">${errs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn" data-close>OK</button>`, (el) => el.querySelector('[data-close]').onclick = N.closeSheet); return; }
     data.format = K.FORMAT;
     const pin = ls.get(PIN_STORE) || '';
     const el = N.sheet(`<h2>Speichern</h2>
-      <p>Die neue Version gilt sofort für alle Kämpfe. Alte Versionen bleiben unter „Versionen“ erhalten.</p>
+      <p>Die neue Version gilt für neue Kämpfe. Bereits angelegte Liga-Duelle behalten ihre Regelversion. Alte Versionen bleiben unter „Versionen“ erhalten.</p>
       <p class="small muted">Hast du im Level-Pfad Optionen umsortiert oder entfernt, zeigen bereits getroffene Wahlen danach evtl. auf eine andere Option. Dann im Tag-Writer die Wahlen der Figur zurücksetzen.</p>
       <label class="field">Notiz (optional)<input id="note" maxlength="120" placeholder="z. B. Skater schneller"></label>
       <label class="field" ${pin ? 'hidden' : ''}>Admin-PIN<input id="pinIn" type="password" inputmode="numeric" autocomplete="off"></label>
@@ -1132,10 +1115,10 @@
       [figs, base] = await Promise.all([fetch(N.ROOT + 'figuren.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => d.figuren || []), N.gameData()]);
       stdMap = await N.stdImages();
       saved = clone(base.data); data = clone(base.data);
-      if (base.stale) saved = { stale: true };        // alte DB-Version: Startwerte gelten als ungespeichert
+      if (base.stale || base.migriert) saved = { stale: true };        // alte DB-Version: Startwerte gelten als ungespeichert
       const d = ls.get(DRAFT);
       if (d) {
-        try { const j = JSON.parse(d); if (j.base === base.version && j.data && j.data.format >= 2) { data = j.data; N.toast('Entwurf wiederhergestellt'); } else ls.set(DRAFT, null); } catch { ls.set(DRAFT, null); }
+        try { const j = JSON.parse(d); if (j.base === base.version && j.data && j.data.format >= 2) { data = K.dreieck(j.data); N.toast('Entwurf wiederhergestellt'); } else ls.set(DRAFT, null); } catch { ls.set(DRAFT, null); }
       }
       setStatus(); render();
     } catch (e) {

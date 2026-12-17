@@ -124,7 +124,7 @@
       <h2>Ein Kampf, Schritt für Schritt</h2>
       <ol class="steps3">
         <li><div><b>Aufstellen</b><span class="small">Teamgröße 1–3 wählen und Figuren hinzufügen: <b>📡 live</b> durch Scannen oder <b>📋 aus der Sammlung</b> eines Spielers (gibt halbe XP). Unter „Ändern“ stellt ihr ein, wie lang der Kampf wird: <span id="lpWahl">Kurz, Normal oder Lang</span>.</span></div></li>
-        <li><div><b>Verdeckt wählen</b><span class="small">Wer dran ist, wählt eine <a href="#wer-schlaegt-wen">Kategorie</a> und darin eine Aktion, dann „Festlegen“ und Handy weitergeben. Der andere schaut so lange weg. Wer zuletzt gewählt hat, wählt nächste Runde zuerst, so wandert das Handy nur einmal pro Runde.</span></div></li>
+        <li><div><b>Verdeckt wählen</b><span class="small">Tippe auf eine Aktionskarte. ⓘ zeigt die Folgen für beide Seiten, ohne deine Wahl zu ändern. Mit „Festlegen“ bestätigen und das Handy weitergeben. Der andere schaut so lange weg. Wer zuletzt gewählt hat, wählt nächste Runde zuerst, so wandert das Handy nur einmal pro Runde.</span></div></li>
         <li><div><b>Aufdecken</b><span class="small">Beide Wahlen erscheinen gleichzeitig. Dann wird gewürfelt und Schritt für Schritt gezeigt, was passiert. Tippen geht schneller, „Tempo 2×“ noch schneller.</span></div></li>
         <li><div><b>K.o. und Ersatz</b><span class="small">Bei 0 Lebenspunkten ist eine Figur k.o., im Team kommt kostenlos die nächste. Wechseln geht auch freiwillig, kostet aber die Runde.</span></div></li>
         <li><div><b>Sieg</b><span class="small">Gewonnen hat, wer noch eine Figur stehen hat. Nach <span id="maxR">12</span> Runden pro Figur entscheidet, wer prozentual mehr Lebenspunkte übrig hat. Danach gibt es <a href="#leveln">XP</a>.</span></div></li>
@@ -133,7 +133,7 @@
 
     <section class="sec" id="wer-schlaegt-wen">
       <h2>Wer schlägt wen?</h2>
-      <p>Jede Figur hat eigene Aktionen in vier Kategorien. <b>Wer im Vorteil ist, entscheidet die Kategorie</b>, wie stark die Wirkung ist, entscheidet die Aktion. Es ist wie Schere-Stein-Papier mit Würfeln:</p>
+      <p>Jede Figur hat eigene Aktionen in drei Kategorien. <b>Wer im Vorteil ist, entscheidet die Kategorie</b>, wie stark die Wirkung ist, entscheidet die Aktion. Es ist wie Schere-Stein-Papier mit Würfeln:</p>
       <svg class="cycle" viewBox="0 0 300 250" role="img" aria-label="Angriff schlägt Auftanken, Auftanken schlägt Verteidigen, Verteidigen schlägt Angriff">
         <defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#1F7A43"/></marker></defs>
         <g stroke="#1F7A43" stroke-width="4" fill="none"><line x1="180" y1="66" x2="222" y2="136" marker-end="url(#ah)"/><line x1="200" y1="186" x2="104" y2="186" marker-end="url(#ah)"/><line x1="80" y1="136" x2="122" y2="66" marker-end="url(#ah)"/></g>
@@ -170,7 +170,7 @@
     </section>
 
     <section class="sec" id="extras">
-      <h2>Konter, Stolpern und Effekte</h2>
+      <h2>Konter und Effekte</h2>
       <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px" id="extrasList"></ul>
     </section>
 
@@ -185,7 +185,7 @@
 
     <section class="sec" id="figuren">
       <h2>Die Figuren</h2>
-      <p class="small muted">Startwerte auf Level 1. LP und Nörten bei Kampflänge „Normal“. Tempo entscheidet, wer bei zwei Angriffen zuerst trifft, und hilft beim Ausweichen.</p>
+      <p class="small muted">Startwerte auf Level 1. LP und Nörten bei Kampflänge „Normal“. Tempo entscheidet, wer bei zwei Angriffen zuerst trifft.</p>
       <div class="figs" id="figs"><div class="spinner" aria-label="Lädt"></div></div>
     </section>
 
@@ -203,9 +203,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../app/common.js"></script>
+<script src="../app/common.js?dreieck=1"></script>
 <script src="../app/pwa.js"></script>
-<script src="../app/kampf.js"></script>
+<script src="../app/kampf.js?dreieck=1"></script>
 <script>
 (async () => {
   const { gameData, types, stdImages, esc } = Noerti;
@@ -247,9 +247,8 @@
   const f = komma(val('getroffen_faktor', 1.5));
   const kats = [
     ['⚔️', 'Angriff', '#E0533F', 'Schaden machen. Gegen Auftanken trifft er mit ×' + f + '. Gegen Verteidigung wird abgewehrt.' + (val('abtausch_faktor', 0) ? ` Greifen beide an, gibt es nur ×${komma(val('abtausch_faktor'))} (Schlagabtausch).` : ''), [['s', '✓ gegen 🍺 Auftanken'], ['w', '✗ gegen 🛡️ Verteidigung']]],
-    ['🛡️', 'Verteidigung', '#2F6FD8', `Es wird gewürfelt, ob die Abwehr greift. Greift sie, gibt es weniger Schaden (oder ein Schild schluckt Punkte) und einen <a href="#extras">Konter</a>. Kostet etwas, und tankt der Gegner, war sie umsonst: Er bekommt dann sogar ×${komma(val('auftanken_gegen_verteidigen_faktor', 1.4))}${val('ruhe_schaden', 0) > 0 ? ` und ist aufgeladen` : ''}.${val('abwehr_bonus', 0) > 0 ? ` Jede gelungene Abwehr schützt mehr als auf der Karte steht: +${val('abwehr_bonus')} % obendrauf (aus −40 % wird −${Math.min(100, 40 + val('abwehr_bonus'))} %, ein Schild schluckt ×${komma(1 + val('abwehr_bonus') / 50)}).` : ''}`, [['s', '✓ gegen ⚔️ Angriff'], ['w', '✗ gegen 🍺 Auftanken']]],
+    ['🛡️', 'Verteidigung', '#2F6FD8', `Es wird gewürfelt, ob die Abwehr greift. Greift sie, gibt es weniger Schaden (oder ein Schild schluckt Punkte) und einen <a href="#extras">Konter</a>. Kostet etwas, und tankt der Gegner, war sie umsonst: Er bekommt dann sogar ×${komma(val('auftanken_gegen_verteidigen_faktor', 1.4))}${val('ruhe_schaden', 0) > 0 ? ` und ist aufgeladen` : ''}. Die Karte enthält alle Abwehrboni.`, [['s', '✓ gegen ⚔️ Angriff'], ['w', '✗ gegen 🍺 Auftanken']]],
     ['🍺', 'Auftanken', '#D98A00', `Füllt den Krug mit Nörten. Am besten, wenn der Gegner nur verteidigt${val('ruhe_schaden', 0) > 0 ? `: Dann gibt es mehr und man ist <b>aufgeladen</b> – nächste Runde +${val('ruhe_schaden')} % Schaden` : ''}. Wird man dabei getroffen, ist alles verschüttet.`, [['s', '✓ gegen 🛡️ Verteidigung'], ['w', '✗ gegen ⚔️ Angriff']]],
-    ['💨', 'Ausweichen', '#1F9D55', `Das Würfelduell gegen einen Angriff: Klappt es, geht der ganze Angriff daneben, und bei vielen Figuren <b>stolpert</b> der Angreifer. ${val('ausweichen_gegenschlag', 0) > 0 ? ` Der Angreifer verliert dazu ${val('ausweichen_gegenschlag')} LP.` : ''} ${st > 0 ? `Knapp daneben (Streifer): ×${komma(val('ausweichen_streifer_faktor', 1))} Schaden. Patzer: ×${komma(val('ausweichen_fehlschlag_faktor', val('getroffen_faktor', 1.5)))}.` : `Misslingt es, gibt es ×${f} Schaden.`} Höheres Tempo verbessert die Chance (±${val('ausweichen_pro_tempo', 5)} % pro Punkt, ${val('ausweichen_min', 25)}–${val('ausweichen_max', 75)} %), außer bei „feste Chance“.`, [['r', '🎲 riskant gegen ⚔️ Angriff']]]
   ];
   $('#kats').innerHTML = kats.map(([ic, n, c, t, vs]) => `<div class="kat" style="border-left-color:${c}"><span class="ic" aria-hidden="true">${ic}</span><div><b>${n}</b><p class="small" style="margin:2px 0 0">${t}</p><div class="vs">${vs.map(([k, x]) => `<span class="${k}">${x}</span>`).join('')}</div></div></div>`).join('')
     + `<div class="kat" style="border-left-color:var(--ink)"><span class="ic" aria-hidden="true">🔄</span><div><b>Wechseln</b><p class="small" style="margin:2px 0 0">Nur im Team. Passiert vor allem anderen, kostet aber die Runde: Die neue Figur steckt den Angriff dieser Runde ein.</p></div></div>`;
@@ -257,14 +256,12 @@
   // ---------- Konter & Effekte ----------
   const pAb = val('pegel_ab_runde', 0), pPct = val('pegel_pct', 0);
   $('#extrasList').innerHTML = [
-    `<b>Konter</b>: Greift eine Verteidigung gegen einen Angriff, verliert der Angreifer sofort ${val('konter_schaden', 0) > 0 ? `${val('konter_schaden')} LP und ` : ''}${val('konter_noerten', 10)} Nörten, und der Verteidiger trifft nächste Runde +${val('konter_treffer', 20)} %.`,
-    '<b>Stolpern</b>: Bei vielen Figuren verliert der Angreifer 10 Nörten, wenn man ihm ausweicht. Oft trifft man danach selbst besser. Was genau passiert, steht auf der Karte unter „Erfolg“.',
+    `<b>Konter</b>: Bei voller Abwehr gegen mindestens einen Treffer oder Streifer und überlebendem Verteidiger verliert der Angreifer sofort ${val('konter_schaden', 0) > 0 ? `${val('konter_schaden')} LP und ` : ''}${val('konter_noerten', 10)} Nörten, und der Verteidiger trifft nächste Runde +${val('konter_treffer', 20)} %.`,
     '<b>Effekte</b> wie „Trefferchance −20 %“, „Gift“ oder „Schutz“ wirken ab der <b>nächsten</b> Runde und stehen als kleine Plakette im Infokasten der Figur.',
     '<b>Gift</b> (Nachschaden) zieht am Ende jeder Runde Lebenspunkte ab. <b>Heilung</b> und <b>Nörten pro Runde</b> wirken genauso, nur andersherum.',
     '<b>Schild</b>: Statt Prozenten schluckt die Abwehr eine feste Zahl Schadenspunkte.',
-    '<b>Durchschlag</b>: Der Angriff geht zum Teil durch die Abwehr. <b>Unausweichlich</b>: Ausweichen ist nicht möglich. <b>Zuerst dran</b>: schlägt vor dem Gegner zu, egal wie schnell der ist.',
-    '<b>Lebensraub</b> heilt einen Teil des Schadens. <b>Rückstoß</b> kostet den Angreifer selbst ein paar LP. <b>Gegenschlag</b>: Gelingt das Ausweichen, verliert der Angreifer LP.',
-    '<b>Feste Chance</b>: Tempo spielt beim Ausweichen keine Rolle. <b>Halb</b>: Misslingt das Ausweichen, gibt es nur halben Schaden.',
+    '<b>Durchschlag</b>: Der Angriff geht zum Teil durch die Abwehr. <b>Zuerst dran</b>: schlägt vor dem Gegner zu, egal wie schnell der ist.',
+    '<b>Lebensraub</b> heilt einen Teil des Schadens. <b>Rückstoß</b> kostet den Angreifer selbst ein paar LP.',
     val('ruhe_schaden', 0) > 0 ? `<b>Aufgeladen</b> ⚡: Wer in Ruhe auftankt, während der Gegner nur verteidigt, macht in der nächsten Runde +${val('ruhe_schaden')} % Schaden.` : '',
     pAb && pPct ? `<b>Pegel</b> 📈: Ab Runde ${pAb} macht jeder Treffer pro Runde +${pPct} % mehr Schaden (höchstens +${val('pegel_max', 100)} %). Ewiges Abwarten lohnt sich nicht.` : ''
   ].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
@@ -286,19 +283,18 @@
     <tbody><tr><td>XP</td>${[2, 3, 4, 5, 6, 8, 10, 15, 20].map((l) => `<td class="n">${kurve[l - 2].toLocaleString('de-DE')}</td>`).join('')}</tr></tbody>`;
 
   // ---------- Figuren ----------
-  const KI = { angriff: ['⚔️', 'Angriff'], verteidigung: ['🛡️', 'Verteidigung'], ausweichen: ['💨', 'Ausweichen'], auftanken: ['🍺', 'Auftanken'] };
+  const KI = { angriff: ['⚔️', 'Angriff'], verteidigung: ['🛡️', 'Verteidigung'], auftanken: ['🍺', 'Auftanken'] };
   const tname = (id) => ((game && game.data.typen[id] && game.data.typen[id].name) || (typen.find((t) => t.id === id) || {}).name || 'Typ ' + id);
   function beschreibe(a0) {
-    const a = K.aktionBauen(a0, []), w = a.wuerfe, o = a.ausgaenge, s = a.sonder || {}, p = [];
+    const a = K.anzeige(R, K.aktionBauen(a0, [])), w = a.wuerfe, o = a.ausgaenge, s = a.sonder || {}, p = [];
     const werte = o.length > 1 ? 'Glücksrad ' + o.map((x) => x.wert).join(' / ') : String(o[0].wert);
     const anz = w.art === 'mehrfach' ? `${w.n} × ` : w.art === 'zufall' ? `${w.n}–${w.bis} × ` : w.art === 'kette' ? `Kette bis ${w.n} × ` : '';
     if (a.kat === 'angriff') { if (o.some((x) => x.wert > 0)) p.push(`${anz}${werte} Schaden${w.art === 'kette' && w.steigerung ? ` (+${w.steigerung} je Glied)` : ''}`); p.push(`${w.chance} %`); }
     if (a.kat === 'verteidigung') { p.push(s.schild ? `Schild ${werte}` : o.length > 1 ? `${werte} % weniger` : `−${o[0].wert} %`); p.push(`greift zu ${w.chance} %`); }
-    if (a.kat === 'ausweichen') p.push(`${s.fest ? 'feste ' : ''}${w.chance} %`);
     if (a.kat === 'auftanken') { p.push(`+${anz}${werte} Nörten`); if (w.chance < 100) p.push(`je ${w.chance} %`); }
     if (a.kosten) p.push(`${a.kosten} 🍺`);
     const x = [];
-    if (s.zuerst) x.push('zuerst dran'); if (s.unausweichlich) x.push('unausweichlich'); if (s.durchschlag) x.push(`Durchschlag ${s.durchschlag} %`);
+    if (s.zuerst) x.push('zuerst dran'); if (s.durchschlag) x.push(`Durchschlag ${s.durchschlag} %`);
     if (s.lebensraub) x.push(`Lebensraub ${s.lebensraub} %`); if (s.rueckstoss) x.push(`Rückstoß ${s.rueckstoss}`); if (s.gegenschlag) x.push(`Gegenschlag ${s.gegenschlag}`);
     if (s.halb) x.push('misslingt: halber Schaden'); if (s.lp) x.push(`+${s.lp} LP`);
     for (const e of a.effekte || []) x.push(`${e.wann === 'erfolg' ? 'bei Erfolg: ' : e.wann === 'fehlschlag' ? 'daneben: ' : ''}${e.ziel === 'gegner' ? 'Gegner ' : ''}${K.fxText(e)}`);
@@ -322,11 +318,10 @@
   const G = [
     ['aktion', 'Aktion', 'Ein konkreter Zug einer Figur, z. B. „Säbelhieb“. Jede gehört zu einer Kategorie. Pro Kategorie höchstens 3.'],
     ...(val('ruhe_schaden', 0) > 0 ? [['aufgeladen', 'Aufgeladen', `In Ruhe aufgetankt, während der Gegner verteidigt: nächste Runde +${val('ruhe_schaden')} % Schaden.`]] : []),
-    ['ausweichen', 'Ausweichen', 'Würfelduell gegen einen Angriff. Siehe <a href="#wer-schlaegt-wen">Wer schlägt wen</a>.'],
     ['belohnung', 'Belohnung', 'Was ein neues Level bringt. Bei Wahl-Leveln suchst du eine von zwei aus, endgültig.'],
     ['freundebuch', 'Freundebuch', 'Liste aller Figuren, die deine bei einem Live-Kampf getroffen hat, als Gegner oder im Team.'],
     ['gluecksrad', 'Glücksrad', 'Zufälliger Wert nach Anteilen. Breite Felder kommen öfter. Siehe <a href="#wuerfel">Würfel</a>.'],
-    ['kategorie', 'Kategorie', 'Angriff, Verteidigung, Ausweichen oder Auftanken. Sie entscheidet, wer im Vorteil ist.'],
+    ['kategorie', 'Kategorie', 'Angriff, Verteidigung oder Auftanken. Sie entscheidet, wer im Vorteil ist.'],
     ['konter', 'Konter', 'Belohnung für eine gelungene Abwehr gegen einen Angriff. Siehe <a href="#extras">Konter &amp; Effekte</a>.'],
     ['live', 'Live', 'Die echte Figur wurde für den Kampf gescannt: volle XP und Freunde-Bonus. Gilt 2 Stunden.'],
     ['lp', 'LP', 'Lebenspunkte. Bei 0 ist die Figur k.o. Wie viele es gibt, hängt von der Kampflänge und der Figur ab.'],
@@ -335,9 +330,8 @@
     ['pegel', 'Pegel', `Ab Runde ${pAb || 3} wird jeder Treffer stärker, damit Kämpfe nicht ewig dauern.`],
     ['sammlung', 'Sammlung', 'Deine Figuren. Kämpfen „aus der Sammlung“ geht ohne die echte Figur, gibt aber nur halbe XP.'],
     ['starter', 'Starter', 'Deine erste Figur: doppelte XP, Start-Geschenk, goldener Rahmen. Siehe <a href="#starter">Starter-Nörti</a>.'],
-    ['stolpern', 'Stolpern', 'Wer ins Leere angreift, verliert bei vielen Figuren 10 Nörten.'],
     ...(st > 0 ? [['streifer', 'Streifer', `Knapp daneben gewürfelt: Die Aktion wirkt trotzdem mit ×${komma(st)}. Siehe <a href="#wuerfel">Würfel</a>.`]] : []),
-    ['tempo', 'Tempo', 'Entscheidet, wer bei zwei Angriffen zuerst trifft, und verbessert das Ausweichen.'],
+    ['tempo', 'Tempo', 'Entscheidet, wer bei zwei Angriffen zuerst trifft.'],
     ['w20', 'W20', 'Würfel mit 20 Seiten. 75 % Chance = 6 oder höher.'],
     ['xp', 'XP', 'Erfahrungspunkte für die Figur. Genug XP = neues Level. Siehe <a href="#leveln">XP &amp; Level</a>.']
   ];
