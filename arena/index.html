@@ -592,7 +592,7 @@
     const lastNames = (side) => last[side].map((e) => esc(e.name)).join(', ');
     app.innerHTML = `
       <button class="btn-text back" id="tostart">← Spielart wählen</button>
-      <div><h1>AUFSTELLUNG</h1><p class="muted" style="margin:4px 0 0">📱 Auf einem Handy · Figuren scannen (📡 live, volle XP) oder aus der Sammlung eines Spielers holen (📋 halbe XP).</p></div>
+      <div><h1>AUFSTELLUNG</h1><p class="muted" style="margin:4px 0 0">📱 Auf einem Handy · Figuren scannen (📡 live, volle XP) oder aus der Sammlung eines Spielers holen (📋 ohne Scan halbe XP für physische Figuren).</p></div>
       ${last ? `<button class="again" id="last"><span class="ic">↺</span><span><b>Wie letztes Mal</b>${lastNames('A')} gegen ${lastNames('B')}</span></button>` : ''}
       <div class="steps" aria-hidden="true"><span class="done">① Teamgröße</span><span class="${ready ? 'done' : 'now'}">② Figuren</span><span class="${ready ? 'now' : ''}">③ Kämpfen</span></div>
       <div class="sizes" role="group" aria-label="Teamgröße">${[1, 2, 3].map((n) => `<button data-size="${n}" aria-pressed="${l.size === n}">${n} gegen ${n}</button>`).join('')}</div>
@@ -757,7 +757,7 @@
     let me = null; try { me = await api.me(); } catch {}
     const who = l.spieler[side] || (me && me.name) || null, mine = !!(me && me.name && who && who.toLowerCase() === me.name.toLowerCase());
     if (!who) { box.innerHTML = '<p class="small muted" style="margin:0">Wähle oben im Team den Spieler – dann steht hier seine Sammlung.</p>'; return; }
-    el.querySelector('#collT').textContent = `Aus der Sammlung von ${mine ? 'dir' : who} (📋 halbe XP)`;
+    el.querySelector('#collT').textContent = `Aus der Sammlung von ${mine ? 'dir' : who}`;
     try {
       const used = new Set([...l.A, ...l.B].map((e) => e.public_id));
       const all = mine ? await api.myCollection() : ((await api.playerCollection(who)) || { figuren: [] }).figuren;
@@ -1402,7 +1402,7 @@
     const parts = [];
     parts.push(`${F.s.winner == null ? 'Unentschieden' : F.s.winner === x.side ? 'Sieg' : 'Niederlage'} <b>${x.base ?? ''}</b>`);
     if (x.bonus) parts.push(`neuer Freund <b>+${x.bonus}</b>`);
-    if (x.live === false) parts.push('📋 Sammlung <b>½</b>');
+    if (x.live === false && !x.voll) parts.push('📋 Sammlung <b>½</b>');
     if (x.starter) parts.push('⭐ Starter <b>×2</b>');
     return x.base == null ? '' : `<div class="xpcalc">${parts.map((p) => `<span>${p}</span>`).join('')}</div>`;
   }
@@ -1425,7 +1425,7 @@
           ${x.starter ? '<span class="chip stern">⭐</span>' : ''}${x.live === false ? '<span class="chip samm">📋</span>' : x.live ? '<span class="chip live">📡 LIVE</span>' : ''}
           <span class="disp" style="font-size:15px">${x.rated ? `+${x.xp_gain} XP` : 'keine XP'}</span></div>
         ${x.rated ? xpRechnung(x) : ''}
-        ${x.live === false ? '<span class="small muted">Beim nächsten Mal scannen: doppelte XP und ein Eintrag im Freundebuch.</span>' : ''}
+        ${x.live === false && !x.voll ? '<span class="small muted">Beim nächsten Mal scannen: doppelte XP und ein Eintrag im Freundebuch.</span>' : ''}
         ${x.rated ? '' : '<span class="small muted">Heute schon 3× gegen diese Gegner gekämpft.</span>'}
         <div class="bar"><div class="xpfill" style="width:${li.pct}%;background:var(--marker)"></div></div>
         <span class="small muted">LV ${x.level} · ${esc(li.text)}</span>

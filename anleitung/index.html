@@ -96,6 +96,7 @@
 
     <section class="sec" id="schnellstart">
       <h2>In 3 Schritten zum ersten Kampf</h2>
+      <p class="small"><b>Spielername reserviert?</b> Öffne die <a href="../sammlung/">Sammlung</a>, tippe auf „Reservierten Account beanspruchen“ und lege E-Mail und PIN fest. Danach bekommst du deine Nörtis. Für Nachholspiele in der Liga starten beide Seiten mit voller Frische und verbrauchen keine.</p>
       <ol class="steps3">
         <li><div><b>Figur ans Handy halten</b><span class="small">Die Unterseite des Sockels an die Rückseite des Handys, wo die NFC-Antenne sitzt (meist in der Mitte). Die Figurenseite öffnet sich. Klappt es nicht: NFC in den Einstellungen einschalten.</span></div></li>
         <li><div><b>„Zu meiner Sammlung“ tippen</b><span class="small">Du wählst einen Spielernamen, fertig. Ein Passwort brauchst du nicht. Deine allererste Figur wird dein <a href="#starter">Starter-Nörti</a> und bekommt sofort ein Start-Geschenk.</span></div></li>
@@ -123,7 +124,7 @@
     <section class="sec" id="kampf">
       <h2>Ein Kampf, Schritt für Schritt</h2>
       <ol class="steps3">
-        <li><div><b>Aufstellen</b><span class="small">Teamgröße 1–3 wählen und Figuren hinzufügen: <b>📡 live</b> durch Scannen oder <b>📋 aus der Sammlung</b> eines Spielers (gibt halbe XP). Unter „Ändern“ stellt ihr ein, wie lang der Kampf wird: <span id="lpWahl">Kurz, Normal oder Lang</span>.</span></div></li>
+        <li><div><b>Aufstellen</b><span class="small">Teamgröße 1–3 wählen und Figuren hinzufügen: <b>📡 live</b> durch Scannen oder <b>📋 aus der Sammlung</b> eines Spielers (halbe XP für physische Figuren ohne Scan). Unter „Ändern“ stellt ihr ein, wie lang der Kampf wird: <span id="lpWahl">Kurz, Normal oder Lang</span>.</span></div></li>
         <li><div><b>Verdeckt wählen</b><span class="small">Tippe auf eine Aktionskarte. ⓘ zeigt die Folgen für beide Seiten, ohne deine Wahl zu ändern. Mit „Festlegen“ bestätigen und das Handy weitergeben. Der andere schaut so lange weg. Wer zuletzt gewählt hat, wählt nächste Runde zuerst, so wandert das Handy nur einmal pro Runde.</span></div></li>
         <li><div><b>Aufdecken</b><span class="small">Beide Wahlen erscheinen gleichzeitig. Dann wird gewürfelt und Schritt für Schritt gezeigt, was passiert. Tippen geht schneller, „Tempo 2×“ noch schneller.</span></div></li>
         <li><div><b>K.o. und Ersatz</b><span class="small">Bei 0 Lebenspunkten ist eine Figur k.o., im Team kommt kostenlos die nächste. Wechseln geht auch freiwillig, kostet aber die Runde.</span></div></li>
@@ -275,7 +276,7 @@
     <tr><td>+ neuer Freund</td><td class="n">+${xb}</td><td class="n">–</td><td class="n">+${r(xb * sf)}</td></tr></tbody>`;
   $('#xpRules').innerHTML = [
     '<b>Live</b> heißt: Die Figur wurde für diesen Kampf gescannt. Das gilt 2 Stunden lang, auch für Revanchen.',
-    `<b>Aus der Sammlung</b> kämpfen geht auch ohne die echte Figur, gibt aber nur ×${komma(sam)} XP. Kein Freunde-Bonus, kein Freundebuch-Eintrag.`,
+    `<b>Aus der Sammlung</b> erhalten physische Figuren ohne Scan ×${komma(sam)} XP und virtuelle Nörtis volle XP. Kein Freunde-Bonus, kein Freundebuch-Eintrag.`,
     `<b>Neuer Freund</b> (+${xb}): wenn deine Figur live zum ersten Mal auf die Figur eines anderen Spielers trifft. Eigene Figuren gegeneinander zählen nicht.`,
     'Gegen dieselbe Figur gibt es pro Tag höchstens 3-mal XP. Siege zählen trotzdem für die Bilanz.'
   ].map((x) => `<li>${x}</li>`).join('');
@@ -328,7 +329,7 @@
     ['noerten', 'Nörten', 'Ausdauer im Krug. Aktionen kosten Nörten, nur Auftanken füllt nach. Siehe <a href="#krug">Nörten</a>.'],
     ...(st > 0 ? [['patzer', 'Patzer', `Nur ${pz > 1 ? `1 bis ${pz}` : 'eine 1'} auf dem W20: Die Aktion geht ganz daneben.`]] : []),
     ['pegel', 'Pegel', `Ab Runde ${pAb || 3} wird jeder Treffer stärker, damit Kämpfe nicht ewig dauern.`],
-    ['sammlung', 'Sammlung', 'Deine Figuren. Kämpfen „aus der Sammlung“ geht ohne die echte Figur, gibt aber nur halbe XP.'],
+    ['sammlung', 'Sammlung', 'Deine Figuren. Physische Figuren ohne Scan erhalten im lokalen Kampf halbe XP, virtuelle Nörtis volle XP.'],
     ['starter', 'Starter', 'Deine erste Figur: doppelte XP, Start-Geschenk, goldener Rahmen. Siehe <a href="#starter">Starter-Nörti</a>.'],
     ...(st > 0 ? [['streifer', 'Streifer', `Knapp daneben gewürfelt: Die Aktion wirkt trotzdem mit ×${komma(st)}. Siehe <a href="#wuerfel">Würfel</a>.`]] : []),
     ['tempo', 'Tempo', 'Entscheidet, wer bei zwei Angriffen zuerst trifft.'],

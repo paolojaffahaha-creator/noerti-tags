@@ -295,7 +295,7 @@
     const ansehen = kannZu && !o ? `<a href="${zuschauLink(p.duell)}">▶ Kampf ansehen</a>` : '';
     const ph = p.phase === 'regular' ? (opts.woche ? `Woche ${p.woche}` : '') : `${PHASE[p.phase]}${p.phase === 'hf' ? ' ' + p.serie : ''} · Spiel ${p.nr}`;
     const blass = opts.fokus && p.a !== opts.fokus && p.b !== opts.fokus;
-    const extra = p.art === 'nachholspiel' ? `<span class="tag">↩ Nachholspiel${p.woche_alt ? ' aus Woche ' + p.woche_alt : ''}</span>` : p.art === 'nachzuegler' ? '<span class="tag">＋ Nachzügler</span>' : '';
+    const extra = p.art === 'nachholspiel' ? `<span class="tag">↩ Nachholspiel${p.woche_alt ? ' aus Woche ' + p.woche_alt : ''} · 100 % frisch</span>` : p.art === 'nachzuegler' ? '<span class="tag">＋ Nachzügler</span>' : '';
     return `<div class="match ${mine && o ? 'mine' : ''} ${blass ? 'blass' : ''}"><div class="vs">${title}</div>${btn || zu || `<div class="res">${ergebnis(p)}</div>`}
       <div class="sub">${extra}${ph ? `<span>${ph}</span>` : ''}${tt ? `<span>${tt}</span>` : ''}${o ? `<span>${(mine && !tm) || (!mine && p.duell_status) ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
         ${o && p.modus != null && MODI[p.modus] ? `<span>${MODI[p.modus].icon} ${MODI[p.modus].name}</span>` : ''}${ansehen ? `<span>${ansehen}</span>` : ''}</div></div>`;
@@ -533,7 +533,7 @@
         const draw = () => {
           app.innerHTML = `${kopf}<div class="tabs"><span class="small muted">① Modus ✓</span><span class="stat">② AUFSTELLUNG</span><span class="small muted">③ Kampf</span></div>${modusZeile}${solo}
             <section class="actions" style="gap:8px"><h2>Wähle ${n === 1 ? 'deinen Nörti' : n + ' Nörtis'}</h2>
-            <p class="small muted" style="margin:0">${esc(opp)} sieht dein Team erst, wenn der Kampf beginnt. Jeder Kampf kostet ${kosten} % Frische; müde Nörtis starten mit weniger Nörten im Krug und erholen sich um ${R.frische_erholung ?? 20} % pro Tag.</p>
+            <p class="small muted" style="margin:0">${esc(opp)} sieht dein Team erst, wenn der Kampf beginnt. ${st.nachholspiel ? '↩ Nachholspiel · Beide Teams starten mit 100 % Frische und verbrauchen keine Frische.' : `Dieser Kampf kostet ${kosten} % Frische. Müde Nörtis starten mit weniger Nörten und erholen sich um ${R.frische_erholung ?? 20} % pro Tag.`}</p>
             ${list.map((f) => { const fr = f.frische ?? 100, minus = Math.round((100 - fr) * fak), sel = pick.has(f.public_id);
               return `<button class="fpick" data-p="${esc(f.public_id)}" aria-pressed="${sel}"><span class="thumb hatch">${f._img.url ? `<img class="${f._img.own ? '' : 'std'}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id)}</span>
                 <span><b>${esc(f.nickname || typName(f.type_id))}</b>${f.starter ? ' ⭐' : ''}<br><span class="small muted">LV ${f.level} · ${esc(typName(f.type_id))}</span>
@@ -772,7 +772,6 @@
     liga_termin_vorlauf_min: { std: 60, f: 1, min: 0, max: 1440, step: 15, einheit: 'Minuten' },
     liga_spaeter_max_min: { std: 60, f: 1, min: 0, max: 180, step: 15, einheit: 'Minuten' },
     liga_anders_max: { std: 2, f: 1, min: 0, max: 5, step: 1, einheit: 'mal pro Spieler' },
-    liga_nachzuegler_pro_woche: { std: 3, f: 1, min: 1, max: 6, step: 1, einheit: 'Kämpfe pro Woche' }
   };
   const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const gespeichert = (k) => { const R = (adm.regeln && adm.regeln.data.regeln) || {}, d = RF[k]; return d.liste ? (Array.isArray(R[k]) ? R[k] : d.std) : typeof R[k] === 'number' ? R[k] : d.std; };
@@ -850,7 +849,7 @@
       r.liga_frist_auto ? '📅 <b>Frist der Paarung vorbei, Kampf nicht begonnen:</b> wer abgestimmt bzw. aufgestellt hat, gewinnt kampflos; sonst „ausgefallen“. Laufende Kämpfe und Play-offs wertest du.'
         : '📅 <b>Frist der Paarung vorbei:</b> Du wertest – oder verlängerst die Frist.',
       `🗓 <b>Termin:</b> Anstoß-Fenster ±${r.liga_anstoss_fenster_min} Min., Vorschläge ${r.liga_termin_vorlauf_min} Min. im Voraus, „später“ bis ${r.liga_spaeter_max_min} Min., anderer Tag ${r.liga_anders_max}× – nicht erschienen = kampflos verloren.`,
-      `＋ <b>Nachzügler:</b> zweimal gegen jeden, höchstens ${r.liga_nachzuegler_pro_woche} Kämpfe pro Woche.`
+      `＋ <b>Nachzügler</b> spielen ab sofort regulär. Alle verpassten Spiele folgen nächste Woche mit 100 % Frische ohne Verbrauch.`
     ].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
   }
   function regelFeld(k, titel, hilfe) {
@@ -893,7 +892,7 @@
         ${regelFeld('liga_termin_vorlauf_min', 'Vorschläge frühestens so weit im Voraus')}
         ${regelFeld('liga_spaeter_max_min', '„Später“ insgesamt höchstens')}
         ${regelFeld('liga_anders_max', '„Anderer Tag“ höchstens', 'Danach geht nur noch asynchron.')}
-        ${regelFeld('liga_nachzuegler_pro_woche', 'Nachzügler spielen höchstens', 'Wer mitten in der Saison dazukommt, spielt zweimal gegen jeden.')}</section>
+        </section>
       <section class="card adm"><h2>📋 Allgemein</h2>
         ${!r.liga_live_uhr || !r.liga_async_strafe ? regelFeld('liga_versaeumt_max', 'Zugzeit verpasst: aufgegeben beim …', 'Gilt für die klassischen Regeln oben. Jede verpasste Zugzeit spielt die Runde automatisch.') : ''}
         ${regelFeld('liga_bestaetigung_std', 'Ergebnis gilt ohne Bestätigung nach', 'Falls der Gegner das gemeldete Ergebnis nicht bestätigt.')}
@@ -1041,7 +1040,6 @@
     } catch (e) { el.textContent = missingSql(e) ? 'Stand braucht SQL-Nachtrag 019.' : errMsg(e); }
   }
 
-  const gekaempft = () => U.paarungen.some((p) => p.wertung || ['kampf', 'fertig'].includes(p.duell_status));
   function spielerHtml() {
     const s = U.saison, aktiv = U.teilnehmer.filter((t) => !t.ausgestiegen), raus = U.teilnehmer.filter((t) => t.ausgestiegen);
     const werkstatt = `../editor/${Noerti.MOCK ? '?mock=1' : ''}#spieler`;
@@ -1059,8 +1057,7 @@
         <input id="rein" list="reinliste" placeholder="Spielername" autocomplete="off" style="padding:10px;border:2px solid var(--ink);border-radius:10px"><datalist id="reinliste"></datalist>
         <button class="btn" data-act="rein">Eintragen</button>
         <span class="small muted">${s.status === 'anmeldung' ? 'Für alle, die es nicht über den Einladungslink schaffen. Der Spieler braucht schon einen Namen in seiner Sammlung.'
-          : gekaempft() ? 'Es wurde schon gekämpft: Der Neue kommt in die kleinere Gruppe und spielt ab nächster Woche zweimal gegen jeden (Nachzügler-Kämpfe). Der Spielplan der anderen bleibt, die Hauptrunde wird notfalls länger.'
-          : 'Noch hat kein Kampf begonnen: Gruppen und Spielplan werden neu ausgelost, alle sehen die Eröffnung noch einmal.'}</span></section>` : ''}`;
+          : 'Ab sofort zwei reguläre Kämpfe pro Woche. Verpasste Spiele kommen nächste Woche dazu. Bestehende Paarungen bleiben.'}</span></section>` : ''}`;
   }
 
   function saisonHtml() {
@@ -1169,7 +1166,6 @@
       if (a === 'unlock') return run(b, async (pin) => { await api.admin('unlock', pin, { p_name: n }); adm.login = await api.admin('players', pin); }, `${n} kann sich wieder anmelden`);
       if (a === 'raus') { if (confirm(`${n} aus der Saison austragen? Offene Spiele werden gestrichen, seine Ergebnisse zählen nicht mehr.`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); return; }
       if (a === 'rein') { const v = app.querySelector('#rein').value.trim(); if (!v) return toast('Bitte einen Namen eingeben', 'err');
-        if (s.status === 'regular' && !confirm(gekaempft() ? `${v} als Nachzügler aufnehmen? ${v} spielt ab nächster Woche zweimal gegen jeden.` : `${v} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
         return run(b, async (pin) => { const r = await api.ligaRein(s.id, v, pin); const z = r.nachzuegler;
           toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : z && z.kaempfe ? ` – Gruppe ${r.gruppe}, ${z.kaempfe} Kämpfe in Woche ${z.ab_woche}–${z.bis_woche}` : ''}`); }); }
       if (a === 'nachholen') { const fi = app.querySelector(`[data-fi="${p.id}"]`), f = fi && fi.value && fi.value !== fi.dataset.std && new Date(fi.value) > new Date() ? new Date(fi.value).toISOString() : null;

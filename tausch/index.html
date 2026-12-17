@@ -78,7 +78,7 @@
   async function withImg(list) { for (const f of list) f._img = await Noerti.figImage(f).catch(() => ({ url: '' })); return list; }
   const pic = (f) => f._img && f._img.url ? `<img class="${!f._img.own && f._img.transparent ? 'std' : ''}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id);
   const mini = (f) => `<a class="mini" href="../f/?p=${encodeURIComponent(f.public_id)}" style="color:inherit;text-decoration:none"><span class="thumb hatch">${pic(f)}</span>
-      <span><b>${esc(fname(f))}${f.starter ? ' ⭐' : ''}</b><span class="small muted">LV ${f.level} · ${esc(tname(f.type_id))}</span></span></a>`;
+      <span><b>${esc(fname(f))}${f.virtuell ? ' · Virtuell' : ''}${f.starter ? ' ⭐' : ''}</b><span class="small muted">LV ${f.level} · ${esc(tname(f.type_id))}</span></span></a>`;
   const side = (label, list, cls) => `<div class="side ${cls}"><span>${label}</span>${list.length ? list.map(mini).join('') : '<span class="none">nichts</span>'}</div>`;
 
   // ---------- Übersicht ----------
@@ -191,12 +191,14 @@
     const grid = (list, set, key) => list.length ? `<div class="pickgrid">${list.map((f) => `<button class="pf" data-${key}="${esc(f.public_id)}" aria-pressed="${set.has(f.public_id)}">
         <span class="tick" aria-hidden="true">${set.has(f.public_id) ? '✓' : '+'}</span>
         <span class="pic ${f._img.url && !f._img.own && f._img.transparent ? 'stdbg' : 'hatch'}">${pic(f)}</span>
-        <b>${esc(fname(f))}${f.starter ? ' ⭐' : ''}</b><small>LV ${f.level} · ${esc(tname(f.type_id))}</small></button>`).join('')}</div>`
+        <b>${esc(fname(f))}${f.virtuell ? ' · Virtuell' : ''}${f.starter ? ' ⭐' : ''}</b><small>LV ${f.level} · ${esc(tname(f.type_id))}</small></button>`).join('')}</div>`
       : '<p class="small muted" style="margin:0">Keine Figuren.</p>';
     const draw = () => {
       const msg = app.querySelector('#msg') ? app.querySelector('#msg').value : '';
       const n = (s) => s.size === 1 ? '1 Figur' : s.size + ' Figuren';
-      const sum = !want.size && !give.size ? 'Tippe Figuren an, die du haben oder geben möchtest.'
+      const selected = [...theirs.figuren.filter(f=>want.has(f.public_id)),...mine.filter(f=>give.has(f.public_id))];
+      const invalid = selected.some(f=>f.virtuell) && (!want.size || !give.size || selected.some(f=>!f.virtuell));
+      const sum = invalid ? 'Virtuelle Nörtis lassen sich nur gegen andere virtuelle Nörtis tauschen.' : !want.size && !give.size ? 'Tippe Figuren an, die du haben oder geben möchtest.'
         : !want.size ? `Du verschenkst ${n(give)} an ${esc(theirs.name)}.`
         : !give.size ? `Du wünschst dir ${n(want)} – ohne Gegenleistung.`
         : `Du gibst ${n(give)} und bekommst ${n(want)}.`;
@@ -205,7 +207,7 @@
         <section class="sec"><h2>Das wünschst du dir</h2><span class="small muted">aus der Sammlung von ${esc(theirs.name)}</span>${grid(theirs.figuren, want, 'w')}</section>
         <section class="sec"><h2>Das gibst du</h2><span class="small muted">aus deiner Sammlung – nur geben heißt verschenken</span>${grid(mine, give, 'g')}</section>
         <label class="field">Nachricht (optional)<textarea id="msg" maxlength="200" placeholder="z. B. Tauschen wir beim nächsten Treffen?">${esc(msg)}</textarea></label>
-        <div class="sticky"><p class="summary">${sum}</p><button class="btn-main" id="send" ${want.size + give.size ? '' : 'disabled'}>ANGEBOT SCHICKEN</button></div>`;
+        <div class="sticky"><p class="summary">${sum}</p><button class="btn-main" id="send" ${!invalid && want.size + give.size ? '' : 'disabled'}>ANGEBOT SCHICKEN</button></div>`;
       app.querySelector('#back').onclick = pickPlayer;
       const toggle = (set, id) => { const y = window.scrollY; set.has(id) ? set.delete(id) : set.size >= 5 ? toast('Höchstens 5 Figuren je Seite.', 'err') : set.add(id); draw(); window.scrollTo(0, y); };
       app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => toggle(want, b.dataset.w));

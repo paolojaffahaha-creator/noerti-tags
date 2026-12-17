@@ -79,11 +79,86 @@
   const game = await Noerti.gameData().catch(() => null);
   api.onRecovery(() => pinSheet(true)).catch(() => {});
 
+  function claimSheet(name = '') {
+    sheet(`<h2>Account beanspruchen</h2>
+      <p class="small">Gib den reservierten Namen ein. Mit deiner neuen PIN meldest du dich künftig an.</p>
+      <form class="actions">
+        <label class="field">Spielername<input name="spieler" value="${esc(name)}" required minlength="2" maxlength="16" autocomplete="username"></label>
+        <label class="field">E-Mail<input name="mail" type="email" required autocomplete="email"></label>
+        <label class="field">Eigene PIN (mindestens 6 Zeichen)<input name="pin" type="password" inputmode="numeric" required minlength="6" maxlength="64" autocomplete="new-password"></label>
+        <label class="field">PIN wiederholen<input name="wieder" type="password" inputmode="numeric" required autocomplete="new-password"></label>
+        <button class="btn-main">Account beanspruchen</button>
+        <button type="button" class="btn-text">Abbrechen</button>
+      </form>`, el => {
+      const form=el.querySelector('form');
+      form.querySelector('.btn-text').onclick=closeSheet;
+      form.onsubmit=ev=>{
+        ev.preventDefault();
+        if(form.pin.value!==form.wieder.value) return toast('Die PINs stimmen nicht überein.','err');
+        busy(form.querySelector('button'),async()=>{
+          if(!api.meinPaket) throw new Error('Dafür ist ein reservierter Account außerhalb des Testmodus nötig.');
+          await api.loginName(form.spieler.value.trim(),form.pin.value,{action:'claim',email:form.mail.value.trim()});
+          closeSheet(); await load();
+        });
+      };
+    });
+  }
+
+  function zeigePaket(paket) {
+    const name = k => game?.data?.typen?.[k]?.name || allTypes.find(t=>t.id===k)?.name || k;
+    let index=0;
+    function draw() {
+      const f=paket.figuren[index], step=360/f.pool.length;
+      const colors=['#ffd33d','#76d6c1','#ff9676','#a2bcff','#ffb9df'];
+      const slices=f.pool.map((k,i)=>colors[i%colors.length]+' '+i*step+'deg '+(i+1)*step+'deg').join(',');
+      app.innerHTML=`<section class="card actions" style="text-align:center;align-items:center;gap:14px">
+        <span class="chip" style="background:var(--ink)">Nörti ${index+1} von ${paket.figuren.length}</span>
+        <h1 class="disp">${f.fest ? 'Für dich ausgewählt' : 'Dein Glücksrad'}</h1>
+        <div id="rad" style="position:relative;width:min(70vw,300px);aspect-ratio:1;margin:10px auto" ${f.fest?'hidden':''}>
+          <div aria-hidden="true" style="position:absolute;top:-23px;left:50%;transform:translateX(-50%);z-index:1;font-size:32px">▼</div>
+          <div id="scheibe" style="height:100%;border-radius:50%;border:5px solid var(--ink);background:conic-gradient(${slices});box-shadow:0 5px 0 var(--ink);position:relative">
+          ${f.pool.map((k,i)=>`<b style="position:absolute;top:50%;left:50%;width:46%;transform-origin:0 50%;transform:translateY(-50%) rotate(${(i+.5)*step-90}deg);font-size:clamp(10px,2.7vw,13px);padding-left:10%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name(k))}</b>`).join('')}
+          <span style="position:absolute;inset:42%;border-radius:50%;background:white;border:3px solid var(--ink);display:grid;place-items:center">★</span></div>
+        </div>
+        <div id="gewinn" aria-live="polite"></div>
+        <button id="weiter" class="btn-main">Rad drehen</button>
+        <span class="small muted">${paket.figuren.slice(0,index).map(x=>esc(name(x.typ))).join(' · ')}</span>
+      </section>`;
+      const b=app.querySelector('#weiter');
+      function reveal(){
+        app.querySelector('#rad').hidden=true;
+        const url=std[f.typ]?.url;
+        app.querySelector('#gewinn').innerHTML=`${url?`<img alt="" style="width:160px;height:160px;object-fit:contain" src="${esc(url)}">`:''}<h2>${esc(name(f.typ))}</h2>${f.starter?'⭐ Dein Starter mit Startbonus und doppelten XP':''}`;
+        b.disabled=false;
+        b.textContent=index+1===paket.figuren.length?'Zur Sammlung':'Nächstes Nörti';
+        b.onclick=()=> {
+          if(index+1<paket.figuren.length) { index++; draw(); }
+          else busy(b,async()=>{await api.meinPaket(paket.id);await load();});
+        };
+      }
+      if(f.fest) return reveal();
+      b.onclick=async()=>{
+        b.disabled=true;
+        const angle=1440-(f.pool.indexOf(f.typ)+.5)*step;
+        const spin=app.querySelector('#scheibe').animate([{transform:'rotate(0deg)'},{transform:'rotate('+angle+'deg)'}],
+          {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:2500,easing:'cubic-bezier(.15,.65,.14,1)',fill:'forwards'});
+        await spin.finished; setTimeout(reveal,550);
+      };
+    }
+    draw();
+  }
+
   async function load() {
     allTypes = await types().catch(() => []);
     if (fremd) return renderFremd();
     try { me = await api.me(); } catch (e) { me = null; }
     if (!me) return renderNoAccount();
+    if (me.name && api.meinPaket) {
+      try {
+        const paket = await api.meinPaket();
+        if (paket) { std = await Noerti.stdImages(); renderWho(); return zeigePaket(paket); }
+      } catch(e) { toast(errMsg(e),'err'); }
+    }
     try { [list, away] = await Promise.all([api.myCollection(), api.myTradedAway()]); }
     catch (e) { app.innerHTML = `<div class="card">Sammlung konnte nicht geladen werden: ${esc(errMsg(e))}</div>`; return; }
     std = await Noerti.stdImages();
@@ -143,6 +218,7 @@
 
   function signInBlock() {
     return `<div class="card acct">
+      <button class="btn-main" id="claim">Reservierten Account beanspruchen</button>
       <b>Schon eine Sammlung?</b>
       <span class="small muted">Melde dich mit deinem Spielernamen und deiner PIN an.</span>
       <form id="pinin" class="col"><div class="pair"><input id="pn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Name" aria-label="Spielername" required minlength="2" maxlength="16">
@@ -163,6 +239,7 @@
       try { await api.signInEmail(em); mailGesendet(em, 'Dein Anmelde-Link ist unterwegs'); }
       catch (e) { toast(errMsg(e), 'err'); }
     };
+    app.querySelector('#claim').onclick=()=>claimSheet(app.querySelector('#pn').value.trim());
     const p = app.querySelector('#pinin');
     if (p) p.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -329,10 +406,12 @@
         <label class="field">PIN<input id="p" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" maxlength="64" required></label>
         <button class="btn-main" type="submit">ANMELDEN</button>
       </form>
+      <button class="btn" id="take">Reservierten Account beanspruchen</button>
       <details><summary class="small">PIN vergessen?</summary>
         <form id="fg" class="actions" style="margin-top:8px"><label class="field">E-Mail deiner Sammlung<input id="fe" type="email" autocomplete="email" required></label>
           <button class="btn" type="submit">Link für neue PIN senden</button></form></details>
       <button class="btn-text" id="back">← Das bin ich nicht – anderer Name</button>`, (el) => {
+      el.querySelector('#take').onclick=()=>claimSheet(name);
       const f = el.querySelector('#f');
       f.onsubmit = (ev) => { ev.preventDefault(); busy(f.querySelector('button'), async () => {
         await api.loginName(name, f.querySelector('#p').value); closeSheet(); toast(`Angemeldet als ${name} ✓`); await load(); }); };

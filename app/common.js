@@ -99,12 +99,14 @@
       findPlayers: (q, n) => rpc('find_players', { p_q: q || '', p_limit: n || 10 }),
       playerCollection: (name) => rpc('player_collection', { p_name: name }),
       // Anmelden mit Name + PIN über die Edge Function name-login (die E-Mail bleibt auf dem Server)
-      async loginName(name, pin) {
+      meinPaket: (id = null) => rpc('mein_paket', { p_gesehen: id }),
+      async loginName(name, pin, extras = {}) {
         const cfg = await config(), c = await sb();
         const r = await fetch(`${cfg.supabaseUrl}/functions/v1/name-login`, { method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey }, body: JSON.stringify({ name, pin }) });
+          headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey }, body: JSON.stringify({ name, pin, ...extras }) });
         let j = {}; try { j = await r.json(); } catch {}
         if (!r.ok) throw new Error(j.error || (r.status === 404 ? 'Anmelden mit Name + PIN ist noch nicht eingerichtet' : 'Anmelden hat nicht geklappt'));
+        if (extras.action === 'reserve') return j;
         const { error } = await c.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
         if (error) throw error;
       },
@@ -434,20 +436,22 @@
       terminPruefen(s, p); if (p.wertung) { save(s); fail('Diese Paarung ist schon gewertet'); }
       return [p, tOf(p)];
     }
-    function nachzuegler(s, x, k) {      // wie _liga_nachzuegler: zweimal gegen jeden ab nächster Woche, höchstens 3 pro Woche
+    function nachzuegler(s, x, k) {      // wie _liga_nachzuegler: zwei reguläre Spiele je Woche plus Nachholspiele
       const opp = s.liga.teilnehmer[x.id].filter((y) => !y.ausgestiegen && y.k !== k).map((y) => y.k).sort(() => Math.random() - 0.5);
       if (!opp.length) return { kaempfe: 0 };
-      const K = Math.min(3, opp.length), st = new Date(x.start).getTime(), reg = () => s.liga.paarungen.filter((p) => p.saison === x.id && p.phase === 'regular');
-      const ab = Math.max(1, Math.floor((montag(Date.now()) - montag(new Date(x.start))) / (7 * DAY)) + 1) + 1;
+      const st = new Date(x.start).getTime(), reg = () => s.liga.paarungen.filter((p) => p.saison === x.id && p.phase === 'regular');
+      const ab = Math.max(1, Math.floor((montag(Date.now()) - montag(new Date(x.start))) / (7 * DAY)) + 1);
       const paar = (p, o) => (p.a === k && p.b === o) || (p.a === o && p.b === k);
       let n = 0, bis = 0;
+      let offen = Math.max(0, 2*(ab-1)-reg().filter(p=>p.woche<ab && (p.a===k||p.b===k)).length);
       for (const r of [1, 2]) for (const o of opp) {
         if (reg().filter((p) => paar(p, o)).length >= r) continue;
         let w = ab;
-        while (!(reg().filter((p) => p.woche === w && (p.a === k || p.b === k)).length < K && !reg().some((p) => p.woche >= w && paar(p, o))
-          && !reg().some((p) => p.woche === w && (p.a === o || p.b === o) && p.art))) w++;
+        while (reg().filter(p=>p.woche===w && p.art!=='nachholspiel' && (p.a===k||p.b===k)).length>=2) w++;
+        const alt = w>ab && offen>0 ? ab-Math.ceil(offen--/2) : null;
+        if(alt) w=ab+1;
         const [a, b] = Math.random() < 0.5 ? [k, o] : [o, k];
-        s.liga.paarungen.push({ id: s.liga.next++, saison: x.id, phase: 'regular', woche: w, serie: 0, nr: 1, a, b, art: 'nachzuegler',
+        s.liga.paarungen.push({ id: s.liga.next++, saison: x.id, phase: 'regular', woche: w, serie: 0, nr: 1, a, b, woche_alt:alt, art: alt ? 'nachholspiel' : 'nachzuegler',
           sichtbar_ab: at(st, (w - 1) * 7, 8), frist: at(st, (w - 1) * 7 + 6, 22), duell: null, winner: null, wertung: null, lp_a: null, lp_b: null, gespielt_at: null });
         n++; bis = Math.max(bis, w);
       }
@@ -564,7 +568,7 @@
       if (d.status === 'aufstellung' && d.team_A && d.team_B) {
         d.frische = {}; d.snap = {};    // Schnappschuss wie in der Datenbank: Level/Wahlen beim Aufstellen, nicht die von nach dem Kampf
         for (const serial of [...d.team_A, ...d.team_B]) { d.snap[serial] = figJson(s, s.figures[serial]); const f = s.figures[serial];
-          if (d.frei) { d.frische[serial] = 100; continue; }
+          if (d.frei || s.liga.paarungen.some(p=>p.id===d.paarung && p.art==='nachholspiel')) { d.frische[serial] = 100; continue; }
           const fr = frischeOf(f); d.frische[serial] = fr; f.frische = Math.max(0, fr - FR_K); f.frische_at = now; }
         d.status = 'kampf'; d.runde_seit = now;
         d.ende_tag = d.frei ? (d.modus === 1 ? now + FREI_TAGE * DAY : null) : d.modus === 2 ? (at(now, 0, 23, 59) - now < 6 * 3600000 ? at(now, 1, 23, 59) : at(now, 0, 23, 59)) : d.modus === 1 ? s.liga.paarungen.find((x) => x.id === d.paarung).frist : null;
@@ -615,13 +619,13 @@
       const team = (side) => (d['team_' + side] || null) && d['team_' + side].map((serial) => ({ ...((d.snap || {})[serial] || figJson(s, s.figures[serial])), frische: d.frische ? d.frische[serial] : undefined }));
       const zf = zugfrist(d);
       return { id: d.id, paarung: p.id, phase: p.phase || null, woche: p.woche || null, serie: p.serie || null, nr: p.nr || null, side: d.side, namen: { A: nameOf(s, p.a), B: nameOf(s, p.b) },
-        frei: !!d.frei, herausforderung: d.frei || null, aufstellung_bis: d.frei && d.status === 'aufstellung' ? iso(d.created + 48 * 3600000) : null,
+        nachholspiel: p.art==='nachholspiel', frei: !!d.frei, herausforderung: d.frei || null, aufstellung_bis: d.frei && d.status === 'aufstellung' ? iso(d.created + 48 * 3600000) : null,
         status: d.status, seed: null, game_version: d.game_version, team_groesse: teamN(s, d), team_saison: saisonN(s, d),
         nur_einer: teamN(s, d) < saisonN(s, d) ? ['me', d.gegner].filter((k) => figZahl(s, k) < saisonN(s, d)).map((k) => nameOf(s, k)) : null, modus: d.modus ?? null,
         modus_ich: d['modus_' + d.side] ?? null, modus_gegner_da: d['modus_' + opp] != null, modus_gegner: d.modus != null ? d['modus_' + opp] : null,
         team: { [d.side]: team(d.side), [opp]: ['kampf', 'fertig'].includes(d.status) ? team(opp) : null }, gegner_aufgestellt: !!d['team_' + opp],
         auswahl: ['abstimmung', 'aufstellung'].includes(d.status) ? Object.values(s.figures).filter((f) => f.owner === 'me').sort((a, b) => b.level - a.level)
-          .map((f) => ({ ...figJson(s, f), images: f.images, updated_at: f.updated_at || 'x', frische: frischeOf(f) })) : null,
+          .map((f) => ({ ...figJson(s, f), images: f.images, updated_at: f.updated_at || 'x', frische: p.art==='nachholspiel' ? 100 : frischeOf(f) })) : null,
         zuege: d.zuege.slice(0, n).map((z, i) => ({ runde: i + 1, A: z.A, B: z.B, w: (d.seed ^ Math.imul(i + 1, 0x85EBCA6B)) >>> 0 })), runde: n + 1, meine_wahl: cur[d.side] || null, gegner_gewaehlt: !!cur[opp],
         frist: zf ? iso(zf) : null, zuglimit_ab: d.modus === 1 && d.ende_tag ? iso(d.ende_tag - ZUGLIMIT) : null, ende_tag: d.ende_tag ? iso(d.ende_tag) : null,
         zeit_um: d.status === 'kampf' && !!d.ende_tag && Date.now() > d.ende_tag, versaeumt: { A: 0, B: 0 }, paarung_frist: p.frist ? iso(p.frist) : null,
@@ -902,20 +906,15 @@
         if (!k) fail('Keinen Spieler mit diesem Namen gefunden');
         const T = (s.liga.teilnehmer[sid] ||= []), t = T.find((y) => y.k === k); if (t && !t.ausgestiegen) fail(`${nameOf(s, k)} ist schon dabei`);
         if (['playoffs', 'fertig'].includes(x.status)) fail('In den Play-offs kann niemand mehr dazukommen');
-        let neu = false;
         if (x.status === 'regular') {
-          if (s.liga.paarungen.some((q) => q.saison === sid && (q.wertung || (q.duell && ['kampf', 'fertig'].includes((s.liga.duelle[q.duell] || {}).status))))) {
             const aktiv = T.filter((y) => !y.ausgestiegen && y.k !== k), nA = aktiv.filter((y) => y.gruppe === 'A').length, nB = aktiv.filter((y) => y.gruppe === 'B').length;
             if (t) Object.assign(t, { ausgestiegen: false, gruppe: t.gruppe || (nA <= nB ? 'A' : 'B'), gesehen: true });
             else T.push({ k, gruppe: nA <= nB ? 'A' : 'B', ausgestiegen: false, gesehen: true });
             const plan = nachzuegler(s, x, k); save(s);
             return { ok: true, name: nameOf(s, k), neu_ausgelost: false, gruppe: T.find((y) => y.k === k).gruppe, nachzuegler: plan, saison: saisonJson(s, x) };
-          }
-          s.liga.paarungen = s.liga.paarungen.filter((q) => q.saison !== sid); T.forEach((y) => { y.gruppe = null; y.gesehen = false; });
-          Object.assign(x, { status: 'anmeldung', ziehung: null, wochen: null }); neu = true;
         }
         if (t) Object.assign(t, { ausgestiegen: false, gruppe: null }); else T.push({ k, gruppe: null, ausgestiegen: false, gesehen: false });
-        if (neu) starten(s, x); save(s); return { ok: true, name: nameOf(s, k), neu_ausgelost: neu, saison: saisonJson(s, x) }; },
+        save(s); return { ok: true, name: nameOf(s, k), neu_ausgelost: false, saison: saisonJson(s, x) }; },
       async ligaNachholspiel(pid, frist, pn) { await wait(); pin(pn); const s = L(), p = s.liga.paarungen.find((x) => x.id === pid) || fail('Paarung nicht gefunden');
         const x = s.liga.saisons.find((y) => y.id === p.saison), now = Date.now();
         if (p.phase !== 'regular') fail('Nachholspiele gibt es nur in der Hauptrunde');

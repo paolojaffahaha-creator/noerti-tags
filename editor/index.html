@@ -174,6 +174,9 @@
   .pl .figs button > span { min-width:0; overflow-wrap:anywhere; }
   .pl .figs button > b { font-size:12px; }
   .figure-edit { display:grid; gap:12px; min-width:0; }
+  #paket select { width:100%; min-height:44px; padding:8px; border:2px solid var(--ink); border-radius:10px; font:inherit; background:white; }
+  #paket .level-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; }
+  #paket .level-row input { min-width:0; }
   .figure-edit .level-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .figure-edit .field { min-width:0; }
   .figure-edit select { font:16px var(--body); padding:10px; border:2px solid var(--ink); border-radius:10px; background:white; color:inherit; }
@@ -807,7 +810,7 @@
     const [lvl, txt] = diagnose(p), open = admOpen.has(p.name);
     const others = adm.spieler.filter((x) => x !== p).map((x) => x.name);
     const bd = [
-      p.email ? `<span class="bdg ${p.email_bestaetigt ? 'ok' : 'no'}">✉ ${esc(p.email)}${p.email_bestaetigt ? '' : ' (unbestätigt)'}</span>`
+      p.reserviert ? '<span class="bdg warn">Reserviert · noch nicht beansprucht</span>' : p.email ? `<span class="bdg ${p.email_bestaetigt ? 'ok' : 'no'}">✉ ${esc(p.email)}${p.email_bestaetigt ? '' : ' (unbestätigt)'}</span>`
         : p.email_wartet ? `<span class="bdg warn">✉ wartet: ${esc(p.email_wartet)}</span>` : '<span class="bdg no">keine E-Mail</span>',
       `<span class="bdg ${p.pin ? 'ok' : 'no'}">PIN ${p.pin ? '✓' : '✗'}</span>`,
       p.fehlversuche ? `<span class="bdg ${p.fehlversuche >= adm.max_fehler ? 'no' : 'warn'}">${p.fehlversuche} Fehlversuch${p.fehlversuche > 1 ? 'e' : ''}</span>` : '',
@@ -830,6 +833,7 @@
           ${p.fehlversuche ? `<button class="mini" data-adm="unlock">Sperre aufheben</button>` : ''}
           <button class="mini" data-adm="pin" ${p.email && p.email_bestaetigt ? '' : 'disabled title="Erst E-Mail bestätigen lassen"'}>Neue PIN setzen</button>
           <button class="mini" data-adm="check" ${p.pin ? '' : 'disabled title="Noch keine PIN gesetzt"'}>PIN prüfen</button>
+          ${p.paket && !p.paket.offen ? '<span class="bdg info">Nörtis vergeben · Anzeige läuft</span>' : `<button class="mini" data-adm="paket">${p.paket ? 'Paket bearbeiten' : 'Nörtis vergeben'} …</button>`}
           <button class="mini" data-adm="rename">Umbenennen</button>
           <button class="mini" data-adm="move" ${p.figuren.length && others.length ? '' : 'disabled'}>Figuren übertragen …</button>
           <button class="mini danger" data-adm="delete">Spieler löschen</button>
@@ -851,6 +855,64 @@
       <span><b>${n((p) => p.email_wartet && !p.email)}</b> E-Mail unbestätigt</span><span><b>${n((p) => p.fehlversuche >= adm.max_fehler)}</b> gesperrt</span>
       <span><b>${s.reduce((x, p) => x + p.figuren.length, 0)}</b> Figuren vergeben</span></div>`;
   }
+  function paketDialog(player) {
+    const alt = player?.paket;
+    const ids = Object.keys(data.typen).sort(), fest = [...(alt?.fest || [])];
+    const el = N.sheet(`<h2>${player ? 'Nörtis für ' + esc(player.name) : 'Spieler anlegen'}</h2>
+      <form class="actions" id="paket">
+        ${player ? '' : '<label class="field">Spielername<input name="spieler" required minlength="2" maxlength="16" autocomplete="off"></label><p class="small muted">Wer diesen Namen zuerst beansprucht, erhält das Konto. Du kannst es sofort in die Liga eintragen.</p>'}
+        <label class="field">Fest zuweisen<select name="typ">${ids.map(k => `<option value="${esc(k)}">${esc(figName(k))}</option>`).join('')}</select></label>
+        <button type="button" class="btn" id="addFix">＋ Figur hinzufügen</button>
+        <div id="fest" class="actions"></div>
+        <div class="level-row">
+          <label class="field">Glücksrad-Ziehungen<input name="anzahl" type="number" min="0" value="1" required></label>
+          <label class="field">Maximum je Typ<input name="maximum" type="number" min="1" value="1" required></label>
+        </div>
+        <details><summary>Typen vom Glücksrad ausschließen</summary>
+          ${ids.map(k=>`<label style="display:block;padding:7px"><input style="width:auto" type="checkbox" name="aus" value="${esc(k)}"> ${esc(figName(k))}</label>`).join('')}
+        </details>
+        <p class="small" id="bilanz" aria-live="polite"></p>
+        <button class="btn-main" type="submit">${player ? 'Für nächsten Login vormerken' : 'Account reservieren'}</button>
+        <button type="button" class="btn-text" id="cancel">Abbrechen</button>
+      </form>`);
+    const form = el.querySelector('form'), submit = form.querySelector('[type=submit]');
+    if (alt) {
+      form.anzahl.value=alt.anzahl;
+      form.maximum.value=alt.maximum;
+      form.querySelectorAll('[name=aus]').forEach(box=>box.checked=!alt.pool.includes(box.value));
+      submit.textContent='Paket aktualisieren';
+    }
+    const paket = () => ({p_fest:fest, p_aus:new FormData(form).getAll('aus'),
+      p_anzahl:form.anzahl.valueAsNumber, p_max:form.maximum.valueAsNumber});
+    function update() {
+      const {p_aus, p_max, p_anzahl} = paket();
+      const rest = id => p_max - (player?.figuren || []).filter(f=>f.type_id===id).length - fest.filter(k=>k===id).length;
+      const frei = ids.reduce((n,k)=>n+(p_aus.includes(k)?0:Math.max(0,rest(k))),0);
+      el.querySelector('#fest').innerHTML = fest.map((k,i)=>`<button class="mini" type="button" data-remove="${i}">${i+1}. ${esc(figName(k))} ×</button>`).join('');
+      el.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{fest.splice(+b.dataset.remove,1);update();});
+      const problem = fest.some(k=>rest(k)<0) ? 'Maximum je Typ überschritten.' :
+        p_anzahl>frei ? 'Nur '+frei+' Ziehungen möglich. Maximum erhöhen oder mehr Typen zulassen.' :
+        !fest.length && !p_anzahl ? 'Bitte mindestens ein Nörti wählen.' : '';
+      el.querySelector('#bilanz').textContent = problem || (fest.length+p_anzahl)+' Nörtis · '+frei+' mögliche Ziehungen. Bereits vorhandene Figuren zählen mit.'+
+        (player ? '' : ' ⭐ Starter wird '+(fest.length ? figName(fest[0]) : 'die erste Ziehung')+'.');
+      submit.disabled = !!problem;
+    }
+    form.oninput=update;
+    el.querySelector('#cancel').onclick=N.closeSheet;
+    el.querySelector('#addFix').onclick=()=>{fest.push(form.typ.value);update();};
+    form.onsubmit=async ev=>{
+      ev.preventDefault(); if(submit.disabled) return;
+      submit.disabled=true;
+      try {
+        if (!N.api.meinPaket) throw new Error('Die Vergabe benötigt die Datenbank außerhalb des Testmodus.');
+        if (player) await N.api.admin('paket',admPin(),{p_name:player.name,p_alt:alt?.id || null,...paket()});
+        else await N.api.loginName(form.spieler.value.trim(),admPin(),{action:'reserve',paket:paket()});
+        N.closeSheet(); N.toast(player ? 'Paket vorgemerkt ✓' : 'Account reserviert ✓'); await renderSpieler();
+      } catch(e) { admFail(e); update(); }
+    };
+    update();
+  }
+
   async function renderSpieler() {
     const pin = admPin();
     if (!pin) {
@@ -867,7 +929,7 @@
     catch (e) { adm = null; admFail(e); return; }
     if (tab !== 'spieler') return;
     $('#root').innerHTML = `<div class="main">
-      <section class="card actions" style="gap:10px">${spielerSummary()}
+      <section class="card actions" style="gap:10px">${spielerSummary()}<button class="btn-main" data-adm="reserve">＋ Spieler anlegen</button>
         <div class="row"><input class="in" id="admQ" type="search" placeholder="Spieler, Figur oder E-Mail suchen" value="${esc(admQ)}" style="flex:1;min-width:180px">
         <button class="mini" data-adm="reload">Neu laden</button><button class="mini" data-adm="logout">PIN vergessen</button></div></section>
       <div id="admList" class="actions" style="gap:10px">${spielerList()}</div>
@@ -930,8 +992,14 @@
         <button type="button" class="mini" data-reset="choices" ${choices.length ? '' : 'disabled'}>Nur Level-Wahlen zurücksetzen …</button>
         <button type="button" class="mini danger" data-reset="progress" ${f.xp || f.level > 1 || choices.length ? '' : 'disabled'}>Fortschritt auf Level 1 zurücksetzen …</button>
       </div>
+      ${figure.virtuell ? '<button type="button" class="btn" id="phys">Auf physische Figur übertragen …</button>' : ''}
       <button type="button" class="btn-text" id="cancelFig">Abbrechen</button>
     </form><div class="actions" id="confirmFig" hidden></div>`);
+    const transfer = dialog.querySelector('#phys');
+    if (transfer) transfer.onclick = () => admSheet(heading + `
+      <p>Nur auf eine freie, ungespielte Figur desselben Typs. Das Nörti behält seinen Fortschritt, Starterstatus und Verlauf. Offene Tauschangebote verfallen.</p>
+      <label class="field">Seriennummer der physischen Figur<input id="serial" maxlength="8" autocomplete="off"></label>`,
+      el => admDo('materialisieren',{...args,p_serial:el.querySelector('#serial').value.trim()},()=> 'Auf physische Figur übertragen ✓'));
     const form = dialog.querySelector('form'), fields = form.elements, confirmBox = dialog.querySelector('#confirmFig');
     const xp = fields.xp, level = fields.lv, submit = form.querySelector('[type=submit]');
     const lost = () => choices.filter(l => l > +level.value);
@@ -980,6 +1048,8 @@
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-adm]'); if (!b) return;
     const a = b.dataset.adm, name = (b.closest('[data-pl]') || {}).dataset?.pl, p = adm && adm.spieler.find((x) => x.name === name);
+    if (a === 'reserve') return paketDialog(null);
+    if (a === 'paket' && p) return paketDialog(p);
     if (a === 'reload') { renderSpieler(); return; }
     if (a === 'logout') { ls.set(PIN_STORE, null); adm = null; renderSpieler(); return; }
     if (!p) return;
