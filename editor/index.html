@@ -167,8 +167,19 @@
   .diag { grid-column: 1 / -1; font-size: 13.5px; border-left: 4px solid var(--c, var(--okc)); padding: 2px 8px; }
   .diag.bad { --c: var(--err); } .diag.mid { --c: var(--tank); }
   .pl .body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-  .pl .figs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-  .pl .figs > span { font-size: 13px; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 8px; }
+  .pl .figs { display:grid; gap:7px; margin-top:5px; }
+  .pl .figs button { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; text-align:left; font:500 14px var(--body); color:var(--ink); background:var(--white); border:2px solid var(--line); border-radius:11px; cursor:pointer; }
+  .pl .figs button:hover { border-color:var(--ink); }
+  .pl .figs small { display:block; font-size:12px; margin-top:3px; }
+  .pl .figs button > span { min-width:0; overflow-wrap:anywhere; }
+  .pl .figs button > b { font-size:12px; }
+  .figure-edit { display:grid; gap:12px; min-width:0; }
+  .figure-edit .level-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .figure-edit .field { min-width:0; }
+  .figure-edit select { font:16px var(--body); padding:10px; border:2px solid var(--ink); border-radius:10px; background:white; color:inherit; }
+  .figure-edit .reset-area { display:grid; gap:8px; border-top:2px solid var(--line); padding-top:12px; }
+  .figure-edit .reset-area button { min-height:44px; }
+  .figure-edit textarea { min-height:68px; }
   .pl .tries { font-size: 12.5px; color: var(--muted); }
   .pl .tries .f { color: var(--err); font-weight: 700; } .pl .tries .s { color: var(--okc); font-weight: 700; }
   .stdprev img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -809,7 +820,10 @@
       <summary><b>${esc(p.name)}</b><span class="small muted">${p.figuren.length} Figur${p.figuren.length === 1 ? '' : 'en'}</span>
         <div class="badges">${bd}</div><div class="diag ${lvl === 'ok' ? '' : lvl}">${esc(txt)}</div></summary>
       <div class="body">
-        <div><b class="small">Figuren</b><div class="figs">${p.figuren.map((f) => `<span>${f.starter ? '★ ' : ''}${esc(f.nickname || figName(f.type_id))} <span class="muted">· ${esc(figName(f.type_id))} · Lv ${f.level} · ${f.xp} XP · ${f.wins}:${f.losses}</span></span>`).join('') || '<span class="small muted">keine</span>'}</div></div>
+        <div><b class="small">Figuren</b><div class="figs">${p.figuren.map((f) => `<button data-adm="figure" data-id="${esc(f.public_id)}">
+          <span>${f.starter ? '★ ' : ''}<b>${esc(f.nickname || figName(f.type_id))}</b>
+          <small class="muted">${f.nickname ? esc(figName(f.type_id)) + ' · ' : ''}#${esc(f.public_id.slice(0,6))} · Lv ${f.level} · ${f.xp} XP · ${f.wins}:${f.losses}</small></span><b>Bearbeiten ›</b>
+        </button>`).join('') || '<span class="small muted">keine</span>'}</div></div>
         <div class="tries"><b class="small" style="color:var(--ink)">Letzte Anmeldungen mit Name + PIN</b><br>${p.versuche.map((v) => `<span class="${v.ok ? 's' : 'f'}">${v.ok ? '✓' : '✗'}</span> ${esc(ago(v.at))}`).join(' · ') || 'keine (nur die letzten 24 Std. werden gemerkt)'}</div>
         <div class="small muted">Spieler seit ${esc(N.fmtDate(p.seit))}</div>
         <div class="row">
@@ -824,7 +838,8 @@
   }
   function spielerList() {
     const q = admQ.trim().toLowerCase();
-    const list = adm.spieler.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.email || p.email_wartet || '').toLowerCase().includes(q));
+    const list = adm.spieler.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.email || p.email_wartet || '').toLowerCase().includes(q)
+      || p.figuren.some(f => [f.nickname, figName(f.type_id), '#' + f.public_id].some(v => v && v.toLowerCase().includes(q))));
     const unb = adm.unbekannt.length ? `<section class="card actions" style="gap:6px"><b>Anmeldeversuche mit unbekanntem Namen</b>
       <p class="small muted" style="margin:0">Jemand hat sich mit einem Namen angemeldet, den es nicht gibt – oft Tippfehler oder Autokorrektur (letzte 24 Std.).</p>
       <div class="sumrow">${adm.unbekannt.map((u) => `<span>„${esc(u.name)}“ · ${u.anzahl}× · ${esc(ago(u.zuletzt))}</span>`).join('')}</div></section>` : '';
@@ -841,7 +856,7 @@
     if (!pin) {
       adm = null;
       $('#root').innerHTML = `<div class="main"><form class="card ink actions" id="admLogin" style="gap:10px;max-width:420px">
-        <b>Spieler verwalten</b><p class="small muted" style="margin:0">Konten ansehen, Anmelde-Probleme finden, PIN neu setzen, Spieler zusammenlegen oder löschen. Nur mit der Admin-PIN.</p>
+        <b>Spieler verwalten</b><p class="small muted" style="margin:0">Figuren bearbeiten, Fortschritt zurücksetzen, Konten ansehen, Anmelde-Probleme finden, PIN neu setzen, Spieler zusammenlegen oder löschen. Nur mit der Admin-PIN.</p>
         <label class="field">Admin-PIN<input id="admPin" type="password" inputmode="numeric" autocomplete="off" required></label>
         <button class="btn-main">ÖFFNEN</button></form></div>`;
       $('#admLogin').onsubmit = (e) => { e.preventDefault(); const v = $('#admPin').value.trim(); if (v) { ls.set(PIN_STORE, v); renderSpieler(); } };
@@ -853,7 +868,7 @@
     if (tab !== 'spieler') return;
     $('#root').innerHTML = `<div class="main">
       <section class="card actions" style="gap:10px">${spielerSummary()}
-        <div class="row"><input class="in" id="admQ" type="search" placeholder="Spieler oder E-Mail suchen" value="${esc(admQ)}" style="flex:1;min-width:180px">
+        <div class="row"><input class="in" id="admQ" type="search" placeholder="Spieler, Figur oder E-Mail suchen" value="${esc(admQ)}" style="flex:1;min-width:180px">
         <button class="mini" data-adm="reload">Neu laden</button><button class="mini" data-adm="logout">PIN vergessen</button></div></section>
       <div id="admList" class="actions" style="gap:10px">${spielerList()}</div>
       <p class="small muted" style="margin:0">Tipp: Hat jemand zwei Konten (z. B. eins mit Figuren ohne E-Mail, eins mit E-Mail + PIN), die Figuren an das Konto mit E-Mail übertragen, das leere Konto löschen und es danach umbenennen.</p></div>`;
@@ -866,7 +881,7 @@
     const fehlt = (e && e.code === 'PGRST202') || /Could not find the function public\.admin_/i.test(m);
     const alt = typeof N.api.admin !== 'function';      // alte common.js aus dem Browser-Cache
     const txt = alt ? 'Die Seite ist noch nicht ganz aktualisiert – bitte neu laden (Strg + F5 bzw. am Handy Seite neu laden).'
-      : fehlt ? (/check_pin/.test(m) ? 'SQL-Nachtrag 016 fehlt noch in Supabase (08 Backend/supabase/016_admin_pin_pruefen.sql).' : 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).') : m;
+      : fehlt ? (/admin_figure/.test(m) ? 'Für die Figurenverwaltung fehlt SQL-Nachtrag 031_admin_figur.sql.' : /check_pin/.test(m) ? 'SQL-Nachtrag 016 fehlt noch in Supabase (08 Backend/supabase/016_admin_pin_pruefen.sql).' : 'SQL-Nachtrag 014 fehlt noch in Supabase (08 Backend/supabase/014_admin_spieler.sql).') : m;
     N.toast(txt, 'err');
     if (tab === 'spieler' && !adm) $('#root').innerHTML = `<div class="main"><p class="card">${esc(txt)}</p>
       <button class="btn" style="width:auto" data-adm="reload">Noch einmal</button></div>`;
@@ -882,6 +897,85 @@
     el.querySelector('#go').onclick = async (ev) => { ev.target.disabled = true; await onGo(el); ev.target.disabled = false; };
     return el;
   }
+  async function openAdminFigure(player, figure, button) {
+    const args = { p_name: player.name, p_id: figure.public_id };
+    let f;
+    button.disabled = true;
+    try { f = await N.api.admin('figure', admPin(), args); }
+    catch (e) { admFail(e); return; }
+    finally { button.disabled = false; }
+    if (!button.isConnected || tab !== 'spieler' || !admPin()) return;
+    const type = figName(figure.type_id);
+    const heading = `<h2>${esc(f.nickname || type)}</h2>
+      <p class="small muted">${esc(player.name)} · ${esc(type)} · #${esc(figure.public_id.slice(0,6))} · Level ${f.level} · ${f.xp} XP</p>`;
+    if (f.busy) {
+      const el = N.sheet(heading + '<p>Diese Figur ist für ein Online-Duell aufgestellt. Du kannst sie nach dem Duell bearbeiten.</p><button class="btn">Zurück</button>');
+      el.querySelector('button').onclick = N.closeSheet;
+      return;
+    }
+    const choices = Object.keys(f.wahlen || {}).map(Number).sort((a,b) => a-b);
+    const keep = 'Besitzer, Starterstatus, Fotos, Bilanz und Kampfverlauf bleiben erhalten.';
+    const dialog = N.sheet(heading + `<form class="figure-edit">
+      <label class="field">Spitzname<input name="nickname" maxlength="24" placeholder="${esc(type)}" value="${esc(f.nickname || '')}"></label>
+      <label class="field">Beschreibung<textarea name="bio" maxlength="280" rows="3">${esc(f.bio || '')}</textarea></label>
+      <div class="level-row">
+        <label class="field">Level<select name="lv">${Array.from({length:20},(_,i) => `<option value="${i+1}" ${i+1 === f.level ? 'selected' : ''}>${i+1}</option>`).join('')}</select></label>
+        <label class="field">XP gesamt<input type="number" name="xp" inputmode="numeric" min="0" max="1000000000" step="1" required value="${f.xp}"></label>
+      </div>
+      <p class="small muted" id="xpHint" aria-live="polite"></p>
+      <button class="btn-main" type="submit">Änderungen speichern</button>
+      <div class="reset-area"><b>Zurücksetzen</b>
+        <p id="dirtyFigure" class="small warn" hidden>Vor dem Zurücksetzen bitte die Änderungen speichern oder abbrechen.</p>
+        <p class="small muted">${choices.length ? 'Gewählt auf Level ' + choices.join(', ') : 'Noch keine Level-Wahlen.'} ${keep}</p>
+        <button type="button" class="mini" data-reset="choices" ${choices.length ? '' : 'disabled'}>Nur Level-Wahlen zurücksetzen …</button>
+        <button type="button" class="mini danger" data-reset="progress" ${f.xp || f.level > 1 || choices.length ? '' : 'disabled'}>Fortschritt auf Level 1 zurücksetzen …</button>
+      </div>
+      <button type="button" class="btn-text" id="cancelFig">Abbrechen</button>
+    </form><div class="actions" id="confirmFig" hidden></div>`);
+    const form = dialog.querySelector('form'), fields = form.elements, confirmBox = dialog.querySelector('#confirmFig');
+    const xp = fields.xp, level = fields.lv, submit = form.querySelector('[type=submit]');
+    const lost = () => choices.filter(l => l > +level.value);
+    const update = () => {
+      const n = xp.valueAsNumber, valid = xp.validity.valid;
+      level.value = valid ? String(n === f.xp ? f.level : 1 + f.curve.filter(t => t <= n).length) : '';
+      const dirty = fields.nickname.value !== (f.nickname || '') || fields.bio.value !== (f.bio || '') || n !== f.xp;
+      submit.disabled = !dirty || !valid;
+      form.querySelector('#dirtyFigure').hidden = !dirty;
+      form.querySelector('#xpHint').textContent = !valid ? 'Bitte ganze, nicht negative XP eingeben.' : lost().length
+        ? 'Beim Speichern entfallen die Wahlen für Level ' + lost().join(', ') + '.'
+        : 'XP bestimmen das Level. Die Level-Auswahl setzt die XP auf den Beginn der Stufe.';
+      // Ein Reset darf keine noch offenen Profiländerungen verwerfen oder mitspeichern.
+      for (const b of form.querySelectorAll('[data-reset]')) b.disabled = dirty || (b.dataset.reset === 'choices' ? !choices.length : !f.xp && f.level === 1 && !choices.length);
+    };
+    level.onchange = () => { xp.value = +level.value === f.level ? f.xp : f.curve[+level.value-2] || 0; update(); };
+    form.oninput = e => { if (e.target !== level) update(); };
+    form.querySelector('#cancelFig').onclick = N.closeSheet;
+    const save = async action => {
+      const patch = action === 'edit' ? { p_nickname: fields.nickname.value.trim(), p_bio: fields.bio.value.trim(), p_xp: xp.valueAsNumber } : {};
+      const controls = [...dialog.querySelectorAll('button,input,textarea,select')];
+      controls.forEach(b => b.disabled = true);
+      const result = await admDo('figure', { ...args, p_action: action, p_revision: f.revision, ...patch },
+        r => `Figur gespeichert · Level ${r.level} · ${r.xp} XP`);
+      if (!result) { controls.forEach(b => b.disabled = false); update(); }
+    };
+    const confirmChange = action => {
+      const text = action === 'choices' ? `Alle ${choices.length} Level-Wahlen löschen? Level ${f.level} und ${f.xp} XP bleiben. Der Spieler kann neu wählen.`
+        : action === 'progress' ? `Von Level ${f.level} und ${f.xp} XP auf Level 1 und 0 XP zurücksetzen? Alle Level-Wahlen entfallen. Spitzname und Beschreibung bleiben.`
+        : `Auf Level ${level.value} und ${xp.value} XP ändern? Die Wahlen für Level ${lost().join(', ')} entfallen.`;
+      form.hidden = true;
+      confirmBox.innerHTML = `<p>${esc(text)}</p><p class="small muted">${keep}</p>
+        <button class="btn-main" id="applyFig">${action === 'edit' ? 'Änderungen übernehmen' : action === 'choices' ? 'Level-Wahlen zurücksetzen' : 'Auf Level 1 zurücksetzen'}</button>
+        <button class="btn-text" id="backFig">Zurück</button>`;
+      confirmBox.hidden = false;
+      confirmBox.querySelector('#backFig').onclick = () => { confirmBox.hidden = true; form.hidden = false; (action === 'edit' ? submit : form.querySelector(`[data-reset=${action}]`)).focus(); };
+      confirmBox.querySelector('#applyFig').onclick = () => save(action);
+      confirmBox.querySelector('#backFig').focus();
+    };
+    form.onsubmit = e => { e.preventDefault(); if (!submit.disabled) lost().length ? confirmChange('edit') : save('edit'); };
+    for (const b of form.querySelectorAll('[data-reset]')) b.onclick = () => confirmChange(b.dataset.reset);
+    update();
+  }
+
   root.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.pl) d.open ? admOpen.add(d.dataset.pl) : admOpen.delete(d.dataset.pl); }, true);
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-adm]'); if (!b) return;
@@ -889,6 +983,11 @@
     if (a === 'reload') { renderSpieler(); return; }
     if (a === 'logout') { ls.set(PIN_STORE, null); adm = null; renderSpieler(); return; }
     if (!p) return;
+    if (a === 'figure') {
+      const f = p.figuren.find(x => x.public_id === b.dataset.id);
+      if (f) openAdminFigure(p, f, b);
+      return;
+    }
     if (a === 'unlock') admDo('unlock', { p_name: p.name }, (r) => `Sperre für ${p.name} aufgehoben (${r.geloescht} Fehlversuche gelöscht)`);
     else if (a === 'pin') {
       // Feld startet leer: Eine vorbelegte, nur markierte Zufalls-PIN wurde beim Hineinklicken nicht ersetzt, sondern

@@ -1207,7 +1207,7 @@
         const s = load(), ago = (min) => new Date(Date.now() - min * 60000).toISOString();
         s.adm ||= { spieler: [
           { name: 'Feigenkönig', seit: ago(9000), email: 'feige@example.de', email_bestaetigt: true, email_wartet: null, anonym: false, pin: true, zuletzt_angemeldet: ago(60), admin: true, fehlversuche: 0, versuche: [{ ok: true, at: ago(60) }], angebote_offen: 1,
-            figuren: [{ type_id: '005', nickname: 'DJ Feige', level: 4, xp: 600, wins: 9, losses: 4, public_id: 'p-a', starter: true }, { type_id: '003', nickname: 'Schnecki', level: 6, xp: 1100, wins: 12, losses: 3, public_id: 'p-d', starter: false }] },
+            figuren: [{ type_id: '005', nickname: 'DJ Feige', level: 4, xp: 160, wahlen: {3:1}, wins: 9, losses: 4, public_id: 'p-a', starter: true }, { type_id: '003', nickname: 'Schnecki', level: 6, xp: 310, wins: 12, losses: 3, public_id: 'p-d', starter: false }] },
           { name: 'Nörti Tom', seit: ago(5000), email: null, email_bestaetigt: false, email_wartet: 'tom@example.de', anonym: true, pin: false, zuletzt_angemeldet: ago(3000), admin: false, fehlversuche: 5,
             versuche: [1, 2, 3, 4, 5].map((i) => ({ ok: false, at: ago(i) })), angebote_offen: 0,
             figuren: [{ type_id: '001', nickname: 'Tommi', level: 3, xp: 120, wins: 2, losses: 1, public_id: 'p-t1', starter: true }, { type_id: '002', nickname: null, level: 1, xp: 10, wins: 0, losses: 1, public_id: 'p-t2', starter: false }] },
@@ -1220,6 +1220,25 @@
         const find = (n) => L.find((x) => key(x.name) === key(n)) || fail(`Spieler „${n}“ nicht gefunden`);
         let r;
         if (fn === 'players') r = s.adm;
+        else if (fn === 'figure') {
+          const f = find(a.p_name).figuren.find(v => v.public_id === a.p_id);
+          if (!f) fail('Figur nicht gefunden');
+          const revision = String(f.revision || 0);
+          if (!a.p_action || a.p_action === 'read') r = { ...f, revision, curve: XP_KURVE, wahlen: f.wahlen || {} };
+          else {
+            if (f.busy || revision !== a.p_revision) fail('Figur gesperrt oder inzwischen geändert');
+            if (a.p_action === 'edit') {
+              f.nickname = a.p_nickname || null; f.bio = a.p_bio || null;
+              f.xp = a.p_xp; f.level = lvOf(f.xp);
+              f.wahlen = Object.fromEntries(Object.entries(f.wahlen || {}).filter(([l]) => +l <= f.level));
+            } else if (a.p_action === 'progress' || a.p_action === 'choices') {
+              f.wahlen = {};
+              if (a.p_action === 'progress') { f.xp = 0; f.level = 1; }
+            } else fail('Unbekannte Aktion');
+            f.revision = Number(revision) + 1;
+            r = { ok: true, level: f.level, xp: f.xp };
+          }
+        }
         else if (fn === 'unlock') { const p = find(a.p_name), n = p.fehlversuche; p.fehlversuche = 0; p.versuche = p.versuche.filter((v) => v.ok); r = { geloescht: n }; }
         else if (fn === 'set_pin') { const p = find(a.p_name); if (String(a.p_new_pin).length < 6) fail('Neue PIN: 6–64 Zeichen');
           if (!p.email_bestaetigt) fail('Das Konto hat keine bestätigte E-Mail – ohne die klappt Name + PIN nicht. Erst die E-Mail bestätigen lassen.'); p.pin = true; p._pin = String(a.p_new_pin); p.fehlversuche = 0; r = { ok: true }; }
