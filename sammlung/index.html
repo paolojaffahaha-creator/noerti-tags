@@ -64,7 +64,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../app/common.js"></script>
+<script src="../app/common.js?v=032-1"></script>
 <script src="../app/pwa.js"></script>
 <script src="../app/kampf.js"></script>
 <script src="../app/feier.js"></script>
@@ -80,6 +80,12 @@
   api.onRecovery(() => pinSheet(true)).catch(() => {});
 
   function claimSheet(name = '') {
+    if (Noerti.MOCK || typeof api.meinPaket !== 'function') {
+      sheet(Noerti.MOCK
+        ? '<h2>Testmodus aktiv</h2><p>Zum Beanspruchen deines Accounts brauchst du die echte Sammlung.</p><a class="btn-main" href="?mock=0&amp;v=032-1">Testmodus beenden</a>'
+        : '<h2>Aktualisierung nötig</h2><p>Die Anmeldedatei ist veraltet.</p><a class="btn-main" href="?v=032-1">Sammlung neu laden</a>');
+      return;
+    }
     sheet(`<h2>Account beanspruchen</h2>
       <p class="small">Gib den reservierten Namen ein. Mit deiner neuen PIN meldest du dich künftig an.</p>
       <form class="actions">
@@ -96,7 +102,6 @@
         ev.preventDefault();
         if(form.pin.value!==form.wieder.value) return toast('Die PINs stimmen nicht überein.','err');
         busy(form.querySelector('button'),async()=>{
-          if(!api.meinPaket) throw new Error('Dafür ist ein reservierter Account außerhalb des Testmodus nötig.');
           await api.loginName(form.spieler.value.trim(),form.pin.value,{action:'claim',email:form.mail.value.trim()});
           closeSheet(); await load();
         });

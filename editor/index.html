@@ -217,7 +217,7 @@
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../app/common.js?v=2026-12-07"></script>
+<script src="../app/common.js?v=032-1"></script>
 <script src="../app/pwa.js"></script>
 <script src="../app/kampf.js?dreieck=1"></script>
 <script>
@@ -797,6 +797,7 @@
   };
   // Warum klappt Name + PIN (nicht)? – in der Reihenfolge, in der name-login prüft
   function diagnose(p) {
+    if (p.reserviert) return ['mid', 'Reserviert. Unter Sammlung → Reservierten Account beanspruchen legt die Person E-Mail und PIN fest.'];
     if (p.fehlversuche >= adm.max_fehler) return ['bad', `Gesperrt: ${p.fehlversuche} falsche PINs in ${adm.sperre_min} Min. Die Anmeldung sagt „Zu viele Versuche“ – Sperre aufheben.`];
     if (!p.email && p.email_wartet) return ['bad', `E-Mail ${p.email_wartet} ist noch nicht bestätigt. Solange sagt die Anmeldung „keine E-Mail mit PIN eingerichtet“. Link in der Bestätigungs-Mail klicken (Spam-Ordner!), danach in der Sammlung die PIN festlegen.`];
     if (!p.email) return ['bad', 'Keine E-Mail verknüpft – das Konto lebt nur auf dem Gerät, auf dem es angelegt wurde. Name + PIN geht erst nach „Sammlung sichern“ (E-Mail) und „PIN festlegen“.'];
@@ -856,6 +857,12 @@
       <span><b>${s.reduce((x, p) => x + p.figuren.length, 0)}</b> Figuren vergeben</span></div>`;
   }
   function paketDialog(player) {
+    if (N.MOCK || typeof N.api.meinPaket !== 'function') {
+      N.sheet(N.MOCK
+        ? '<h2>Testmodus aktiv</h2><p>Hier siehst du nur Beispieldaten. Zum Anlegen echter Accounts und Vergeben von Nörtis öffne die Live-Werkstatt.</p><a class="btn-main" href="?mock=0&amp;v=032-1">Testmodus beenden</a>'
+        : '<h2>Aktualisierung nötig</h2><p>Die Werkstatt hat eine ältere Anmeldedatei geladen.</p><a class="btn-main" href="?v=032-1">Werkstatt neu laden</a>');
+      return;
+    }
     const alt = player?.paket;
     const ids = Object.keys(data.typen).sort(), fest = [...(alt?.fest || [])];
     const el = N.sheet(`<h2>${player ? 'Nörtis für ' + esc(player.name) : 'Spieler anlegen'}</h2>
@@ -904,7 +911,6 @@
       ev.preventDefault(); if(submit.disabled) return;
       submit.disabled=true;
       try {
-        if (!N.api.meinPaket) throw new Error('Die Vergabe benötigt die Datenbank außerhalb des Testmodus.');
         if (player) await N.api.admin('paket',admPin(),{p_name:player.name,p_alt:alt?.id || null,...paket()});
         else await N.api.loginName(form.spieler.value.trim(),admPin(),{action:'reserve',paket:paket()});
         N.closeSheet(); N.toast(player ? 'Paket vorgemerkt ✓' : 'Account reserviert ✓'); await renderSpieler();
