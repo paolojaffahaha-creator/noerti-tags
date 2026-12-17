@@ -107,7 +107,8 @@
   .ibox .nm b { font: 400 15px var(--disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .ibox .nm .lv { font-size: 11px; padding: 0 5px; white-space: nowrap; flex: 0 0 auto; }
   .ibox .hp { display: flex; align-items: center; gap: 5px; }
-  .ibox .hp-l { font: 700 10px var(--body); background: var(--ink); color: var(--marker); border-radius: 4px; padding: 0 4px; }
+  .ibox .hp-l { font-size:14px; line-height:1; }
+  .ibox .lptext { color:var(--ink); font-weight:700; }
   .ibox .lpbar { flex: 1; height: 10px; }
   .ibox .ib-row { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
   .ibox .ib-row .team-l { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
@@ -225,7 +226,7 @@
   .stage.compact .nm b { font-size:13px; white-space:normal; overflow-wrap:anywhere; line-height:1.05; max-height:2.1em; }
   .stage.compact .nm { align-items:center; } .stage.mid { height: 286px; }
   .stage.mid .fig.far { top: 30px; } .stage.mid .fig.near { bottom: 28px; }
-  .stage.compact .fig.far { top: 24px; right: 8%; } .stage.compact .fig.near { bottom: 22px; }
+  .stage.compact .fig.far { top: 13px; right: 8%; } .stage.compact .fig.near { bottom: 22px; }
   .stage.compact .sprite { width: 70px; height: 70px; } .stage.compact .fig.near .sprite { width: 80px; height: 80px; }
   .stage.compact .sprite .sp-id { font-size: 24px; } .stage.compact .sprite .sp-n { font-size: 10px; }
   .stage.compact .plat { height: 26px; bottom: -10px; }
@@ -400,7 +401,24 @@
   .strafe { color: var(--err); font-weight: 700; }
   .move { position:relative; border:2px solid var(--ink); border-left:7px solid var(--kc); border-radius:14px; background:white; box-shadow:2px 3px var(--ink); overflow:hidden; }
   .move button { cursor:pointer; color:inherit; border:0; background:none; font:500 13px/1.35 var(--body); }
-  .move .pick { display:grid; gap:2px; padding:9px 45px 9px 11px; text-align:left; width:100%; overflow-wrap:anywhere; }
+  .move .pick { display:grid; gap:2px; padding:7px 10px 7px 11px; text-align:left; width:100%; overflow-wrap:anywhere; }
+  .move .title { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; padding-right:34px; }
+  .move .stats { display:flex; flex-wrap:wrap; gap:4px 6px; padding:2px 30px 2px 0; font-variant-numeric:tabular-nums; }
+  .move .stats b { border-radius:6px; padding:2px 5px; background:var(--paper); }
+  .move .stats .price { background:#fff0c7; }
+  .move .stats .chance { background:#e4efff; }
+  .move .stats .power { background:var(--paper); color:var(--ink); background:color-mix(in srgb,var(--kc) 15%,white); }
+  .move .bonus { font-size:12px; }
+  .inspect { position:absolute; inset:-5px -12px -22px; z-index:4; display:grid; align-items:end; padding:0; border:0; background:none; cursor:pointer; }
+  .inspect span { background:var(--marker); color:var(--ink); border:2px solid; border-radius:20px; font:700 12px/1.6 var(--body); white-space:nowrap; }
+  .scout-head { display:flex; align-items:center; justify-content:space-between; gap:8px; overflow-wrap:anywhere; }
+  .scout-head button { flex:none; width:44px; height:44px; border:2px solid; border-radius:50%; background:var(--paper); color:var(--ink); font-size:20px; cursor:pointer; }
+  .scout summary { cursor:pointer; padding:10px; font:500 13px/1.4 var(--body); overflow-wrap:anywhere; }
+  .scout .stats { padding:5px 0 0; }
+  .scout .move-detail { padding:0 10px 12px; }
+  .balance { display:grid; grid-template-columns:1fr auto auto; gap:5px 12px; align-items:center; margin-top:8px; font-variant-numeric:tabular-nums; }
+  .balance b { overflow-wrap:anywhere; }
+  .balance span { text-align:right; font-weight:700; }
   .move .pick:disabled { background:#f3f4f6; color:var(--muted); cursor:default; }
   .move .pick[aria-pressed=true] { background:#fff1b5; box-shadow:inset 0 0 0 3px var(--marker); }
   .move .pick[aria-pressed=true] strong:before { content:"✓ "; }
@@ -468,7 +486,7 @@
   // ---------- Bausteine ----------
   function mug(v, max, size = 34) {
     const h = 30, fill = Math.max(0, Math.min(1, v / max)) * h, y = 8 + h - fill;
-    return `<div class="mug" title="${v} Nörten"><svg width="${size}" height="${size * 1.2}" viewBox="0 0 36 44" aria-hidden="true">
+    return `<div class="mug" role="img" aria-label="${v} von ${max} Nörten" title="${v} Nörten"><svg width="${size}" height="${size * 1.2}" viewBox="0 0 36 44" aria-hidden="true">
       <rect class="liq" x="5" y="${y}" width="22" height="${fill}" fill="var(--beer)"/>
       ${fill > 1 ? `<path d="M5 ${y + 1} q3 -5 6 -1 q3 -5 6 0 q3 -5 6 0 q2 -4 4 0 v2 H5z" fill="var(--foam)" stroke="var(--ink)" stroke-width="1.5"/>` : ''}
       <path d="M5 6 h22 v32 a3 3 0 0 1 -3 3 h-16 a3 3 0 0 1 -3 -3z" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
@@ -491,7 +509,7 @@
         <span class="team-l">${esc(t.name)}${t.figs.length > 1 ? ` · <span class="bench">${t.figs.map((x) => `<span class="${x.ko ? 'ko' : ''}"></span>`).join('')}</span>` : ''}</span>
         <div class="nm"><b>${esc(f.name)}</b><span class="lv">LV ${f.level}</span></div>
         <div class="lpbar"><div style="width:${Math.round(p * 100)}%;background:${lpColor(p)}"></div></div>
-        <span class="lptext">${f.lp} / ${f.lpMax} LP${f.ko ? ' · k.o.' : ''}</span>
+        <span class="lptext">❤️ ${f.lp} / ${f.lpMax} LP${f.ko ? ' · k.o.' : ''}</span>
         ${badges(f)}
       </div>
       ${mug(f.noerten, f.noertenMax, big ? 40 : 30)}
@@ -817,7 +835,7 @@
     const t = s.teams[side], f = t.figs[t.active], p = f.lp / f.lpMax;
     return `<div class="main">
         <div class="nm"><b>${esc(f.name)}</b><span class="lv">LV ${f.level}</span></div>
-        <div class="hp"><span class="hp-l">LP</span><div class="lpbar"><div class="lpfill" style="width:${Math.round(p * 100)}%;background:${lpColor(p)}"></div></div></div>
+        <div class="hp"><span class="hp-l" role="img" aria-label="Lebenspunkte">❤️</span><div class="lpbar"><div class="lpfill" style="width:${Math.round(p * 100)}%;background:${lpColor(p)}"></div></div></div>
         <div class="ib-row"><span class="lptext">${f.lp} / ${f.lpMax}</span>${t.figs.length > 1 ? `<span class="bench">${t.figs.map((x) => `<span class="${x.ko ? 'ko' : ''}"></span>`).join('')}</span>` : ''}<span class="team-l">${esc(t.name)}</span></div>
       </div>${mug(f.noerten, f.noertenMax, 22)}${badges(f)}`;
   }
@@ -878,8 +896,10 @@
         ${node(150, 42, '⚔️', 'ANGRIFF')}${node(246, 168, '🍺', 'AUFTANKEN')}${node(54, 168, '🛡️', 'VERTEIDIGEN')}
       </svg>
       <div class="rules">
+        <div><span>❤️</span><span><b>Lebenspunkte (LP)</b> · Bei 0 ist die Figur k. o. Die Angriffskarte zeigt den Grundschaden vor der Gegenaktion.</span></div>
+        <div><span>🎯</span><span><b>Chance auf vollen Erfolg</b> pro Wurf. Die Werte auf der Karte gelten bei Erfolg. ⓘ zeigt auch Streifer und Gegenaktionen.</span></div>
         <div><span>🍺</span><span><b>Nörten</b> sind die Ausdauer im Krug: Fast jede Aktion kostet welche, nur Auftanken füllt nach. Fehlen sie, ist die Aktion ausgegraut.</span></div>
-        <div><span>🎯</span><span>Jede Figur hat eigene <b>Aktionen</b>. Tippe auf ⓘ für alle Details. Wer wen schlägt, entscheidet die <b>Kategorie</b> – wie stark, entscheidet die Aktion.</span></div>
+        <div><span>⚔️</span><span><b>Stark gegen</b> zeigt, gegen welche Aktion du im Vorteil bist. Das Dreieck oben zeigt alle drei Paarungen.</span></div>
         <div><span>⚔️</span><span><b>Angriff</b> trifft beim Auftanken mit ×${f}. Gegen Verteidigung wird abgewehrt – greift die Abwehr, bekommt der Gegner einen Konter.${R.abtausch_faktor ? ` Greifen beide an, gibt es nur ×${komma(R.abtausch_faktor)} (Schlagabtausch).` : ''}</span></div>
         <div><span>🛡️</span><span>Die <b>Abwehr</b> zeigt den Schutz inklusive Bonus. Bei voller Abwehr und mindestens einem Treffer oder Streifer konterst du, wenn du überlebst. ${konterText(R)}</span></div>
         <div><span>🍺</span><span><b>Auftanken</b> füllt den Krug – wie viel, steht auf der Karte. Verteidigt der Gegner nur, gibt es ×${komma(R.auftanken_gegen_verteidigen_faktor)}${R.ruhe_schaden > 0 ? ` und man ist <b>aufgeladen</b>: nächste Runde +${R.ruhe_schaden} % Schaden` : ''}. Wird man getroffen, ${R.auftanken_getroffen_faktor > 0 ? `nur ×${komma(R.auftanken_getroffen_faktor)}` : 'ist alles verschüttet – kein einziger Nörti'}${R.streifer > 0 && R.auftanken_streifer_faktor > 0 ? `; nur gestreift: ×${komma(R.auftanken_streifer_faktor)}` : ''}.</span></div>
@@ -910,12 +930,13 @@
   const konterText = R => `Gegner −${R.konter_noerten} Nörten${R.konter_schaden ? ' und −' + R.konter_schaden + ' LP' : ''}. Du +${R.konter_treffer} Pkt. Trefferchance nächste Runde.`;
 
   // Nur öffentliche Zustandsdaten lesen. Keine gegnerische Wahl und keine Zufallswürfe.
-  function zugText(s, side, { a, chance }) {
+  function zugText(s, side, { a, chance }, ziel = 'Gegner') {
     const R = s.regeln, f = K.aktiv(s, side), gegner = K.aktiv(s, other(side));
     const x = K.anzeige(R, a), w = a.wuerfe, so = a.sonder;
     const kosten = a.kosten ? `Du −${a.kosten} Nörten` : 'Kostenlos';
     const meta = `${kosten} · ${chance} % ${a.kat === 'verteidigung' ? 'volle Abwehr' : w.art !== 'einfach' ? 'je Wurf' : a.kat === 'angriff' && hurts(a) ? 'Volltreffer' : 'Erfolg'}`;
     const kurz = [], mehr = [];
+    let power = '', hinweis = '';
     const zeile = (titel, text) => mehr.push(`<div><b>${esc(titel)}</b>${esc(text)}</div>`);
     const werte = fn => [...new Set(a.ausgaenge.map(o => fn(o.wert)))].map(komma).join(' / ');
     const st = R.streifer && (a.kat !== 'angriff' || hurts(a)) ? R.streifer : 0;
@@ -924,6 +945,8 @@
     if (a.kat === 'angriff' && hurts(a)) {
       const dmg = (faktor, q = 1) => werte(v => K.schaden(s, f, gegner, v, q, faktor));
       const treffer = faktor => `${dmg(faktor)} LP${halb ? ' · Streifer ' + dmg(faktor, st) + ' LP' : ''}`;
+      power = w.art === 'kette' ? `${ziel} ❤️ −${dmg(1)} Start` : `${ziel} ❤️ −${times(a)}${dmg(1)}`;
+      if (w.art === 'kette') hinweis = `Bis zu ${w.n} Hiebe`;
       kurz.push(w.art === 'kette' ? `Gegner · ${dmg(1)} LP zum Start, bis zu ${w.n} Hiebe` : `Gegner · ${times(a)}${dmg(1)} LP Grundschaden`);
       zeile('Gegen Angriff', treffer(R.abtausch_faktor || 1) + ' je Hieb. Wer zuerst K. o. geht, greift nicht mehr an.');
       zeile('Gegen Tanken', treffer(R.getroffen_faktor) + `. Nachschub bei Volltreffer ×${komma(R.auftanken_getroffen_faktor)}, bei reinem Streifer ×${komma(R.auftanken_streifer_faktor ?? R.auftanken_getroffen_faktor)}.`);
@@ -936,6 +959,8 @@
       if (halb) zeile('Zusatzeffekte', 'Auch ein Streifer zählt als Erfolg, selbst bei vollständig geblocktem Schaden.');
     } else if (a.kat === 'verteidigung') {
       const schutz = q => werte(v => K.abwehrWert(R, a, v, q)) + (so.schild ? ' Schildpunkte insgesamt' : ' % weniger Schaden');
+      power = '🛡️ ' + werte(v => K.abwehrWert(R, a, v, 1)) + (so.schild ? ' Schildpunkte' : ' %');
+      hinweis = `Konter · Gegner 🍺 −${R.konter_noerten}${R.konter_schaden ? ' ❤️ −' + R.konter_schaden : ''} · Du 🎯 +${R.konter_treffer} Pkt. nächste Runde`;
       kurz.push('Du · ' + schutz(1), 'Konter · ' + konterText(R));
       zeile('Gegen Angriff', 'Bei voller Abwehr ' + schutz(1) + '. Durchschlag kann den Schutz senken.' + (halb ? ' Streifer · ' + schutz(st) + ', kein Konter.' : ''));
       zeile('Konter', 'Einmal bei voller Abwehr, wenn du überlebst und mindestens ein Hieb trifft oder streift. Auch bei 0 Schaden.');
@@ -945,6 +970,9 @@
       const platz = Math.max(0, f.noertenMax - f.noerten + a.kosten);
       const ertrag = m => werte(v => Math.min(platz, Math.round(v * m + 1e-9)));
       const bonus = R.ruhe_schaden ? `Bei Erfolg +${R.ruhe_schaden} % Schaden nächste Runde.` : '';
+      power = !platz ? '🍺 Krug voll' : '🍺 +' + (w.art === 'einfach' ? ertrag(1) : times(a) + range(a));
+      if (platz && w.art !== 'einfach') hinweis = `Platz für ${platz} 🍺`;
+      if (bonus) hinweis += (hinweis ? ' · ' : '') + `Gegen 🛡️ +${R.ruhe_schaden} % Schaden nächste Runde`;
       kurz.push(platz === 0 ? 'Krug voll · +0 Nörten' : w.art === 'einfach' ? `Du +${ertrag(1)} Nörten · Platz für ${platz}` : `Du +${times(a)}${range(a)} Nörten · Platz für ${platz}`);
       zeile('Dein Krug', `${f.noerten} von ${f.noertenMax} Nörten. Grundwert +${times(a)}${range(a)}. Überschuss verfällt.`);
       if (bonus) kurz.push('Gegen Abwehr · ' + bonus.replace('Bei Erfolg ', ''));
@@ -968,7 +996,45 @@
       const bis = s.runde + (e.runden || 1);
       zeile(K.FX[e.art]?.name || 'Effekt', `${e.ziel === 'gegner' ? 'Gegner' : 'Du'} · Runde ${s.runde + 1}${bis > s.runde + 1 ? ' bis ' + bis : ''}`);
     }
-    return { meta, kurz, mehr };
+    const tipps = power ? [hinweis, ...extra].filter(Boolean) : kurz;
+    return { meta, kurz, mehr, power, tipps };
+  }
+
+  function moveStats(a, chance, power) {
+    return `<span class="stats">
+      <b class="price">${a.kosten ? '🍺 −' + a.kosten : 'Gratis'}</b>
+      <b class="chance">🎯 ${chance} %${a.wuerfe.art === 'einfach' ? '' : ' je Wurf'}</b>
+      ${power ? `<b class="power">${esc(power)}</b>` : ''}</span>`;
+  }
+
+  function inspectOpponent(s, side) {
+    const f = K.aktiv(s, side);
+    const button = document.createElement('button');
+    button.className = 'inspect';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-label', 'Aktionen von ' + f.name + ' ansehen');
+    button.innerHTML = '<span>🔍 Aktionen</span>';
+    app.querySelector('.fig.far').append(button);
+    button.onclick = () => {
+      const cards = K.optionen(s, side).aktionen.map(opt => {
+        const { a, ok, chance } = opt, ui = KAT_UI[a.kat], t = zugText(s, side, opt, 'Du');
+        return `<details class="move scout" style="--kc:${ui.c}">
+          <summary><strong>${ui.icon} ${esc(a.name)}</strong> <small>${ui.name}</small>
+            ${moveStats(a, chance, t.power)}
+            ${ok ? '' : `<span class="why">🔒 Zu wenig 🍺 (−${a.kosten - f.noerten})</span>`}</summary>
+          <div class="move-detail"><b>Aus Sicht von ${esc(f.name)}</b>
+            <span>${esc(t.meta)}</span>${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}
+            ${t.mehr.join('')}</div></details>`;
+      }).join('');
+      const el = sheet(`<div class="scout-head"><h2 id="scout-name">${esc(f.name)}</h2><button aria-label="Schließen">✕</button></div>
+        <p><b>Level ${f.level} · ❤️ ${f.lp}/${f.lpMax} · 🍺 ${f.noerten}/${f.noertenMax}</b></p>
+        <p class="small muted">Mögliche Aktionen · Für Details antippen</p>
+        <div class="moves">${cards}</div>`);
+      el.setAttribute('aria-labelledby', 'scout-name');
+      const close = () => { closeSheet(); button.focus({preventScroll:true}); };
+      el.querySelector('button').onclick = close;
+      el.onkeydown = e => { if (e.key === 'Escape') close(); };
+    };
   }
 
   function renderPick() {
@@ -980,14 +1046,14 @@
     const chosen = F.choice ? actLabel(s, side, F.choice) : null;
     const sw = F.choice && F.choice.typ === 'wechseln' ? s.teams[side].figs[F.choice.i] : null;
     const texts = o.aktionen.map(x => zugText(s, side, x));
-    const karte = ({ i, a, ok }) => {
+    const karte = ({ i, a, ok, chance }) => {
       const ui = KAT_UI[a.kat], t = texts[i], stark = VS[a.kat].s[0];
       return `<div class="move" style="--kc:${ui.c}">
-        <button class="pick" data-a='{"typ":"aktion","i":${i}}' aria-pressed="${!!sel({typ:'aktion', i})}" ${ok ? '' : 'disabled'}>
-          <small>${ui.icon} ${ui.name}${stark ? ' · stark gegen ' + NAME[stark] : ''}</small>
-          <strong>${esc(a.name)}</strong><b>${esc(t.meta)}</b>
-          ${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}
-          ${ok ? '' : `<span class="why">Dir fehlen ${a.kosten - now} Nörten</span>`}</button>
+        <button class="pick" aria-label="${esc([ui.name, a.name, stark && 'stark gegen ' + NAME[stark], t.meta, ...t.kurz, !ok && 'Fehlende Nörten ' + (a.kosten - now)].filter(Boolean).join('. '))}" data-a='{"typ":"aktion","i":${i}}' aria-pressed="${!!sel({typ:'aktion', i})}" ${ok ? '' : 'disabled'}>
+          <span class="title"><strong>${ui.icon} ${esc(a.name)}</strong><small>${ui.name}${stark ? ' · stark gegen ' + ICON[stark] : ''}</small></span>
+          ${moveStats(a, chance, t.power)}
+          ${t.tipps.map(z => `<span class="bonus">${esc(z)}</span>`).join('')}
+          ${ok ? '' : `<span class="why">🔒 ${a.kosten - now} 🍺 ${a.kosten - now === 1 ? 'fehlt' : 'fehlen'}</span>`}</button>
         <button class="info" data-info="${i}" aria-label="Details zu ${esc(a.name)}" aria-haspopup="dialog">ⓘ</button></div>`;
     };
     const gruppen = [...new Set(o.aktionen.map(x => x.a.kat))].map(k => {
@@ -1012,6 +1078,7 @@
       ${chosen ? `<div class="sticky confirm"><button class="btn-main" id="lock">${esc(chosen.t.replace(/^\p{Extended_Pictographic}️?\s*/u, '').toUpperCase())} FESTLEGEN<small>${F.online ? (F.st.gegner_gewaehlt ? 'danach wird aufgedeckt' : `geht verdeckt an ${esc(s.teams[other(side)].name)}`) : side === firstSide(s) ? `danach ist ${esc(s.teams[other(side)].name)} dran` : 'danach wird aufgedeckt'}</small></button></div>` : ''}`;
     const rerender = () => { const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); };
     app.querySelector('#help').onclick = helpSheet;
+    inspectOpponent(s, other(side));
     app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
       const i = +b.dataset.info, { a, chance } = o.aktionen[i], t = texts[i];
       const el = sheet(`<h2>${esc(a.name)}</h2>${vsRow(a.kat)}
@@ -1028,7 +1095,7 @@
     app.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { F.choice = JSON.parse(b.dataset.a); saveF(); rerender(); });
     const swb = app.querySelector('#sw'); if (swb) swb.onclick = () => {
       const el = sheet(`<h2>Wen einwechseln?</h2><div class="pick-list">${o.wechseln.map((w) => { const b = s.teams[side].figs[w.i];
-        return `<button data-i="${w.i}"><span class="thumb hatch">${thumb(b)}</span><span><b>${esc(b.name)}</b><br><span class="small muted">${b.lp}/${b.lpMax} LP · ${b.noerten} Nörten</span></span></button>`; }).join('')}</div>
+        return `<button data-i="${w.i}"><span class="thumb hatch">${thumb(b)}</span><span><b>${esc(b.name)}</b><br><span class="small muted">❤️ ${b.lp}/${b.lpMax} LP · 🍺 ${b.noerten} Nörten</span></span></button>`; }).join('')}</div>
         <p class="small muted" style="margin:0">Der Wechsel passiert zuerst – die neue Figur steckt einen Angriff dieser Runde ein.</p>`);
       el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { F.choice = { typ: 'wechseln', i: +b.dataset.i }; closeSheet(); const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); });
     };
@@ -1083,7 +1150,7 @@
       return before.teams[side].figs.map((f, i) => {
         const nach = F.s.teams[side].figs[i];
         if (nach.lp === f.lp && nach.noerten === f.noerten && i !== F.s.teams[side].active) return '';
-        return `<div><b>${esc(f.name)}</b> · ${delta(nach.lp - f.lp)} LP · ${delta(nach.noerten - f.noerten)} Nörten</div>`;
+        return `<b>${esc(f.name)}</b><span>❤️ ${delta(nach.lp - f.lp)}</span><span>🍺 ${delta(nach.noerten - f.noerten)}</span>`;
       }).join('');
     }).join('');
     const ch = (x) => `<div class="choice t${x}"><span class="who">${esc(d.teams[x].name)}</span><b>${esc(labels[x].t)}</b>${labels[x].d ? `<span class="d">${esc(labels[x].d)}</span>` : ''}</div>`;
@@ -1092,7 +1159,7 @@
       ${stage(d, F.online ? F.me : 'A', bub).replace('class="stage ', 'class="stage mid ')}
       <div class="dialog" id="dlg" aria-live="polite"></div>
       <details class="card small" id="bilanz" ${F.played ? '' : 'hidden'}><summary style="cursor:pointer;font-weight:700">Runde ${runde} · Was hat sich geändert?</summary>
-        ${bilanz}<ul>${ev.filter(e => e.text && ['lp','noerten','konter','aufgeladen','effekt','wechsel'].includes(e.t)).map(e => `<li>${esc(e.text)}</li>`).join('')}</ul></details>
+        <div class="balance">${bilanz}</div><ul>${ev.filter(e => e.text && ['lp','noerten','konter','aufgeladen','effekt','wechsel'].includes(e.t)).map(e => `<li>${esc(e.text)}</li>`).join('')}</ul></details>
       <div class="actions" style="gap:0"><button class="btn-main" id="next" ${F.played ? '' : 'disabled'}>WEITER</button>
       <div class="revbar">${F.played ? '<span></span>' : '<button class="skip" id="skip">Animation überspringen</button>'}
         <button class="tempo" id="tempo" aria-pressed="${speed === 2}" aria-label="Animationstempo, gerade ${speed}-fach">Tempo ${speed}×</button></div></div>`;
@@ -1246,7 +1313,7 @@
     app.innerHTML = `<div class="round"><span class="disp">K.O.!</span></div>
       <div class="card ink actions"><h2>${esc(t.name)}: Wer kommt rein?</h2><p class="small muted" style="margin:0">${esc(K.aktiv(s, side).name)} ist k.o. Der Ersatz kostet nichts.</p>
       <div class="pick-list">${K.bank(s, side).map(({ f, i }) => `<button data-i="${i}"><span class="thumb hatch">${thumb(f)}</span>
-        <span><b>${esc(f.name)}</b><br><span class="small muted">${f.lp}/${f.lpMax} LP · ${f.noerten} Nörten</span></span></button>`).join('')}</div></div>`;
+        <span><b>${esc(f.name)}</b><br><span class="small muted">❤️ ${f.lp}/${f.lpMax} LP · 🍺 ${f.noerten} Nörten</span></span></button>`).join('')}</div></div>`;
     app.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { K.ersetzen(s, side, +b.dataset.i); after(); });
   }
 
@@ -1624,6 +1691,7 @@
       ${mine ? `<div class="undo"><span>Deine Wahl: <b>${esc(mine.t)}</b></span><button id="undo">↩ Doch anders</button></div>` : ''}
       ${st.modus > 0 ? `<p class="small muted" style="margin:0;text-align:center">Du kannst die App ruhig schließen – dein Zug ist gespeichert. Später geht es ${frei ? 'unter „Kämpfe“' : 'in der Liga'} mit „WEITER“ zurück in den Kampf.</p>` : ''}
       ${heimBtn()}`;
+    inspectOpponent(s, other(F.me));
     const u = app.querySelector('#undo'); if (u) u.onclick = () => { F.choice = st.meine_wahl; F.cat = null; F.phase = 'pick'; render(); };
   }
 
@@ -1780,6 +1848,7 @@
   const abortBtn = document.getElementById('abort');
   abortBtn.onclick = () => { if (F) quit(); };
   function render() {
+    if (document.getElementById('scout-name')) closeSheet();
     clearTimeout(timer); timer = null; clearInterval(poll); poll = null; clearInterval(tick); tick = null;
     window.scrollTo(0, 0);
     const inFight = !!F && F.phase !== 'ende';
