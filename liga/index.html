@@ -58,7 +58,8 @@
   @media (prefers-reduced-motion: reduce) { .ring.draw .edge { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; } }
   .ring text { font: 700 12px var(--body); fill: var(--ink); }
   .ring circle.p { fill: var(--white); stroke: var(--ink); stroke-width: 2.5; }
-  .ring circle.p.A { fill: #EDE6FD; } .ring circle.p.B { fill: #FDE9DC; } .ring circle.p.me { fill: var(--marker); }
+  .ring circle.p.A { fill: #EDE6FD; } .ring circle.p.B { fill: #FDE9DC; } .ring circle.p.me { fill: var(--marker); stroke-width: 4.5; }
+  .ring text.ini { font: 700 9px var(--body); }
   .bracket { display: grid; gap: 10px; }
   .serie { background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .serie .row { display: flex; justify-content: space-between; gap: 8px; font: 400 17px var(--disp); }
@@ -125,6 +126,33 @@
   .copy { display: flex; gap: 6px; } .copy .btn { width: auto; flex: 0 0 auto; } .copy input { flex: 1; min-width: 0; font: 13px var(--body); padding: 8px; border: 2px solid var(--ink); border-radius: 10px; }
   .empty { text-align: center; padding: 24px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
   .empty .big { font-size: 56px; line-height: 1; }
+  .pn { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+  .pdot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); display: inline-grid; place-items: center; font: 700 9.5px var(--body); letter-spacing: 0; line-height: 1; }
+  .match.blass { opacity: .35; }
+  .fokus { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fokus button { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 10px 3px 3px; min-height: 36px; cursor: pointer; }
+  .fokus button.alle { padding: 3px 12px; }
+  .fokus button[aria-pressed="true"] { background: var(--marker); box-shadow: 2px 2px 0 var(--ink); }
+  .fwahl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .fwahl button { aspect-ratio: 1; min-height: 44px; border-radius: 50%; border: 2px solid var(--ink); cursor: pointer; font: 700 11px var(--body); display: grid; place-items: center; }
+  .fwahl button[aria-pressed="true"] { border-width: 4px; box-shadow: 3px 3px 0 var(--ink); }
+  .fwahl button:disabled { cursor: default; opacity: .45; }
+  .fbtn { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 2px 10px 2px 2px; min-height: 32px; cursor: pointer; }
+  .match .tag { font: 700 11px var(--body); background: var(--marker); color: var(--ink); border-radius: 8px; padding: 1px 7px; }
+  .tcard { background: var(--ink); color: var(--white); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .tcard .k { font: 700 12px var(--body); color: var(--marker); letter-spacing: .03em; }
+  .tcard .big { font: 400 26px var(--disp); line-height: 1.1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font: 700 13px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 10px; min-height: 44px; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--marker); }
+  .chips button:disabled { opacity: .45; cursor: default; }
+  .slot { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 6px 6px 12px; font-weight: 700; }
+  .slot button { font: 700 15px var(--body); background: none; border: 0; min-width: 44px; min-height: 40px; cursor: pointer; }
+  .verlauf { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .verlauf div { background: var(--white); border: 1.5px solid var(--line); border-radius: 10px; padding: 5px 9px; }
+  .rdy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rdy div { background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 8px; text-align: center; font-size: 13px; }
+  .row2b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .cd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; width: 100%; }
   .cd div { background: var(--ink); color: var(--marker); border-radius: 10px; padding: 8px 0 4px; font: 400 26px var(--disp); font-variant-numeric: tabular-nums; }
   .cd small { display: block; font: 700 10px var(--body); color: var(--white); }
@@ -193,6 +221,18 @@
     clearInterval(cdTimer); tick(); cdTimer = setInterval(tick, 1000);
   }
 
+  // ---------- Spielerfarben (Nachtrag 028): Nummer 0–9 aus der Datenbank, Farbe + Initialen überall gleich ----------
+  const FARBEN = [['#7A4DE8', '#fff', 'Lila'], ['#F06A1D', '#18171C', 'Orange'], ['#1F8FD6', '#18171C', 'Blau'], ['#2E9E58', '#18171C', 'Grün'], ['#E0447A', '#18171C', 'Pink'],
+    ['#8A5A2B', '#fff', 'Braun'], ['#0FA3A3', '#18171C', 'Türkis'], ['#D9A400', '#18171C', 'Senf'], ['#5B6B7A', '#fff', 'Schiefer'], ['#A8D43A', '#18171C', 'Limette']];
+  const OHNE = ['#C9CDD3', '#18171C', 'Grau'];
+  const farbeVon = (name) => { const t = U && (U.teilnehmer || []).find((x) => x.name === name); return (t && FARBEN[t.farbe]) || OHNE; };
+  const ini = (name) => { const w = String(name || '?').split(/[\s&+,/-]+/).filter(Boolean);
+    return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+  const dot = (name, f = farbeVon(name)) => `<span class="pdot" style="background:${f[0]};color:${f[1]}" aria-hidden="true">${esc(ini(name))}</span>`;
+  const pn = (name) => `<span class="pn">${dot(name)}${esc(name)}</span>`;
+  let fokus = null;                                   // Spielplan: wessen Kämpfe hervorgehoben sind (null = alle)
+  try { fokus = localStorage.getItem('noerti-liga-fokus'); } catch {}
+
   // ---------- Daten ----------
   async function laden(id) {
     U = await api.ligaUebersicht(id || sid || null);
@@ -203,12 +243,29 @@
   const offen = (p) => !p.wertung && !(p.duell_status === 'fertig');
   const gegnerVon = (p) => (p.ich === 'A' ? p.b : p.a);
   const duellText = (p) => p.streit ? '⚖️ Ergebnis umstritten – die Spielleitung wertet' : p.gemeldet ? 'Ergebnis gemeldet – wartet auf Bestätigung' : ({ null: 'Noch nicht angefangen', abstimmung: 'Modus-Abstimmung läuft', aufstellung: 'Aufstellung läuft', kampf: 'Kampf läuft', fertig: 'Gespielt' })[p.duell_status] || 'Noch nicht angefangen';
+  // ---------- Terminfindung (Nachtrag 029): Stand einer Paarung ----------
+  const hm = (d) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const terminAktiv = (p) => !!p.termin && !p.duell && !p.wertung;          // ohne 014 (kein p.termin) bleibt alles wie vorher
+  const fensterOffen = (T) => T.status === 'termin' && new Date(T.fenster_von) <= new Date() && new Date() <= new Date(T.fenster_bis);
+  const terminDran = (p) => { const T = p.termin; if (!terminAktiv(p) || !p.ich) return false;
+    return T.status === 'offen' || (T.status === 'vorschlag' && !T.von_ich) || (T.status === 'termin' && ((T.spaeter && !T.spaeter.von_ich) || (fensterOffen(T) && !T.bereit_ich))); };
+  function terminText(p) {
+    const T = p.termin || {}, opp = p.ich ? gegnerVon(p) : '';
+    if (T.status === 'termin') return `📅 ${wd(T.termin)} Uhr · live${p.ich && T.bereit_ich ? ' · du bist bereit' : ''}${p.ich && T.bereit_gegner ? ` · ${esc(opp)} ist bereit` : ''}`;
+    if (T.status === 'async') return `${MODI[T.async_modus] ? MODI[T.async_modus].icon + ' ' + MODI[T.async_modus].name : 'asynchron'}`;
+    if (T.status === 'vorschlag') return !p.ich ? 'Termin wird ausgemacht' : T.von_ich ? `Dein Vorschlag – wartet auf ${esc(opp)}`
+      : `${esc(opp)} schlägt ${T.art === 'async' ? 'asynchron' : (T.zeiten || []).length === 1 ? 'eine Zeit' : (T.zeiten || []).length + ' Zeiten'} vor`;
+    if (T.status === 'offen') return p.ich ? 'Noch kein Termin' : '';
+    return '';
+  }
+  const terminKnopf = (p) => { const T = p.termin;
+    return T.status === 'vorschlag' && !T.von_ich ? 'ANTWORTEN' : T.status === 'termin' && fensterOffen(T) && !T.bereit_ich ? 'BEREIT?' : 'TERMIN'; };
   function ergebnis(p) {
     if (p.wertung === 'ausgefallen') return '<span class="muted">ausgefallen</span>';
     if (!p.wertung) return '';
     const lp = p.lp_a != null ? ` <small class="muted" style="font-family:var(--body)">${Math.round(p.lp_a * 100)} : ${Math.round(p.lp_b * 100)} % LP</small>` : p.wertung === 'kampflos' ? ' <small class="muted" style="font-family:var(--body)">kampflos</small>' : '';
     if (!p.winner) return 'Unentschieden' + lp;
-    return `🏆 ${esc(p.winner === 'A' ? p.a : p.b)}${lp}`;
+    return `🏆 ${pn(p.winner === 'A' ? p.a : p.b)}${lp}`;
   }
 
   // ---------- Start: Saison, meine Kämpfe, Tabelle ----------
@@ -217,7 +274,9 @@
     const woche = s.status === 'regular' && s.wochen ? `Woche ${Math.min(s.woche_jetzt, s.wochen)} von ${s.wochen}` : '';
     return `<div class="shead"><h1>${esc(s.name.toUpperCase())}</h1>
       <div class="meta"><span class="stat">${STATUS[s.status]}</span>${woche ? `<span>${woche}</span>` : ''}${g ? `<span class="gchip ${g}">GRUPPE ${g}</span>` : ''}
-        ${s.status === 'fertig' && s.meister ? `<span>👑 Meister: <b>${esc(s.meister)}</b></span>` : ''}</div>
+        ${s.status === 'fertig' && s.meister ? `<span>👑 Meister: <b>${esc(s.meister)}</b></span>` : ''}
+        ${U.ich && U.ich.dabei && U.ich.farbe !== undefined && s.status !== 'fertig' ? `<button class="fbtn" id="farbe" aria-expanded="false">${dot(U.ich.name)}Deine Farbe</button>` : ''}</div>
+      <div id="fwahl" hidden></div>
       ${(U.saisons || []).length > 1 ? `<div class="tabs">${U.saisons.map((x) => `<button data-s="${x.id}" aria-current="${x.id === s.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
       <div class="tabs"><a href="#start" aria-current="${view() === 'start'}">Übersicht</a><a href="#auslosung" aria-current="${view() === 'auslosung'}">Spielplan</a>
         ${['playoffs', 'fertig'].includes(s.status) ? `<a href="#playoffs" aria-current="${view() === 'playoffs'}">Play-offs</a>` : ''}</div></div>`;
@@ -225,15 +284,20 @@
   function matchHtml(p, opts = {}) {
     const mine = !!p.ich, o = offen(p);
     const fristVorbei = new Date(p.frist) < new Date();
-    const btn = mine && o && !fristVorbei ? `<a class="go ${p.duell_status === 'kampf' ? 'dran' : ''}" href="#" data-open="${p.id}">${p.duell_status ? 'WEITER' : 'KÄMPFEN'}</a>` : '';
-    const title = mine ? `gegen ${esc(gegnerVon(p))}` : `${esc(p.a)} <small>gegen</small> ${esc(p.b)}`;
+    const tm = terminAktiv(p);
+    const btn = mine && o && !fristVorbei ? (tm ? `<a class="go ${terminDran(p) ? 'dran' : ''}" href="#termin=${p.id}">${terminKnopf(p)}</a>`
+      : `<a class="go ${p.duell_status === 'kampf' ? 'dran' : ''}" href="#" data-open="${p.id}">${p.duell_status ? 'WEITER' : 'KÄMPFEN'}</a>`) : '';
+    const tt = tm ? terminText(p) : '';
+    const title = mine ? `<small>gegen</small> ${pn(gegnerVon(p))}` : `${pn(p.a)} <small>gegen</small> ${pn(p.b)}`;
     // Nachtrag 019: jeder kann fremden Kämpfen zuschauen (läuft) oder sie nachträglich ansehen (gespielt)
     const kannZu = !mine && p.duell && ['kampf', 'fertig'].includes(p.duell_status);
     const zu = kannZu && o ? `<a class="go zu" href="${zuschauLink(p.duell)}">👀 ZUSCHAUEN</a>` : '';
     const ansehen = kannZu && !o ? `<a href="${zuschauLink(p.duell)}">▶ Kampf ansehen</a>` : '';
     const ph = p.phase === 'regular' ? (opts.woche ? `Woche ${p.woche}` : '') : `${PHASE[p.phase]}${p.phase === 'hf' ? ' ' + p.serie : ''} · Spiel ${p.nr}`;
-    return `<div class="match ${mine && o ? 'mine' : ''}"><div class="vs">${title}</div>${btn || zu || `<div class="res">${ergebnis(p)}</div>`}
-      <div class="sub">${ph ? `<span>${ph}</span>` : ''}${o ? `<span>${mine || p.duell_status ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
+    const blass = opts.fokus && p.a !== opts.fokus && p.b !== opts.fokus;
+    const extra = p.art === 'nachholspiel' ? `<span class="tag">↩ Nachholspiel${p.woche_alt ? ' aus Woche ' + p.woche_alt : ''}</span>` : p.art === 'nachzuegler' ? '<span class="tag">＋ Nachzügler</span>' : '';
+    return `<div class="match ${mine && o ? 'mine' : ''} ${blass ? 'blass' : ''}"><div class="vs">${title}</div>${btn || zu || `<div class="res">${ergebnis(p)}</div>`}
+      <div class="sub">${extra}${ph ? `<span>${ph}</span>` : ''}${tt ? `<span>${tt}</span>` : ''}${o ? `<span>${(mine && !tm) || (!mine && p.duell_status) ? duellText(p) + ' · ' : ''}${fristVorbei ? 'Frist vorbei – die Spielleitung wertet' : 'bis ' + wd(p.frist) + ' Uhr'}</span>` : ''}
         ${o && p.modus != null && MODI[p.modus] ? `<span>${MODI[p.modus].icon} ${MODI[p.modus].name}</span>` : ''}${ansehen ? `<span>${ansehen}</span>` : ''}</div></div>`;
   }
   function tabelleHtml() {
@@ -244,7 +308,7 @@
           <span class="small muted">Die ersten 2 kommen in die Play-offs</span></div>
         <table class="tab"><thead><tr><th>#</th><th>Spieler</th><th>Sp</th><th>S-U-N</th><th title="Lebenspunkte-Differenz">LP±</th><th>Pkt</th></tr></thead><tbody>
         ${rows.map((r) => `<tr class="${r.ich ? 'me' : ''} ${r.platz === 2 && rows.length > 2 ? 'cut' : ''}"><td>${r.platz}</td>
-          <td>${esc(r.name)}<br><span class="form">${[...(r.form || '')].map((c) => `<i class="${c}" title="${c === 'S' ? 'Sieg' : c === 'N' ? 'Niederlage' : 'Unentschieden'}"></i>`).join('')}</span></td>
+          <td>${pn(r.name)}<br><span class="form" style="margin-left:29px">${[...(r.form || '')].map((c) => `<i class="${c}" title="${c === 'S' ? 'Sieg' : c === 'N' ? 'Niederlage' : 'Unentschieden'}"></i>`).join('')}</span></td>
           <td>${r.k}</td><td>${r.s}-${r.u}-${r.n}</td><td>${r.lp > 0 ? '+' : ''}${r.lp}</td><td class="pk">${r.pkt}</td></tr>`).join('')}</tbody></table></section>`;
     }).join('');
   }
@@ -264,15 +328,17 @@
         ${vorbei ? '<p class="note">Der Anpfiff ist vorbei – die Saison startet, sobald mindestens 2 Spieler dabei sind.</p>'
           : U.ich.dabei ? `<p class="note">✓ Du bist dabei. ${s.anpfiff ? 'Zum Anpfiff werden die Gruppen am Glücksrad ausgelost – schau rein!' : 'Die Gruppen werden zum Start ausgelost.'}</p>` : `<button class="btn-main" id="join">MITMACHEN</button>`}
         <b>Dabei (${U.teilnehmer.filter((t) => !t.ausgestiegen).length})</b>
-        <div class="small">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => esc(t.name)).join(' · ') || '<span class="muted">Noch niemand.</span>'}</div></section>`;
+        <div class="small">${U.teilnehmer.filter((t) => !t.ausgestiegen).map((t) => pn(t.name)).join(' ') || '<span class="muted">Noch niemand.</span>'}</div></section>`;
     } else {
       const mm = meine(), now = new Date();
       const dran = mm.filter(offen).sort((a, b) => new Date(a.frist) - new Date(b.frist));
       const fertig = mm.filter((p) => !offen(p)).sort((a, b) => b.woche - a.woche || b.id - a.id).slice(0, 4);
       const wjetzt = s.woche_jetzt;
-      body = `${U.ich.dabei ? `<section class="actions" style="gap:8px"><h2>${dran.length ? 'Deine Kämpfe' : 'Alles gespielt 💪'}</h2>
+      const wartet = dran.filter(terminDran).length;
+      body = `${U.ich.dabei ? `<section class="actions" style="gap:8px"><h2>${dran.length ? 'Deine Kämpfe' : 'Alles gespielt 💪'}${wartet ? ` <span class="stat" style="vertical-align:middle">${wartet} WARTE${wartet === 1 ? 'T' : 'N'} AUF DICH</span>` : ''}</h2>
           ${dran.length ? dran.map((p) => matchHtml(p, { woche: p.woche !== wjetzt })).join('') : `<p class="small muted" style="margin:0">${U.naechste_auslosung ? `Der nächste Ring wird am <b>${wd(U.naechste_auslosung)} Uhr</b> gezogen.` : 'Für diese Saison stehen keine Kämpfe mehr an.'}</p>`}
-          ${dran.some((p) => !p.duell_status) ? '<p class="small muted" style="margin:0">Macht einen Termin aus (oder auch nicht): Wer zuerst auf KÄMPFEN tippt, startet die Modus-Abstimmung.</p>' : ''}</section>` : (me && me.name ? '<p class="note">Du spielst in dieser Saison nicht mit – du kannst aber bei jedem Kampf zuschauen.</p>' : '<p class="note">👀 Du schaust als Gast zu. Zum Mitspielen brauchst du einen Spielernamen – den bekommst du in deiner <a href="../sammlung/">Sammlung</a>.</p>')}
+          ${dran.some((p) => terminAktiv(p)) ? '<p class="small muted" style="margin:0">Unter TERMIN schlagt ihr euch Zeiten vor – oder einigt euch darauf, asynchron zu spielen. Zum Termin tippen beide auf BEREIT.</p>'
+            : dran.some((p) => !p.duell_status) ? '<p class="small muted" style="margin:0">Macht einen Termin aus (oder auch nicht): Wer zuerst auf KÄMPFEN tippt, startet die Modus-Abstimmung.</p>' : ''}</section>` : (me && me.name ? '<p class="note">Du spielst in dieser Saison nicht mit – du kannst aber bei jedem Kampf zuschauen.</p>' : '<p class="note">👀 Du schaust als Gast zu. Zum Mitspielen brauchst du einen Spielernamen – den bekommst du in deiner <a href="../sammlung/">Sammlung</a>.</p>')}
         ${(() => { const live = U.paarungen.filter((p) => !p.ich && offen(p) && p.duell_status === 'kampf');
           return live.length ? `<section class="actions" style="gap:8px"><h3>👀 Gerade wird gekämpft</h3>${live.map((p) => matchHtml(p, { woche: p.woche !== wjetzt })).join('')}</section>` : ''; })()}
         ${tabelleHtml()}
@@ -287,8 +353,24 @@
   }
   function bindKopf() {
     app.querySelectorAll('[data-s]').forEach((b) => b.onclick = async () => { sid = +b.dataset.s; await laden(sid); route(); });
+    const fb = app.querySelector('#farbe'), box = app.querySelector('#fwahl');
+    if (fb && box) fb.onclick = () => {
+      const auf = box.hidden; box.hidden = !auf; fb.setAttribute('aria-expanded', String(auf)); if (!auf) return;
+      const belegt = {}; (U.teilnehmer || []).forEach((t) => { if (t.farbe != null && t.name !== U.ich.name) belegt[t.farbe] = t.name; });
+      box.innerHTML = `<section class="card actions" style="gap:8px"><b>Deine Farbe</b>
+        <p class="small muted" style="margin:0">So findest du dich und die anderen schnell im Spielplan. Jede Farbe gibt es nur einmal.</p>
+        <div class="fwahl">${FARBEN.map((f, i) => `<button data-f="${i}" style="background:${f[0]};color:${f[1]}" aria-pressed="${U.ich.farbe === i}" ${belegt[i] ? 'disabled' : ''}
+          aria-label="${f[2]}${belegt[i] ? ' – hat ' + esc(belegt[i]) : ''}" title="${f[2]}${belegt[i] ? ' – ' + esc(belegt[i]) : ''}">${belegt[i] ? esc(ini(belegt[i])) : U.ich.farbe === i ? '✓' : ''}</button>`).join('')}</div></section>`;
+      box.querySelectorAll('[data-f]').forEach((b) => b.onclick = async () => {
+        box.querySelectorAll('[data-f]').forEach((x) => { x.disabled = true; });
+        try { await api.ligaFarbeSetzen(U.saison.id, +b.dataset.f); toast('✓ Farbe gespeichert'); } catch (e) { toast(errMsg(e), 'err'); }
+        try { await laden(sid); } catch {} route();
+      });
+    };
   }
   async function oeffnen(pid, btn) {
+    const q = U && (U.paarungen || []).find((x) => x.id === pid);
+    if (q && terminAktiv(q)) { location.hash = 'termin=' + pid; return; }
     btn.style.pointerEvents = 'none';
     try { const id = await api.ligaDuellOeffnen(pid); location.hash = 'duell=' + id; }
     catch (e) { btn.style.pointerEvents = ''; toast(errMsg(e), 'err'); }
@@ -308,19 +390,23 @@
       return `<line class="edge ${e.cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="animation-delay:${i * 0.35}s"></line>`; }).join('');
     const nodes = names.map((x) => { const [x0, y0, a] = pos[x.name], lx = C + (R + 34) * Math.cos(a), ly = C + (R + 30) * Math.sin(a);
       const anchor = Math.abs(Math.cos(a)) < 0.3 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
-      return `<circle class="p ${x.gruppe || ''} ${x.ich ? 'me' : ''}" cx="${x0}" cy="${y0}" r="13"></circle>
+      const f = farbeVon(x.name);
+      return `<circle class="p ${x.gruppe || ''} ${x.ich ? 'me' : ''}" cx="${x0}" cy="${y0}" r="14" style="fill:${f[0]}"></circle>
+        <text class="ini" x="${x0}" y="${y0 + 3.5}" text-anchor="middle" style="fill:${f[1]}">${esc(ini(x.name))}</text>
         <text x="${anchor === 'middle' ? x0 : lx - (anchor === 'start' ? 14 : -14)}" y="${anchor === 'middle' ? ly + 4 : ly + 4}" text-anchor="${anchor}">${esc(x.name.length > 12 ? x.name.slice(0, 11) + '…' : x.name)}</text>`; }).join('');
     return `<svg class="ring ${draw ? 'draw' : ''}" viewBox="-40 -10 420 360" role="img" aria-label="Paarungen als Ring">${lines}${nodes}</svg>`;
   }
   function ringDaten(w) {
-    const ps = U.paarungen.filter((p) => p.phase === 'regular' && p.woche === w), meName = U.ich.name;
-    const names = U.teilnehmer.filter((t) => !t.ausgestiegen || ps.some((p) => p.a === t.name || p.b === t.name)).map((t) => ({ name: t.name, gruppe: t.gruppe, ich: t.name === meName }));
+    const alle = U.paarungen.filter((p) => p.phase === 'regular' && p.woche === w), meName = U.ich.name;
+    const ps = alle.filter((p) => !p.art), extras = alle.filter((p) => p.art);     // Nachholspiele/Nachzügler nicht im Ring
+    const imRing = (t) => ps.some((p) => p.a === t.name || p.b === t.name);
+    const names = U.teilnehmer.filter((t) => ps.length ? imRing(t) : !t.ausgestiegen || alle.some((p) => p.a === t.name || p.b === t.name)).map((t) => ({ name: t.name, gruppe: t.gruppe, ich: t.name === meName }));
     // Reihenfolge im Kreis: dem Ring folgen, damit die Linien außen herum laufen
     const order = [], adj = {}; ps.forEach((p) => { (adj[p.a] ||= []).push(p.b); (adj[p.b] ||= []).push(p.a); });
     let cur = ps.length ? ps[0].a : null; while (cur && !order.includes(cur)) { order.push(cur); cur = (adj[cur] || []).find((x) => !order.includes(x)); }
     names.sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99));
     const edges = ps.map((p) => ({ a: p.a, b: p.b, cls: `${p.wertung ? '' : 'open'} ${p.ich ? 'mine' : ''}` }));
-    return { ps, names, edges };
+    return { ps, names, edges, extras };
   }
 
   // ---------- Eröffnung zum Anpfiff (einmal pro Spieler; nochmal über den Spielplan) ----------
@@ -349,20 +435,31 @@
     const reg = U.paarungen.filter((p) => p.phase === 'regular'), wochen = [...new Set(reg.map((p) => p.woche))].sort((a, b) => a - b);
     const w = w0 && wochen.includes(w0) ? w0 : wochen.includes(s.woche_jetzt) ? s.woche_jetzt : wochen[wochen.length - 1];
     if (!w) { app.innerHTML = `${saisonKopf()}<p class="note">Noch keine Paarungen sichtbar.</p>`; bindKopf(); return; }
-    const { ps, names, edges } = ringDaten(w);
+    const { ps, names, edges, extras } = ringDaten(w);
+    const fnames = [...names, ...U.teilnehmer.filter((t) => !names.some((x) => x.name === t.name) && extras.some((p) => p.a === t.name || p.b === t.name)).map((t) => ({ name: t.name }))];
+    const fk = fnames.some((x) => x.name === fokus) ? fokus : null;
+    const ringW = U.ring_wochen || s.wochen;
     const KEY = `noerti-liga-ring-${s.id}-${w}`;
     let gesehen = true; try { gesehen = !!localStorage.getItem(KEY); } catch {}
     app.innerHTML = `${saisonKopf()}
-      <div class="tabs" role="tablist">${wochen.map((x) => `<button data-w="${x}" aria-current="${x === w}">Woche ${x}${x > s.wochen / 2 && s.wochen > 1 ? ' ↺' : ''}</button>`).join('')}</div>
-      <section class="card actions" style="gap:8px;align-items:center">
+      <div class="tabs" role="tablist">${wochen.map((x) => `<button data-w="${x}" aria-current="${x === w}">Woche ${x}${x > ringW ? ' ＋' : x > ringW / 2 && ringW > 1 ? ' ↺' : ''}</button>`).join('')}</div>
+      ${ps.length ? `<section class="card actions" style="gap:8px;align-items:center">
         ${gesehen ? ringSvg(names, edges, false) : `<div class="empty"><div class="big">🎡</div><b>Der Ring für Woche ${w} ist gezogen.</b><button class="btn-main" id="ziehen">RING AUFDECKEN</button></div>`}
-        <p class="small muted" style="margin:0;text-align:center">Jeder kämpft diese Woche gegen seine beiden Nachbarn im Ring${w > s.wochen / 2 ? ' – Rückrunde' : ''}. ${ps[0] ? 'Frist: ' + wd(ps[0].frist) + ' Uhr.' : ''}</p></section>
-      <section class="actions" style="gap:8px">${ps.map((p) => matchHtml(p)).join('')}</section>
+        <p class="small muted" style="margin:0;text-align:center">Jeder kämpft diese Woche gegen seine beiden Nachbarn im Ring${w > ringW / 2 ? ' – Rückrunde' : ''}. ${ps[0] ? 'Frist: ' + wd(ps[0].frist) + ' Uhr.' : ''}</p></section>`
+        : `<p class="note">Woche ${w} hat keinen Ring – nur Nachholspiele${extras.some((p) => p.art === 'nachzuegler') ? ' und Kämpfe der Nachzügler' : ''}.</p>`}
+      <section class="actions" style="gap:8px"><span class="small muted"><b>Zeigen für</b></span>
+        <div class="fokus"><button class="alle" data-fk="" aria-pressed="${!fk}">Alle</button>${fnames.map((x) => `<button data-fk="${esc(x.name)}" aria-pressed="${fk === x.name}">${dot(x.name)}${esc(x.name)}</button>`).join('')}</div>
+        ${ps.map((p) => matchHtml(p, { fokus: fk })).join('')}
+        ${extras.length ? `<h2 style="margin:10px 0 0">Nachholspiele${extras.some((p) => p.art === 'nachzuegler') ? ' &amp; Nachzügler' : ''}</h2>
+          <p class="small muted" style="margin:0">Extra-Kämpfe dieser Woche, mit eigener Frist und Terminfindung.</p>${extras.map((p) => matchHtml(p, { fokus: fk })).join('')}` : ''}</section>
       ${U.naechste_auslosung ? `<p class="small muted" style="margin:0;text-align:center">Nächster Ring: ${wd(U.naechste_auslosung)} Uhr</p>` : ''}
       ${(U.ziehung || []).length && window.LigaEroeffnung ? '<button class="btn-text" id="eroe" style="text-align:center">🎆 Eröffnung nochmal ansehen</button>' : ''}`;
     const eb = app.querySelector('#eroe'); if (eb) eb.onclick = eroeffnung;
     bindKopf();
     app.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => renderAuslosung(+b.dataset.w));
+    app.querySelectorAll('[data-fk]').forEach((b) => b.onclick = () => { fokus = b.dataset.fk || null;
+      try { if (fokus) localStorage.setItem('noerti-liga-fokus', fokus); else localStorage.removeItem('noerti-liga-fokus'); } catch {}
+      const y = scrollY; renderAuslosung(w); scrollTo(0, y); });
     app.querySelectorAll('[data-open]').forEach((b) => b.onclick = (e) => { e.preventDefault(); oeffnen(+b.dataset.open, b); });
     const z = app.querySelector('#ziehen'); if (z) z.onclick = () => {
       try { localStorage.setItem(KEY, '1'); } catch {}
@@ -377,7 +474,7 @@
       const g = po.filter((p) => p.phase === phase && p.serie === nr).sort((a, b) => a.nr - b.nr); if (!g.length) return '';
       const a = g[0].a, b = g[0].b, wa = g.filter((p) => p.winner === 'A').length, wb = g.filter((p) => p.winner === 'B').length;
       return `<div class="serie"><span class="small muted">${PHASE[phase]}${phase === 'hf' ? ' ' + nr : ''} · Best-of-3</span>
-        <div class="row ${wa >= 2 ? 'win' : ''}"><span>${esc(a)}</span><span>${wa}</span></div><div class="row ${wb >= 2 ? 'win' : ''}"><span>${esc(b)}</span><span>${wb}</span></div>
+        <div class="row ${wa >= 2 ? 'win' : ''}"><span>${pn(a)}</span><span>${wa}</span></div><div class="row ${wb >= 2 ? 'win' : ''}"><span>${pn(b)}</span><span>${wb}</span></div>
         <div class="games">${g.map((p) => `<span>Spiel ${p.nr}: ${p.wertung ? (p.winner ? esc(p.winner === 'A' ? p.a : p.b) : p.wertung === 'ausgefallen' ? 'ausgefallen' : 'unentschieden') : 'offen'}</span>`).join('')}</div></div>`;
     };
     const mine = po.filter((p) => p.ich && offen(p));
@@ -459,6 +556,120 @@
     if (!poll) poll = setInterval(() => { if (view() === 'duell') renderDuell(id, true); else stop(); }, 2500);
   }
 
+  // ---------- Terminfindung (Nachtrag 029) ----------
+  let tForm = null;                    // { pid, modus: 'neu'|'gegen'|'anders', tag, zeit, slots: [ms] } – bleibt beim Nachladen erhalten
+  const tagKey = (d) => { const x = new Date(d), z = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}`; };
+  function terminForm(p, T, modus) {
+    if (!tForm || tForm.pid !== p.id || tForm.modus !== modus) {
+      const morgen = new Date(Date.now() + 86400000);
+      tForm = { pid: p.id, modus, tag: tagKey(morgen <= new Date(p.frist) ? morgen : new Date()), zeit: '20:00', slots: [] };
+    }
+    const tage = []; for (let d = new Date(); d <= new Date(p.frist) && tage.length < 9; d = new Date(d.getTime() + 86400000)) tage.push(new Date(d));
+    const nurAsync = modus === 'anders' && T.anders_rest === 0;
+    return `<section class="card actions" style="gap:10px">
+      ${nurAsync ? `<p class="note" style="margin:0">Du hast schon ${modus === 'anders' ? 'zweimal' : ''} verschoben – jetzt geht nur noch asynchron.</p>` : `
+      <b>${modus === 'gegen' ? 'Dein Gegenvorschlag' : modus === 'anders' ? `Neuer Tag (noch ${T.anders_rest}× möglich)` : 'Zeiten vorschlagen'}</b>
+      <span class="small muted">Tag wählen, Uhrzeit einstellen, hinzufügen – bis zu 3 Zeiten. ${esc(gegnerVon(p))} tippt dann eine an.</span>
+      <div class="chips">${tage.map((d) => `<button data-tag="${tagKey(d)}" aria-pressed="${tForm.tag === tagKey(d)}">${tagKey(d) === tagKey(new Date()) ? 'Heute' : day(d)}</button>`).join('')}</div>
+      <div class="row2b"><label class="field" style="margin:0">Uhrzeit<input id="tzeit" type="time" step="900" value="${esc(tForm.zeit)}"></label>
+        <button class="btn" id="tadd" style="align-self:end" ${tForm.slots.length >= 3 ? 'disabled' : ''}>＋ Hinzufügen</button></div>
+      ${tForm.slots.map((z, i) => `<div class="slot"><span>${wd(z)} Uhr</span><button data-del="${i}" aria-label="Zeit entfernen">✕</button></div>`).join('')}
+      <button class="btn-main" id="tsend" ${tForm.slots.length ? '' : 'disabled'}>${tForm.slots.length ? `VORSCHLAG SENDEN (${tForm.slots.length})` : 'ERST EINE ZEIT HINZUFÜGEN'}</button>`}
+      <span class="small muted">${nurAsync ? '' : 'Oder '}ohne gemeinsamen Termin – asynchron:</span>
+      <button class="btn" data-async="1">${MODI[1].icon} Asynchron vorschlagen</button></section>`;
+  }
+  function icsUrl(p, T) {
+    const f = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Noerti Liga//DE', 'BEGIN:VEVENT', `UID:noerti-liga-${p.id}-${f(T.termin)}@noerti`, `DTSTAMP:${f(Date.now())}`,
+      `DTSTART:${f(T.termin)}`, `DTEND:${f(new Date(T.termin).getTime() + 20 * 60000)}`, `SUMMARY:Nörti-Liga: ${p.a} gegen ${p.b}`,
+      `DESCRIPTION:Anstoß-Fenster ${hm(T.fenster_von)}–${hm(T.fenster_bis)} Uhr. In der Liga auf BEREIT tippen.`, `URL:${location.origin}${location.pathname}#termin=${p.id}`,
+      'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Nörti-Liga in 15 Minuten', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return URL.createObjectURL(new Blob([txt], { type: 'text/calendar' }));
+  }
+  async function renderTermin(pid, quiet) {
+    if (quiet) { try { await laden(sid); } catch { return; } }
+    const p = (U.paarungen || []).find((x) => x.id === pid);
+    if (!p || !p.ich) { app.innerHTML = '<div class="card actions"><p style="margin:0">Diese Paarung gibt es nicht (mehr).</p><a class="btn" href="#start">Zur Übersicht</a></div>'; return; }
+    if (p.duell && !p.wertung) { stop(); location.hash = 'duell=' + p.duell; return; }
+    const T = p.termin || { status: 'offen' }, opp = gegnerVon(p), offenF = fensterOffen(T);
+    const key = JSON.stringify([T.status, T.zeiten, T.termin, T.spaeter, T.bereit_ich, T.bereit_gegner, (T.verlauf || []).length, p.wertung, offenF, tForm && tForm.pid === pid ? tForm : null]);
+    if (quiet && app.dataset.key === key) return;
+    app.dataset.key = key;
+    const kopf = `<div class="shead"><span class="small muted">${p.phase === 'regular' ? `Woche ${p.woche}` : `${PHASE[p.phase]} · Spiel ${p.nr}`} · Frist ${wd(p.frist)} Uhr</span>
+      <h1 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">GEGEN ${dot(opp)}${esc(opp.toUpperCase())}</h1></div>`;
+    let main = '';
+    if (p.wertung) {
+      main = `<section class="card actions"><h2>${p.wertung === 'ausgefallen' ? 'Ausgefallen' : 'Gewertet'}</h2><div>${ergebnis(p)}</div>
+        <p class="small muted" style="margin:0">${p.wertung === 'ausgefallen' ? 'Keiner war im Anstoß-Fenster da. Die Spielleitung kann ein Nachholspiel ansetzen.' : 'Kampflos: der Gegner war im Anstoß-Fenster nicht da und hat nichts beantragt (3 Punkte, keine XP).'}</p></section>`;
+    } else if (T.status === 'offen') {
+      main = `<section class="actions" style="gap:6px"><h2>Wann kämpft ihr?</h2><p class="small muted" style="margin:0">Schlag ${esc(opp)} bis zu 3 Zeiten vor – oder einigt euch darauf, asynchron zu spielen. Nur ablehnen gibt es nicht: wer nicht kann, macht einen Gegenvorschlag.</p></section>
+        ${terminForm(p, T, 'neu')}`;
+    } else if (T.status === 'vorschlag' && T.von_ich) {
+      main = `<section class="card actions" style="gap:6px"><span class="small muted">Dein Vorschlag an ${esc(opp)}</span>
+        ${T.art === 'async' ? `<b style="font:400 20px var(--disp)">Asynchron · ${MODI[T.async_modus].icon} ${MODI[T.async_modus].name}</b>` : (T.zeiten || []).map((z) => `<b style="font:400 20px var(--disp)">${wd(z)} Uhr</b>`).join('')}
+        <p class="small muted" style="margin:0">Wartet auf Antwort. Du kannst die Seite schließen.</p></section>
+        <details class="tauf" ${tForm && tForm.pid === pid && tForm.auf ? 'open' : ''}><summary class="small"><b>Vorschlag ändern …</b></summary><div style="margin-top:8px">${terminForm(p, T, 'neu')}</div></details>`;
+    } else if (T.status === 'vorschlag') {
+      main = `<section class="actions" style="gap:8px"><h2>${esc(opp)} schlägt vor</h2>
+        ${T.art === 'async' ? `<button class="choice-card" data-ok=""><b>${MODI[T.async_modus].icon} Asynchron · ${MODI[T.async_modus].name}</b><span class="small">${MODI[T.async_modus].text}</span><span class="small" style="font-weight:700">Tippen zum Annehmen</span></button>`
+          : (T.zeiten || []).map((z) => `<button class="choice-card" data-ok="${esc(z)}"><b>${wd(z)} Uhr</b><span class="small">Live · Anstoß-Fenster ${hm(new Date(z).getTime() - 15 * 60000)}–${hm(new Date(z).getTime() + 15 * 60000)}<br><span style="font-weight:700">Tippen zum Annehmen</span></span></button>`).join('')}</section>
+        <details class="tauf" ${tForm && tForm.pid === pid && tForm.auf ? 'open' : ''}><summary class="small"><b>Passt nicht? Gegenvorschlag …</b></summary><div style="margin-top:8px">${terminForm(p, T, 'gegen')}</div></details>`;
+    } else if (T.status === 'termin') {
+      const sp = T.spaeter, bisAnstoss = new Date(T.fenster_von) - Date.now();
+      const rest = bisAnstoss > 0 ? (bisAnstoss > 86400000 ? `in ${Math.floor(bisAnstoss / 86400000)} T ${Math.floor((bisAnstoss % 86400000) / 3600000)} Std` : bisAnstoss > 3600000 ? `in ${Math.floor(bisAnstoss / 3600000)} Std ${Math.floor((bisAnstoss % 3600000) / 60000)} Min` : `in ${Math.max(1, Math.ceil(bisAnstoss / 60000))} Min`) : '';
+      main = `<div class="tcard"><span class="k">${offenF ? 'ANSTOSS – JETZT!' : 'TERMIN STEHT · LIVE'}</span><span class="big">${wd(T.termin)} Uhr</span>
+          <span class="small">Anstoß-Fenster ${hm(T.fenster_von)}–${hm(T.fenster_bis)} Uhr${rest ? ' · öffnet ' + rest : ''}</span></div>
+        ${sp && !sp.von_ich ? `<section class="card actions" style="gap:8px"><b>${esc(opp)} kommt ${sp.min} Minuten später</b><span class="small">Neuer Anstoß ${hm(T.termin)} Uhr (vorher ${hm(sp.alt)} Uhr). Die Bitte gilt schon.</span>
+            <div class="row2b"><button class="btn" data-spa="1">Einverstanden</button>${new Date(sp.ablehnen_bis) > new Date() ? '<button class="btn" data-spa="0">Ablehnen</button>' : ''}</div>
+            <span class="small muted">Lehnst du ab, gilt wieder ${hm(sp.alt)} Uhr – wer dann nicht da ist, verliert.</span></section>` : ''}
+        ${sp && sp.von_ich ? `<p class="note">Deine Bitte (+${sp.min} Min.) gilt. ${esc(opp)} kann sie bis ${hm(sp.ablehnen_bis)} Uhr noch ablehnen.</p>` : ''}
+        <div class="rdy"><div>Du<br><b>${T.bereit_ich ? 'bereit ✓' : offenF ? 'noch nicht bereit' : '–'}</b></div><div>${esc(opp)}<br><b>${T.bereit_gegner ? 'bereit ✓' : offenF ? 'noch nicht da' : '–'}</b></div></div>
+        ${offenF && !T.bereit_ich ? '<button class="btn-main" id="tbereit">BEREIT</button>' : offenF ? `<p class="note">✓ Du bist bereit. Sobald ${esc(opp)} auch bereit ist, geht es los.</p>` : ''}
+        <div class="row2b"><a class="btn" id="tics" href="#" download="noerti-liga.ics">📅 In Kalender</a><button class="btn" id="tshare">Teilen</button></div>
+        <section class="actions" style="gap:6px"><b>Kannst du doch nicht?</b>
+          <div class="row3">${[15, 30, 60].map((m) => `<button class="btn" data-sp="${m}" ${m > T.spaeter_rest || (sp && !sp.von_ich) ? 'disabled' : ''}>+${m} Min.</button>`).join('')}</div>
+          <span class="small muted">„Später“ gilt sofort (insgesamt höchstens 60 Min., noch ${T.spaeter_rest}). ${esc(opp)} kann ablehnen, solange das alte Fenster läuft.</span>
+          <details class="tauf" ${tForm && tForm.pid === pid && tForm.auf ? 'open' : ''}><summary class="small"><b>Anderer Tag …</b></summary><div style="margin-top:8px">${terminForm(p, T, 'anders')}</div></details>
+          <p class="small muted" style="margin:0">Wer bis ${hm(T.fenster_bis)} Uhr nicht bereit ist und nichts beantragt hat, verliert kampflos.</p></section>`;
+    } else {
+      main = `<p class="note">${esc(terminText(p) || 'Gleich geht es los …')}</p>`;
+    }
+    const verlauf = (T.verlauf || []).slice(0, 6).map((e) => `<div><span class="muted">${day(e.at)} ${hm(e.at)}</span> · <b>${esc(e.wer || '')}</b> ${esc(e.was || '')}${e.termin ? ' – ' + wd(e.termin) : ''}${e.zeiten ? ': ' + e.zeiten.map((z) => wd(z)).join(', ') : ''}</div>`).join('');
+    app.innerHTML = `${kopf}${main}${verlauf ? `<section class="actions" style="gap:6px"><span class="small muted"><b>Verlauf</b></span><div class="verlauf">${verlauf}</div></section>` : ''}
+      <a class="btn-text" href="#start" style="text-align:center">Zur Übersicht</a>`;
+    // Formular
+    app.querySelectorAll('details.tauf').forEach((d) => d.ontoggle = () => { if (tForm) tForm.auf = d.open; });
+    app.querySelectorAll('[data-tag]').forEach((b) => b.onclick = () => { tForm.tag = b.dataset.tag; tForm.auf = true; app.dataset.key = ''; renderTermin(pid); });
+    const zi = app.querySelector('#tzeit'); if (zi) zi.onchange = () => { tForm.zeit = zi.value; };
+    const ad = app.querySelector('#tadd'); if (ad) ad.onclick = () => { tForm.auf = true;
+      if (zi) tForm.zeit = zi.value || tForm.zeit;
+      const z = new Date(`${tForm.tag}T${tForm.zeit}`).getTime();
+      if (!z || z < Date.now() + ((T.vorlauf_min ?? 60) * 60000)) { toast(`Bitte mindestens ${T.vorlauf_min ?? 60} Minuten im Voraus`, 'err'); return; }
+      if (z > new Date(p.frist).getTime() - 3600000) { toast('Spätestens eine Stunde vor der Frist', 'err'); return; }
+      if (!tForm.slots.includes(z)) tForm.slots = [...tForm.slots, z].sort((a, b) => a - b);
+      app.dataset.key = ''; renderTermin(pid);
+    };
+    app.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { tForm.slots.splice(+b.dataset.del, 1); tForm.auf = true; app.dataset.key = ''; renderTermin(pid); });
+    const tun = async (btn, fn, msg) => {
+      if (btn) btn.disabled = true;
+      try { const r = await fn(); if (msg) toast(msg); tForm = null; if (r && r.duell) { stop(); location.hash = 'duell=' + r.duell; return; } await laden(sid); }
+      catch (e) { toast(missingSql(e) ? 'SQL-Nachtrag 029 fehlt noch in Supabase' : errMsg(e), 'err'); if (btn) btn.disabled = false; }
+      app.dataset.key = ''; renderTermin(pid);
+    };
+    const se = app.querySelector('#tsend'); if (se) se.onclick = () => tun(se, () => api.ligaTerminVorschlag(pid, tForm.slots.map((z) => new Date(z).toISOString())), '✓ Vorschlag gesendet');
+    app.querySelectorAll('[data-async]').forEach((b) => b.onclick = () => tun(b, () => api.ligaTerminVorschlag(pid, null, +b.dataset.async), '✓ Vorschlag gesendet'));
+    app.querySelectorAll('[data-ok]').forEach((b) => b.onclick = () => tun(b, () => api.ligaTerminAnnehmen(pid, b.dataset.ok || null), '✓ Angenommen'));
+    app.querySelectorAll('[data-sp]').forEach((b) => b.onclick = () => tun(b, () => api.ligaTerminSpaeter(pid, +b.dataset.sp), `✓ ${opp} weiß Bescheid`));
+    app.querySelectorAll('[data-spa]').forEach((b) => b.onclick = () => tun(b, () => api.ligaTerminSpaeterAntwort(pid, b.dataset.spa === '1')));
+    const br = app.querySelector('#tbereit'); if (br) br.onclick = () => tun(br, () => api.ligaBereit(pid));
+    const ic = app.querySelector('#tics'); if (ic) ic.href = icsUrl(p, T);
+    const sh = app.querySelector('#tshare'); if (sh) sh.onclick = async () => {
+      const text = `Nörti-Liga: ${p.a} gegen ${p.b} – ${wd(T.termin)} Uhr (Anstoß-Fenster ${hm(T.fenster_von)}–${hm(T.fenster_bis)})`;
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Text kopiert'); } } catch {}
+    };
+    if (!poll) poll = setInterval(() => { if (view() === 'termin') renderTermin(pid, true); else stop(); }, 4000);
+  }
+
   // ---------- Einladung ----------
   async function renderEinladung(code) {
     let x = null;
@@ -516,8 +727,11 @@
       L.push({ icon: '⚖️', titel: `${esc(p.a)} gegen ${esc(p.b)}: Ergebnis umstritten`, text: `${phaseText(p)} · Die beiden haben Verschiedenes gemeldet. Ansehen, dann werten – oder neu spielen lassen.`, p,
         knoepfe: `${p.duell ? `<a class="btn" href="${zuschauLink(p.duell)}">👀 Ansehen</a>` : ''}${wertenKnoepfe(p)}<button class="btn" data-act="zeige" data-p="${p.id}">Mehr …</button>` });
     for (const p of U.paarungen.filter((q) => !q.wertung && !q.streit && q.duell_status !== 'fertig' && new Date(q.frist) < jetzt))
-      L.push({ icon: '⏰', titel: `${esc(p.a)} gegen ${esc(p.b)}: Frist vorbei`, text: `${phaseText(p)} · ${duellText(p)}. Werten, Frist verlängern oder neu spielen lassen.`, p,
-        knoepfe: `${wertenKnoepfe(p)}<button class="btn" data-act="zeige" data-p="${p.id}">Frist / Neu …</button>` });
+      L.push({ icon: '⏰', titel: `${esc(p.a)} gegen ${esc(p.b)}: Frist vorbei`, text: `${phaseText(p)} · ${duellText(p)}. Werten, Frist verlängern, nachholen oder neu spielen lassen.`, p,
+        knoepfe: `${wertenKnoepfe(p)}${p.phase === 'regular' ? `<button class="btn" data-act="nachholen" data-p="${p.id}">↩ Nachholspiel</button>` : ''}<button class="btn" data-act="zeige" data-p="${p.id}">Frist / Neu …</button>` });
+    for (const p of U.paarungen.filter((q) => terminAktiv(q) && ['offen', 'vorschlag'].includes(q.termin.status) && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 50 * 3600e3))
+      L.push({ icon: '🗓', titel: `${esc(p.a)} gegen ${esc(p.b)}: Termin festgefahren`, text: `${phaseText(p)} · ${p.termin.status === 'vorschlag' ? 'Ein Vorschlag ist offen' : 'Noch kein Vorschlag'}, Frist ${wd(p.frist)} Uhr. Termin oder asynchron festlegen.`, p,
+        knoepfe: `<button class="btn" data-act="festlegen" data-m="1" data-p="${p.id}">${MODI[1].icon} Asynchron festlegen</button><button class="btn" data-act="zeige" data-p="${p.id}">Termin …</button>` });
     for (const t of aktiv.filter((x) => gesperrt(loginVon(x.name))))
       L.push({ icon: '🔒', titel: `${esc(t.name)} kann sich nicht anmelden`, text: '5 falsche PINs in 15 Minuten – die Anmeldung ist gesperrt.', knoepfe: `<button class="btn" data-act="unlock" data-n="${esc(t.name)}">Sperre aufheben</button>` });
     const bald = U.paarungen.filter((q) => !q.wertung && !q.duell && new Date(q.frist) > jetzt && new Date(q.frist) - jetzt < 36 * 3600e3);
@@ -552,7 +766,13 @@
     liga_async_strafe: { std: 1, wahl: [[1, '⚠️ Zeitstrafen: LP-Abzug, der immer härter wird'], [0, 'Klassisch: Zugzeit, nach x Versäumnissen aufgegeben']] },
     liga_straf_intervall_min: { std: 30, f: 1, min: 5, max: 120, step: 5, einheit: 'Minuten' },
     liga_nachtruhe: { std: 1, wahl: [[1, '🌙 Nachtruhe 0–7 Uhr: die Strafuhr steht'], [0, 'Keine Nachtruhe']] },
-    liga_strafzonen: { std: [{ ab: 24, zug: 3, von: 2, bis: 2 }, { ab: 6, zug: 1, von: 3, bis: 8 }], liste: true }
+    liga_strafzonen: { std: [{ ab: 24, zug: 3, von: 2, bis: 2 }, { ab: 6, zug: 1, von: 3, bis: 8 }], liste: true },
+    // Nachträge 029/030: Terminfindung und Nachzügler
+    liga_anstoss_fenster_min: { std: 15, f: 1, min: 5, max: 60, step: 5, einheit: 'Minuten ±' },
+    liga_termin_vorlauf_min: { std: 60, f: 1, min: 0, max: 1440, step: 15, einheit: 'Minuten' },
+    liga_spaeter_max_min: { std: 60, f: 1, min: 0, max: 180, step: 15, einheit: 'Minuten' },
+    liga_anders_max: { std: 2, f: 1, min: 0, max: 5, step: 1, einheit: 'mal pro Spieler' },
+    liga_nachzuegler_pro_woche: { std: 3, f: 1, min: 1, max: 6, step: 1, einheit: 'Kämpfe pro Woche' }
   };
   const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const gespeichert = (k) => { const R = (adm.regeln && adm.regeln.data.regeln) || {}, d = RF[k]; return d.liste ? (Array.isArray(R[k]) ? R[k] : d.std) : typeof R[k] === 'number' ? R[k] : d.std; };
@@ -570,9 +790,9 @@
     for (let n = 0; n < 2000 && h > 0; n++) { s += rateBei(zs, h); if (s >= 100 && ko == null) ko = h; h -= iv / 60; }
     return { start, s, ko };
   }
-  const FARBEN = [[255, 210, 63], [240, 106, 29], [192, 57, 43]];
+  const ZONENFARBEN = [[255, 210, 63], [240, 106, 29], [192, 57, 43]];
   function farbe(rate, [min, max]) {
-    const p = Math.max(0, Math.min(1, max > min ? (rate - min) / (max - min) : 0)) * 2, i = Math.min(1, Math.floor(p)), q = p - i, a = FARBEN[i], b = FARBEN[i + 1];
+    const p = Math.max(0, Math.min(1, max > min ? (rate - min) / (max - min) : 0)) * 2, i = Math.min(1, Math.floor(p)), q = p - i, a = ZONENFARBEN[i], b = ZONENFARBEN[i + 1];
     return `rgb(${a.map((x, j) => Math.round(x + (b[j] - x) * q)).join(',')})`;
   }
   const spanne = (zs) => { const v = zs.flatMap((z) => [z.von, z.bis]); return [Math.min(...v), Math.max(...v)]; };
@@ -628,7 +848,9 @@
         : '🏁 <b>Spieltagsende:</b> Die übrigen Lebenspunkte entscheiden.',
       `📝 <b>Ergebnis:</b> gilt ohne Bestätigung des Gegners nach ${r.liga_bestaetigung_std} Stunden.`,
       r.liga_frist_auto ? '📅 <b>Frist der Paarung vorbei, Kampf nicht begonnen:</b> wer abgestimmt bzw. aufgestellt hat, gewinnt kampflos; sonst „ausgefallen“. Laufende Kämpfe und Play-offs wertest du.'
-        : '📅 <b>Frist der Paarung vorbei:</b> Du wertest – oder verlängerst die Frist.'
+        : '📅 <b>Frist der Paarung vorbei:</b> Du wertest – oder verlängerst die Frist.',
+      `🗓 <b>Termin:</b> Anstoß-Fenster ±${r.liga_anstoss_fenster_min} Min., Vorschläge ${r.liga_termin_vorlauf_min} Min. im Voraus, „später“ bis ${r.liga_spaeter_max_min} Min., anderer Tag ${r.liga_anders_max}× – nicht erschienen = kampflos verloren.`,
+      `＋ <b>Nachzügler:</b> zweimal gegen jeden, höchstens ${r.liga_nachzuegler_pro_woche} Kämpfe pro Woche.`
     ].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
   }
   function regelFeld(k, titel, hilfe) {
@@ -666,6 +888,12 @@
           ${regelFeld('liga_async_zuglimit_std', 'Endspurt beginnt', 'Bis dahin zieht jeder, wann er will.')}
           ${regelFeld('liga_tagesende_strafe', 'Spieltagsende, Kampf nicht fertig')}
           ${r.liga_tagesende_strafe ? regelFeld('liga_tag_wartezeit_min', '… wenn der eine schon so lange wartet', 'Kam die Wahl erst kurz vor Schluss, entscheiden die Lebenspunkte.') : ''}`}</section>
+      <section class="card adm"><h2>📅 Terminfindung</h2>
+        ${regelFeld('liga_anstoss_fenster_min', 'Anstoß-Fenster um den Termin', 'In diesem Fenster tippen beide auf BEREIT. Wer nicht kommt und nichts beantragt hat, verliert kampflos.')}
+        ${regelFeld('liga_termin_vorlauf_min', 'Vorschläge frühestens so weit im Voraus')}
+        ${regelFeld('liga_spaeter_max_min', '„Später“ insgesamt höchstens')}
+        ${regelFeld('liga_anders_max', '„Anderer Tag“ höchstens', 'Danach geht nur noch asynchron.')}
+        ${regelFeld('liga_nachzuegler_pro_woche', 'Nachzügler spielen höchstens', 'Wer mitten in der Saison dazukommt, spielt zweimal gegen jeden.')}</section>
       <section class="card adm"><h2>📋 Allgemein</h2>
         ${!r.liga_live_uhr || !r.liga_async_strafe ? regelFeld('liga_versaeumt_max', 'Zugzeit verpasst: aufgegeben beim …', 'Gilt für die klassischen Regeln oben. Jede verpasste Zugzeit spielt die Runde automatisch.') : ''}
         ${regelFeld('liga_bestaetigung_std', 'Ergebnis gilt ohne Bestätigung nach', 'Falls der Gegner das gemeldete Ergebnis nicht bestätigt.')}
@@ -778,14 +1006,23 @@
   function kampfHtml(p) {
     const offenP = !p.wertung, laeuft = p.duell && ['abstimmung', 'aufstellung', 'kampf'].includes(p.duell_status);
     const fristWert = lokal(Math.max(new Date(p.frist).getTime(), Date.now() + 86400e3));
-    return `<details class="kampf" data-pid="${p.id}" ${adm.auf === p.id ? 'open' : ''}><summary><span class="vs">${esc(p.a)} <small>gegen</small> ${esc(p.b)}</span>
-        <span class="small muted">${phaseText(p)} · ${statusText(p)}</span></summary>
+    const tm = terminAktiv(p) && ['offen', 'vorschlag', 'termin'].includes(p.termin.status);
+    const nachholbar = p.phase === 'regular' && p.wertung !== 'kampf' && (p.wertung || new Date(p.frist) < new Date());
+    const extra = p.art === 'nachholspiel' ? ` · ↩ Nachholspiel${p.woche_alt ? ' aus W' + p.woche_alt : ''}` : p.art === 'nachzuegler' ? ' · ＋ Nachzügler' : '';
+    const tinfo = terminAktiv(p) ? (p.termin.status === 'termin' ? ` · 📅 ${wd(p.termin.termin)} Uhr` : p.termin.status === 'vorschlag' ? ' · Termin wird ausgemacht' : p.termin.status === 'offen' ? ' · noch kein Termin' : '') : '';
+    return `<details class="kampf" data-pid="${p.id}" ${adm.auf === p.id ? 'open' : ''}><summary><span class="vs">${pn(p.a)} <small>gegen</small> ${pn(p.b)}</span>
+        <span class="small muted">${phaseText(p)}${extra} · ${statusText(p)}${tinfo}</span></summary>
       <div class="body">
         ${laeuft ? `<div class="live small" data-live="${esc(p.duell)}">Stand wird geladen …</div>` : ''}
         <div class="knoepfe">${p.duell && ['kampf', 'fertig'].includes(p.duell_status) ? `<a class="btn" href="${zuschauLink(p.duell)}">👀 Ansehen</a>` : ''}
           ${offenP ? `<button class="btn" data-act="push-erinnern" data-p="${p.id}">🔔 Per Push</button><button class="btn" data-act="erinnern" data-p="${p.id}">📣 Erinnern</button>` : ''}</div>
         ${offenP ? `<b class="small">Frist ändern</b><div class="copy"><input type="datetime-local" data-fi="${p.id}" data-std="${fristWert}" value="${fristWert}"><button class="btn" data-act="frist" data-p="${p.id}">Speichern</button></div>
           <span class="small muted">${p.duell ? `Der Kampf läuft einfach weiter${p.modus === 1 ? ' – bei Asynchron verschiebt sich das Spieltagsende mit' : ''}.` : 'Die beiden haben dann bis dahin Zeit.'}</span>` : ''}
+        ${tm && offenP ? `<b class="small">Termin festlegen</b><div class="copy"><input type="datetime-local" data-tz="${p.id}" value="${p.termin.termin ? lokal(p.termin.termin) : ''}"><button class="btn" data-act="festlegen" data-m="t" data-p="${p.id}">📅 Termin</button></div>
+          <div class="knoepfe"><button class="btn" data-act="festlegen" data-m="1" data-p="${p.id}">${MODI[1].icon} Asynchron festlegen</button></div>
+          <span class="small muted">Für festgefahrene Terminfindung: legt für beide fest, die Terminfindung ist dann zu Ende.</span>` : ''}
+        ${nachholbar ? `<b class="small">Nachholspiel</b><button class="btn" data-act="nachholen" data-p="${p.id}">↩ Als Nachholspiel ansetzen</button>
+          <span class="small muted">Wie Zurücksetzen, dazu wandert der Kampf in die Woche der neuen Frist und heißt dort „Nachholspiel“. Frist: das Datum oben, wenn du es änderst, sonst Sonntag 22 Uhr (mindestens 24 Std. hin).</span>` : ''}
         ${p.wertung !== 'kampf' ? `<b class="small">${p.wertung ? 'Wertung ändern' : 'Werten'}</b><div class="knoepfe">${wertenKnoepfe(p)}</div>
           ${laeuft ? '<span class="small muted">Werten beendet den laufenden Kampf.</span>' : ''}` : ''}
         ${p.duell || p.wertung ? `<b class="small">Neu spielen lassen</b><button class="btn" data-act="reset" data-p="${p.id}">↺ Kampf zurücksetzen</button>
@@ -804,6 +1041,7 @@
     } catch (e) { el.textContent = missingSql(e) ? 'Stand braucht SQL-Nachtrag 019.' : errMsg(e); }
   }
 
+  const gekaempft = () => U.paarungen.some((p) => p.wertung || ['kampf', 'fertig'].includes(p.duell_status));
   function spielerHtml() {
     const s = U.saison, aktiv = U.teilnehmer.filter((t) => !t.ausgestiegen), raus = U.teilnehmer.filter((t) => t.ausgestiegen);
     const werkstatt = `../editor/${Noerti.MOCK ? '?mock=1' : ''}#spieler`;
@@ -821,7 +1059,8 @@
         <input id="rein" list="reinliste" placeholder="Spielername" autocomplete="off" style="padding:10px;border:2px solid var(--ink);border-radius:10px"><datalist id="reinliste"></datalist>
         <button class="btn" data-act="rein">Eintragen</button>
         <span class="small muted">${s.status === 'anmeldung' ? 'Für alle, die es nicht über den Einladungslink schaffen. Der Spieler braucht schon einen Namen in seiner Sammlung.'
-          : 'Nach dem Anpfiff nur, solange noch kein Kampf begonnen hat: Gruppen und Spielplan werden neu ausgelost, alle sehen die Eröffnung noch einmal.'}</span></section>` : ''}`;
+          : gekaempft() ? 'Es wurde schon gekämpft: Der Neue kommt in die kleinere Gruppe und spielt ab nächster Woche zweimal gegen jeden (Nachzügler-Kämpfe). Der Spielplan der anderen bleibt, die Hauptrunde wird notfalls länger.'
+          : 'Noch hat kein Kampf begonnen: Gruppen und Spielplan werden neu ausgelost, alle sehen die Eröffnung noch einmal.'}</span></section>` : ''}`;
   }
 
   function saisonHtml() {
@@ -867,7 +1106,7 @@
       catch (e) {
         btn.disabled = false;
         if (/Falsche PIN/.test(errMsg(e))) { sessionStorage.removeItem(PINK); adm.login = null; toast('Falsche PIN', 'err'); return renderAdmin(); }
-        toast(missingSql(e) ? 'SQL-Nachträge fehlen noch in Supabase (Zurücksetzen: 019, Frist ändern: 020)' : errMsg(e), 'err');
+        toast(missingSql(e) ? 'SQL-Nachträge fehlen noch in Supabase (Zurücksetzen: 019, Frist ändern: 020, Termin/Nachholen: 029/030)' : errMsg(e), 'err');
       }
     };
     app.querySelectorAll('details.kampf').forEach((d) => d.addEventListener('toggle', () => {
@@ -930,8 +1169,15 @@
       if (a === 'unlock') return run(b, async (pin) => { await api.admin('unlock', pin, { p_name: n }); adm.login = await api.admin('players', pin); }, `${n} kann sich wieder anmelden`);
       if (a === 'raus') { if (confirm(`${n} aus der Saison austragen? Offene Spiele werden gestrichen, seine Ergebnisse zählen nicht mehr.`)) run(b, (pin) => api.ligaRaus(s.id, n, pin), `${n} ausgetragen`); return; }
       if (a === 'rein') { const v = app.querySelector('#rein').value.trim(); if (!v) return toast('Bitte einen Namen eingeben', 'err');
-        if (s.status === 'regular' && !confirm(`${v} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
-        return run(b, async (pin) => { const r = await api.ligaRein(s.id, v, pin); toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : ''}`); }); }
+        if (s.status === 'regular' && !confirm(gekaempft() ? `${v} als Nachzügler aufnehmen? ${v} spielt ab nächster Woche zweimal gegen jeden.` : `${v} nachmelden? Gruppen und Spielplan werden dafür neu ausgelost.`)) return;
+        return run(b, async (pin) => { const r = await api.ligaRein(s.id, v, pin); const z = r.nachzuegler;
+          toast(`✓ ${r.name} ist dabei${r.neu_ausgelost ? ' – neu ausgelost' : z && z.kaempfe ? ` – Gruppe ${r.gruppe}, ${z.kaempfe} Kämpfe in Woche ${z.ab_woche}–${z.bis_woche}` : ''}`); }); }
+      if (a === 'nachholen') { const fi = app.querySelector(`[data-fi="${p.id}"]`), f = fi && fi.value && fi.value !== fi.dataset.std && new Date(fi.value) > new Date() ? new Date(fi.value).toISOString() : null;
+        if (!confirm(`${p.a} gegen ${p.b} als Nachholspiel ansetzen? Die bisherige Wertung fällt weg.`)) return;
+        return run(b, async (pin) => { const r = await api.ligaNachholspiel(p.id, f, pin); toast(`↩ Nachholspiel in Woche ${r.woche}, bis ${wd(r.frist)} Uhr`); }); }
+      if (a === 'festlegen') { const m = b.dataset.m, v = m === 't' ? (app.querySelector(`[data-tz="${p.id}"]`) || {}).value : null;
+        if (m === 't' && !v) return toast('Bitte Datum und Uhrzeit wählen', 'err');
+        return run(b, (pin) => api.ligaTerminFestlegen(p.id, m === 't' ? new Date(v).toISOString() : null, m === 't' ? null : 1, pin), m === 't' ? `📅 Termin: ${wd(new Date(v))} Uhr` : 'Asynchron festgelegt'); }
       if (a === 'copy') { const link = app.querySelector('.copy input').value;
         try { if (navigator.share) await navigator.share({ title: s.name, text: `Mach mit bei der Nörti-Liga ${s.name}!`, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert'); } } catch {} return; }
       if (a === 'gruppen') return run(b, (pin) => api.ligaGruppen(s.id, pin), 'Gruppen ausgelost');
@@ -962,6 +1208,7 @@
       if (v === 'duell') return await renderDuell(location.hash.split('=')[1]);
       if (!U) await laden();
       if (v === 'admin') return await renderAdmin();
+      if (v === 'termin') return await renderTermin(+location.hash.split('=')[1]);
       if (!U.saison) return renderStart();
       if (eroeffnungFaellig()) { renderStart(); return eroeffnung(); }
       if (v === 'auslosung') return renderAuslosung();

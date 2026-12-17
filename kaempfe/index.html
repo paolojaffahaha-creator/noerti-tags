@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nörti Kämpfe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFD23F">
+<link rel="icon" type="image/png" sizes="32x32" href="../app/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../app/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nörti Arena">
+<style>
+  h1, h2, h3 { margin: 0; font-family: var(--disp); font-weight: 400; line-height: 1.05; }
+  h1 { font-size: 32px; } h2 { font-size: 22px; } h3 { font-size: 17px; }
+  [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; align-items: center; }
+  .stat { font: 700 11px var(--body); letter-spacing: .04em; border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; background: var(--marker); color: var(--ink); }
+  .note { font-size: 13px; background: var(--white); border: 2px solid var(--ink); border-radius: 10px; padding: 6px 10px; margin: 0; }
+  .warn { color: var(--err); font-weight: 700; }
+  .sec { display: flex; flex-direction: column; gap: 8px; }
+  .sec > h2 { display: flex; align-items: center; gap: 8px; }
+  .sec > h2 .n { font: 700 12px var(--body); background: var(--ink); color: var(--marker); border-radius: 99px; padding: 1px 8px; }
+  .match { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
+  .match.dran { border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+  .match.hl { outline: 3px dashed var(--marker); outline-offset: 3px; }
+  .match .vs { font: 400 17px var(--disp); line-height: 1.15; }
+  .match .vs small { font: 500 12px var(--body); color: var(--muted); }
+  .match .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .match .res { font: 400 15px var(--disp); white-space: nowrap; text-align: right; }
+  .match .res.S { color: var(--okc); } .match .res.N { color: var(--err); }
+  .go { font: 700 14px var(--body); background: var(--marker); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 44px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .go.dran { background: var(--ink); color: var(--marker); }
+  .go.zu { background: var(--white); }
+  .knoepfe { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .knoepfe .go { flex: 1 1 auto; }
+  .knoepfe .go.ghost { background: none; border-style: dashed; box-shadow: none; flex: 0 0 auto; font-size: 13px; min-height: 36px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; font: 700 15px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 6px; min-height: 44px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--marker); box-shadow: 3px 3px 0 var(--ink); }
+  .seg button small { display: block; font: 500 11px var(--body); color: var(--muted); }
+  .feld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+  .feld input { font: 16px var(--body); }
+  .bil { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bil span { font-size: 13px; background: var(--white); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 10px; }
+  .choice-card { border: 3px solid var(--ink); border-radius: 14px; background: var(--white); padding: 12px; display: flex; flex-direction: column; gap: 3px; font: inherit; color: inherit; text-align: left; }
+  .choice-card b { font: 400 19px var(--disp); }
+  .fpick { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; font: 14px var(--body); color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px; cursor: pointer; }
+  .fpick[aria-pressed="true"] { background: var(--marker); border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+  .fpick .thumb { width: 56px; height: 56px; }
+  .fpick .thumb img { width: 100%; height: 100%; object-fit: cover; } .fpick .thumb img.std { object-fit: contain; padding: 3px; }
+  .check { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; font: 700 16px var(--body); background: var(--white); }
+  .fpick[aria-pressed="true"] .check { background: var(--ink); color: var(--marker); }
+  .sticky { position: sticky; bottom: 0; padding: 18px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(238,240,242,0), var(--paper) 16px); }
+  .code { font: 400 30px var(--disp); letter-spacing: .12em; text-align: center; }
+  .schalter { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .schalter input { width: 22px; height: 22px; accent-color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="./">NÖRTI KÄMPFE</a>
+    <nav class="navr"><a class="pill qpill" href="../anleitung/" aria-label="Spielanleitung: So geht's" title="So geht's">?</a></nav>
+  </header>
+  <main id="app" class="actions" style="gap:14px"><div class="spinner" aria-label="Lädt"></div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../app/common.js"></script>
+<script src="../app/pwa.js"></script>
+<script>
+(async () => {
+  // Online-Kämpfe (Nachtrag 027): freie Herausforderungen ohne Liga. Gekämpft wird in der Arena (?duell=ID) wie in der Liga.
+  const { api, esc, toast, errMsg } = Noerti;
+  const app = document.getElementById('app');
+  const M = Noerti.MOCK ? '&mock=1' : '';
+  const MODI = [{ icon: '⚡', name: 'Live', kurz: 'beide gleichzeitig' }, { icon: '🔁', name: 'Asynchron', kurz: 'ziehen, wann ihr Zeit habt' }];
+  const wd = (d) => new Date(d).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const day = (d) => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  const noch = (d) => { const ms = new Date(d) - Date.now(); if (ms <= 0) return 'gleich vorbei'; const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60;
+    return h >= 48 ? `noch ${Math.floor(h / 24)} Tage` : h >= 1 ? `noch ${h} Std.` : `noch ${m} Min.`; };
+  const teamTxt = (n) => `${n} gegen ${n}`;
+  const modusTxt = (m) => `${MODI[m].icon} ${MODI[m].name}`;
+  const missingSql = (e) => /function|schema cache|relation .* does not exist/i.test(errMsg(e));
+  const sqlHint = '<div class="card"><b>Online-Kämpfe sind noch nicht eingerichtet.</b><p class="small muted" style="margin:6px 0 0">SQL-Nachtrag 027 fehlt noch in Supabase.</p></div>';
+  const arena = (id) => `../arena/?duell=${encodeURIComponent(id)}${M}`;
+  const einladungsLink = (code) => `${location.origin}${location.pathname}?einladung=${encodeURIComponent(code)}${M}`;
+  const GRUND = { ko: 'K.o.', zeit: 'Kampfzeit um', aufgabe: 'aufgegeben', nicht_gezogen: 'nicht gezogen', abgelaufen: 'ausgefallen', streit: 'ausgefallen (uneinig)' };
+  let me = null, K = null, poll = null, types = [], form = JSON.parse(sessionStorage.getItem('kampf-form') || '{"team":2,"modus":0}');
+  const stop = () => { clearInterval(poll); poll = null; };
+  const typName = (id) => (types.find((t) => t.id === id) || {}).name || 'Typ ' + id;
+  const hash = () => { const [k, v] = location.hash.replace('#', '').split('='); return { k: k || 'start', v }; };
+
+  async function teilen(code, von) {
+    const link = einladungsLink(code), text = `${von} fordert dich zu einem Nörti-Kampf heraus! ⚔️`;
+    try { if (navigator.share) await navigator.share({ title: 'Nörti-Kampf', text, url: link }); else { await navigator.clipboard.writeText(link); toast('Link kopiert – jetzt verschicken'); } } catch {}
+  }
+  async function tun(btn, f, ok) {
+    btn.disabled = true;
+    try { const r = await f(); if (ok) toast(ok); return r; } catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; return undefined; }
+  }
+
+  // ---------- Postfach ----------
+  function hKarte(h, art) {
+    const kopf = art === 'an' ? `<b>${esc(h.von)}</b> fordert dich heraus${h.revanche ? ' · 🔁 Revanche' : ''}`
+      : h.link ? 'Einladungslink' + (h.status === 'offen' ? ' · noch niemand' : '') : `an <b>${esc(h.an)}</b>${h.revanche ? ' · 🔁 Revanche' : ''}`;
+    const zustand = h.status === 'offen' ? `läuft ab ${noch(h.ablauf)}` : h.status === 'abgelehnt' ? '✗ abgelehnt' : h.status === 'abgelaufen' ? '⏱ abgelaufen' : h.status;
+    const knoepfe = art === 'an'
+      ? `<button class="go dran" data-an="${h.id}">ANNEHMEN</button><button class="go zu" data-ab="${h.id}">Ablehnen</button>`
+      : h.status === 'offen' ? `${h.link ? `<button class="go" data-teil="${esc(h.code)}">🔗 Link teilen</button>` : ''}<button class="go ghost" data-zz="${h.id}">Zurückziehen</button>`
+      : `<a class="go zu" href="#neu" data-wieder='${esc(JSON.stringify({ an: h.an || '', team: h.team_n, modus: h.modus }))}'>Nochmal</a>`;
+    return `<div class="match${art === 'an' ? ' dran' : ''}" id="h-${h.id}"><div class="vs">${kopf}<br><small>${teamTxt(h.team_n)} · ${modusTxt(h.modus)}</small></div>
+      <div class="res small">${h.link && h.code && h.status === 'offen' ? esc(h.code) : ''}</div>
+      <div class="sub"><span>${zustand}</span></div><div class="knoepfe">${knoepfe}</div></div>`;
+  }
+  function kKarte(k) {
+    const fertig = k.status === 'fertig', erg = !fertig ? '' : !k.winner ? (k.reason === 'abgelaufen' || k.reason === 'streit' ? '–' : 'Unentschieden') : k.winner === k.side ? 'Sieg' : 'Niederlage';
+    const cls = fertig && k.winner ? (k.winner === k.side ? 'S' : 'N') : '';
+    let zeile, knopf;
+    if (k.status === 'aufstellung') {
+      zeile = k.dran ? `Stell dein Team auf · ${noch(k.aufstellung_bis)}` : `Warte auf die Aufstellung von ${esc(k.gegner)}`;
+      knopf = `<a class="go${k.dran ? ' dran' : ' zu'}" href="#d=${encodeURIComponent(k.duell)}">${k.dran ? 'AUFSTELLEN' : 'Ansehen'}</a>`;
+    } else if (k.status === 'kampf') {
+      zeile = k.dran ? `Runde ${k.runde} · du bist dran${k.frist && k.modus === 1 ? ` · Zugzeit ${noch(k.frist)}` : ''}` : `Runde ${k.runde} · ${esc(k.gegner)} ist dran`;
+      if (k.streit) zeile = '⚠️ Ergebnis uneinig – die Spielleitung schaut drauf';
+      knopf = `<a class="go${k.dran ? ' dran' : ' zu'}" href="${arena(k.duell)}">${k.dran ? 'WEITER' : 'Ansehen'}</a>`;
+    } else {
+      zeile = `${day(k.ended_at || k.erstellt)}${k.reason && GRUND[k.reason] ? ' · ' + GRUND[k.reason] : ''}${k.xp_gesperrt ? ' · ohne XP (Tagesgrenze)' : ''}`;
+      const rv = k.revanche;
+      knopf = rv ? (rv.status === 'angenommen' && rv.duell ? `<a class="go" href="#d=${encodeURIComponent(rv.duell)}">🔁 Zur Revanche</a>`
+          : rv.ich_bin === 'an' ? `<a class="go dran" href="#h=${rv.id}">🔁 Revanche annehmen</a>` : '<span class="small muted">🔁 Revanche gefordert</span>')
+        : k.reason === 'abgelaufen' ? '' : `<button class="go zu" data-rv="${esc(k.duell)}">🔁 Revanche</button>`;
+      if (k.reason !== 'abgelaufen') knopf += `<a class="go ghost" href="${arena(k.duell)}">Ansehen</a>`;
+    }
+    return `<div class="match${k.dran ? ' dran' : ''}"><div class="vs">gegen ${esc(k.gegner)}<br><small>${teamTxt(k.team_n)} · ${modusTxt(k.modus ?? 0)}</small></div>
+      <div class="res ${cls}">${erg}</div><div class="sub"><span>${zeile}</span></div><div class="knoepfe">${knopf}</div></div>`;
+  }
+  function sec(titel, inhalt, n) { return inhalt ? `<section class="sec"><h2>${titel}${n ? ` <span class="n">${n}</span>` : ''}</h2>${inhalt}</section>` : ''; }
+
+  async function renderStart(quiet) {
+    try { K = await api.meineKaempfe(); }
+    catch (e) { if (quiet) return; app.innerHTML = missingSql(e) ? sqlHint : `<div class="card"><p class="warn" style="margin:0">${esc(errMsg(e))}</p></div>`; return; }
+    const key = JSON.stringify([K.eingeladen, K.gesendet, K.kaempfe.map((k) => [k.duell, k.status, k.dran, k.runde, k.revanche && k.revanche.status]), hash().k]);
+    if (quiet && app.dataset.key === key) return;
+    app.dataset.key = key;
+    const offen = K.kaempfe.filter((k) => k.status !== 'fertig'), dran = offen.filter((k) => k.dran), warten = offen.filter((k) => !k.dran), fertig = K.kaempfe.filter((k) => k.status === 'fertig');
+    const R = K.regeln;
+    app.innerHTML = `<div class="shead"><h1>KÄMPFE</h1><span class="small muted">Fordere Freunde heraus – ohne Liga, wann ihr wollt. Bis zu ${R.xp_max_tag} gewertete Kämpfe pro Tag gegen denselben Gegner bringen XP.</span></div>
+      ${hash().k === 'neu' || (!K.kaempfe.length && !K.eingeladen.length && !K.gesendet.length) ? formHtml() : '<a class="btn-main" href="#neu">⚔️ HERAUSFORDERN</a>'}
+      ${sec('Du bist dran', K.eingeladen.map((h) => hKarte(h, 'an')).join('') + dran.map(kKarte).join(''), K.eingeladen.length + dran.length)}
+      ${sec('Warte auf …', K.gesendet.map((h) => hKarte(h, 'von')).join('') + warten.map(kKarte).join(''))}
+      ${K.live.length ? sec('Gerade live', K.live.map((x) => `<div class="match"><div class="vs">${esc(x.a)} gegen ${esc(x.b)}<br><small>Runde ${x.runde} · ${modusTxt(x.modus ?? 0)}</small></div>
+        <a class="go zu" href="../arena/?duell=${encodeURIComponent(x.duell)}&zuschauen=1${M}">👀 Zuschauen</a></div>`).join('')) : ''}
+      ${K.bilanz.length ? sec('Bilanz', `<div class="bil">${K.bilanz.map((b) => `<span>${esc(b.gegner)}: <b>${b.s}</b>–<b>${b.n}</b>${b.u ? ` (${b.u} U)` : ''}</span>`).join('')}</div>`) : ''}
+      ${sec('Verlauf', fertig.map(kKarte).join(''))}
+      <label class="schalter"><input type="checkbox" id="aus" ${K.aus ? 'checked' : ''}> Keine Herausforderungen per Name annehmen (Links gehen trotzdem)</label>`;
+    if (hash().k === 'neu' || !K.kaempfe.length) formWire();
+    wire();
+    const h = hash(); if (h.k === 'h' && !quiet) { const el = document.getElementById('h-' + h.v); if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center' }); } }
+    if (!poll) poll = setInterval(() => { if (['start', 'neu', 'h'].includes(hash().k) && !document.activeElement.matches('input')) renderStart(true); }, 6000);
+  }
+  function wire() {
+    app.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => { const d = await tun(b, () => api.kampfAnnehmen(+b.dataset.an)); if (d) location.hash = 'd=' + d; });
+    app.querySelectorAll('[data-ab]').forEach((b) => b.onclick = async () => { if (await tun(b, () => api.kampfAblehnen(+b.dataset.ab), 'Abgelehnt')) { app.dataset.key = ''; renderStart(); } });
+    app.querySelectorAll('[data-zz]').forEach((b) => b.onclick = async () => { if (await tun(b, () => api.kampfZurueckziehen(+b.dataset.zz), 'Zurückgezogen')) { app.dataset.key = ''; renderStart(); } });
+    app.querySelectorAll('[data-teil]').forEach((b) => b.onclick = () => teilen(b.dataset.teil, K.ich));
+    app.querySelectorAll('[data-rv]').forEach((b) => b.onclick = async () => { const r = await tun(b, () => api.kampfRevanche(b.dataset.rv), 'Revanche gefordert'); if (r) { app.dataset.key = ''; renderStart(); } });
+    app.querySelectorAll('[data-wieder]').forEach((b) => b.onclick = () => { const w = JSON.parse(b.dataset.wieder); form = { ...form, team: w.team, modus: w.modus, an: w.an, link: !w.an }; sessionStorage.setItem('kampf-form', JSON.stringify(form)); });
+    const aus = app.querySelector('#aus');
+    if (aus) aus.onchange = async () => { try { await api.kampfEinstellung(aus.checked); toast(aus.checked ? 'Niemand kann dich mehr per Name herausfordern' : 'Herausforderungen sind wieder an'); } catch (e) { aus.checked = !aus.checked; toast(errMsg(e), 'err'); } };
+  }
+
+  // ---------- Herausfordern ----------
+  function formHtml() {
+    const R = K.regeln;
+    if (!K.figuren) return '<div class="card howto"><b>Noch kein Nörti</b><span>Halte eine Figur ans Handy und sammle sie ein – dann kannst du kämpfen.</span><a class="btn" href="../sammlung/">ZUR SAMMLUNG</a></div>';
+    return `<section class="card actions" style="gap:12px"><h2>Herausfordern</h2>
+      <div class="seg" role="group" aria-label="Wen?"><button data-wer="name" aria-pressed="${!form.link}">👤 Spieler<small>per Name</small></button><button data-wer="link" aria-pressed="${!!form.link}">🔗 Link<small>an wen du willst</small></button></div>
+      <label class="feld" ${form.link ? 'hidden' : ''}>Spielername<input id="name" list="spieler" autocomplete="off" placeholder="z. B. Mo" value="${esc(form.an || '')}"><datalist id="spieler"></datalist></label>
+      <div class="feld">Teamgröße<div class="seg">${[1, 2, 3].map((n) => `<button data-team="${n}" aria-pressed="${form.team === n}">${teamTxt(n)}</button>`).join('')}</div></div>
+      <div class="feld">Modus<div class="seg">${MODI.map((m, i) => `<button data-modus="${i}" aria-pressed="${form.modus === i}">${m.icon} ${m.name}<small>${m.kurz}</small></button>`).join('')}</div></div>
+      <p class="small muted" style="margin:0">${form.modus === 0 ? 'Live: ihr seid beide gleichzeitig am Handy, jeder mit eigener Schachuhr. Dauert etwa 10 Minuten.'
+        : `Asynchron: ${R.zugzeit_std} Stunden pro Zug, höchstens ${R.kampf_tage} Tage – danach zählen die übrigen Lebenspunkte. Wer ${3}× nicht zieht, hat aufgegeben.`}
+        Wer weniger Nörtis hat, bestimmt die Teamgröße. Kostet keine Frische. Die Herausforderung gilt ${R.annahme_std} Stunden.</p>
+      <button class="btn-main" id="los">${form.link ? '🔗 LINK ERSTELLEN' : '⚔️ HERAUSFORDERN'}</button>
+      ${K.kaempfe.length || K.gesendet.length || K.eingeladen.length ? '<a class="btn-text" href="#start" style="text-align:center">Abbrechen</a>' : ''}</section>`;
+  }
+  function formWire() {
+    const merk = () => sessionStorage.setItem('kampf-form', JSON.stringify(form));
+    const neu = () => { const y = scrollY; app.dataset.key = ''; renderStart(); scrollTo(0, y); };
+    const name = app.querySelector('#name');
+    if (name) { name.oninput = () => { form.an = name.value; merk(); };
+      if (api.findPlayers) api.findPlayers('', 30).then((xs) => { const dl = app.querySelector('#spieler'); if (dl) dl.innerHTML = (xs || []).filter((x) => x.name !== K.ich && x.figuren > 0)
+        .map((x) => `<option value="${esc(x.name)}">${x.figuren} Nörti${x.figuren === 1 ? '' : 's'}</option>`).join(''); }).catch(() => {}); }
+    app.querySelectorAll('[data-wer]').forEach((b) => b.onclick = () => { form.link = b.dataset.wer === 'link'; merk(); neu(); });
+    app.querySelectorAll('[data-team]').forEach((b) => b.onclick = () => { form.team = +b.dataset.team; merk(); neu(); });
+    app.querySelectorAll('[data-modus]').forEach((b) => b.onclick = () => { form.modus = +b.dataset.modus; merk(); neu(); });
+    const los = app.querySelector('#los');
+    if (los) los.onclick = async () => {
+      if (!form.link && !(form.an || '').trim()) { toast('Bitte einen Spielernamen eingeben', 'err'); return; }
+      const h = await tun(los, () => api.kampfHerausfordern(form.link ? null : form.an.trim(), form.team, form.modus));
+      if (!h) return;
+      form.an = ''; merk();
+      if (h.link) { renderLink(h); return; }
+      toast(`${h.an} ist herausgefordert – du bekommst Bescheid`); location.hash = 'start'; app.dataset.key = ''; renderStart();
+    };
+  }
+  function renderLink(h) {
+    stop();
+    app.innerHTML = `<div class="card empty actions" style="gap:10px"><div class="big">🔗</div><h1>DEIN LINK</h1>
+      <p style="margin:0">${teamTxt(h.team_n)} · ${modusTxt(h.modus)}<br><span class="small muted">Wer ihn zuerst annimmt, kämpft gegen dich. Gilt ${K ? K.regeln.annahme_std : 24} Stunden.</span></p>
+      <div class="code">${esc(h.code)}</div>
+      <button class="btn-main" id="teil">LINK TEILEN</button><a class="btn-text" href="#start">Zum Postfach</a></div>`;
+    app.querySelector('#teil').onclick = () => teilen(h.code, K ? K.ich : me.name);
+    teilen(h.code, K ? K.ich : me.name);
+  }
+
+  // ---------- Einladung per Link ----------
+  async function renderEinladung(code) {
+    let h = null;
+    try { h = await api.kampfEinladung(code); } catch (e) { app.innerHTML = missingSql(e) ? sqlHint : `<div class="card warn">${esc(errMsg(e))}</div>`; return; }
+    if (!h) { app.innerHTML = '<div class="card actions"><h2>Einladung nicht gefunden</h2><p class="small muted" style="margin:0">Der Link ist falsch oder abgelaufen.</p><a class="btn" href="./">Zu den Kämpfen</a></div>'; return; }
+    const zu = h.status !== 'offen' && !(h.status === 'angenommen' && h.duell);
+    app.innerHTML = `<div class="card empty actions" style="gap:10px"><div class="big">⚔️</div><span class="small muted">Herausforderung von</span><h1>${esc(h.von.toUpperCase())}</h1>
+      <p style="margin:0">${teamTxt(h.team_n)} · ${modusTxt(h.modus)}<br><span class="small muted">${esc(h.von)} hat ${h.von_figuren} Nörti${h.von_figuren === 1 ? '' : 's'}. Kostet keine Frische.</span></p>
+      ${zu ? `<p class="note">Diese Einladung ist ${h.status === 'abgelaufen' ? 'abgelaufen' : h.status === 'zurueckgezogen' ? 'zurückgezogen' : 'schon vergeben'}.</p><a class="btn" href="./">Zu den Kämpfen</a>`
+        : !me || !me.name ? `<p class="note">Zum Kämpfen brauchst du einen Spielernamen und mindestens einen Nörti. Halte eine Figur ans Handy und sammle sie ein – oder melde dich in deiner Sammlung mit Name + PIN an. Dann diesen Link nochmal öffnen.</p><a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a>`
+        : h.ich_bin === 'von' ? `<p class="note">Das ist deine eigene Einladung. Schick den Link an jemand anderen.</p><button class="btn-main" id="teil">LINK TEILEN</button>`
+        : `<button class="btn-main" id="an">KAMPF ANNEHMEN</button><a class="btn-text" href="./">Nein danke</a>`}</div>`;
+    const an = app.querySelector('#an'), teil = app.querySelector('#teil');
+    if (teil) teil.onclick = () => teilen(code, me.name);
+    if (an) an.onclick = async () => { const d = await tun(an, () => api.kampfAnnehmen(null, code)); if (d) { history.replaceState(null, '', './' + (Noerti.MOCK ? '?mock=1' : '') + '#d=' + d); route(); } };
+  }
+
+  // ---------- Aufstellung ----------
+  async function renderDuell(id, quiet) {
+    let st;
+    try { st = await api.ligaStand(id, true); }
+    catch (e) { if (quiet) return; app.innerHTML = `<div class="card actions"><p class="warn" style="margin:0">${esc(errMsg(e))}</p><a class="btn" href="#start">Zum Postfach</a></div>`; return; }
+    if (['kampf', 'fertig'].includes(st.status) && !(st.status === 'fertig' && ['abgelaufen', 'streit'].includes(st.reason) && !st.ergebnis)) { stop(); location.href = arena(id); return; }
+    const opp = st.namen[st.side === 'A' ? 'B' : 'A'];
+    const key = JSON.stringify([st.status, st.gegner_aufgestellt, !!st.team[st.side], st.team_groesse]);
+    if (quiet && app.dataset.key === key) return;
+    app.dataset.key = key;
+    const kopf = `<div class="shead"><span class="small muted">Freier Kampf · ${modusTxt(st.modus ?? 0)}</span><h1>GEGEN ${esc(opp.toUpperCase())}</h1></div>`;
+    if (st.status === 'fertig') {
+      app.innerHTML = `${kopf}<div class="card actions"><h2>Ausgefallen</h2><p style="margin:0">${st.reason === 'streit' ? 'Eure Handys waren sich beim Ergebnis nicht einig.' : 'Nicht rechtzeitig aufgestellt.'} Der Kampf zählt nicht.</p>
+        <a class="btn" href="#start">Zum Postfach</a></div>`; return;
+    }
+    const n = st.team_groesse;
+    const solo = st.team_saison && n < st.team_saison ? `<p class="note">👤 Gewünscht war ${teamTxt(st.team_saison)} – ${(st.nur_einer || []).map((x) => (x === me.name ? 'du hast' : esc(x) + ' hat')).join(' und ')} weniger Nörtis, also <b>${teamTxt(n)}</b>.</p>` : '';
+    if (st.team[st.side]) {
+      app.innerHTML = `${kopf}${solo}<section class="card actions"><h2>Dein Team steht</h2>
+        <div class="small">${st.team[st.side].map((f) => `<b>${esc(f.nickname || typName(f.type_id))}</b> LV ${f.level}`).join(' · ')}</div>
+        <p style="margin:0">${st.gegner_aufgestellt ? 'Gleich geht es los …' : `Warte auf die Aufstellung von ${esc(opp)} … ${st.modus ? 'Du kannst die Seite schließen, du bekommst Bescheid.' : ''}`}</p><div class="spinner"></div></section>
+        <a class="btn-text" href="#start" style="text-align:center">Zum Postfach</a>`;
+    } else {
+      const list = st.auswahl || [], pk = 'kampf-pick-' + id, pick = new Set(JSON.parse(sessionStorage.getItem(pk) || '[]').filter((x) => list.some((f) => f.public_id === x)));
+      for (const f of list) { try { f._img = await Noerti.figImage(f); } catch { f._img = { url: '' }; } }
+      const draw = () => {
+        app.innerHTML = `${kopf}${solo}<section class="sec"><h2>Wähle ${n === 1 ? 'deinen Nörti' : n + ' Nörtis'}</h2>
+          <p class="small muted" style="margin:0">${esc(opp)} sieht dein Team erst, wenn der Kampf beginnt. Freie Kämpfe kosten keine Frische.${st.aufstellung_bis ? ` Aufstellen bis ${wd(st.aufstellung_bis)} Uhr.` : ''}</p>
+          ${list.map((f) => { const sel = pick.has(f.public_id);
+            return `<button class="fpick" data-p="${esc(f.public_id)}" aria-pressed="${sel}"><span class="thumb hatch">${f._img.url ? `<img class="${f._img.own ? '' : 'std'}" src="${esc(f._img.url)}" alt="">` : esc(f.type_id)}</span>
+              <span><b>${esc(f.nickname || typName(f.type_id))}</b>${f.starter ? ' ⭐' : ''}<br><span class="small muted">LV ${f.level} · ${esc(typName(f.type_id))}</span></span>
+              <span class="check">${sel ? '✓' : ''}</span></button>`; }).join('') || '<p class="note">Du hast noch keine Nörtis in deiner Sammlung.</p>'}</section>
+          <div class="sticky"><button class="btn-main" id="go" ${pick.size === n ? '' : 'disabled'}>${pick.size === n ? 'TEAM AUFSTELLEN' : `NOCH ${n - pick.size} WÄHLEN`}</button></div>
+          <a class="btn-text" href="#start" style="text-align:center">Zum Postfach</a>`;
+        app.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => {
+          const p = b.dataset.p; if (pick.has(p)) pick.delete(p); else if (pick.size < n) pick.add(p); else { toast(`Höchstens ${n} – erst einen abwählen.`); return; }
+          sessionStorage.setItem(pk, JSON.stringify([...pick])); const y = scrollY; draw(); scrollTo(0, y);
+        });
+        app.querySelector('#go').onclick = async (e) => {
+          e.target.disabled = true;
+          try { await api.ligaAufstellung(id, [...pick]); sessionStorage.removeItem(pk); app.dataset.key = ''; renderDuell(id); }
+          catch (err) { e.target.disabled = false; toast(errMsg(err), 'err'); }
+        };
+      };
+      draw();
+    }
+    if (!poll) poll = setInterval(() => { if (hash().k === 'd') renderDuell(id, true); else stop(); }, 2500);
+  }
+
+  // ---------- Router ----------
+  async function route() {
+    stop(); app.dataset.key = '';
+    const h = hash();
+    if (h.k === 'd' && h.v) return renderDuell(decodeURIComponent(h.v));
+    if (!me || !me.name) {
+      app.innerHTML = `<h1>KÄMPFE</h1><div class="card howto"><b>Erst einen Spielernamen wählen</b>
+        <span>Zum Herausfordern brauchst du einen Spielernamen. Halte eine Figur ans Handy und sammle sie ein – oder melde dich in deiner Sammlung mit Name + PIN an.</span>
+        <a class="btn-main" href="../sammlung/">ZUR SAMMLUNG</a></div>`; return;
+    }
+    return renderStart();
+  }
+  window.addEventListener('hashchange', route);
+  try { me = await api.me(); } catch {}
+  try { types = await Noerti.types(); } catch {}
+  const code = new URLSearchParams(location.search).get('einladung');
+  if (code) return renderEinladung(code);
+  route();
+})();
+</script>
+</body>
+</html>
