@@ -416,6 +416,13 @@
   .scout summary { cursor:pointer; padding:10px; font:500 13px/1.4 var(--body); overflow-wrap:anywhere; }
   .scout .stats { padding:5px 0 0; }
   .scout .move-detail { padding:0 10px 12px; }
+  .bench-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+  .bench-row button { min-width:0; overflow-wrap:anywhere; }
+  .bench-row .thumb { width:38px; height:38px; }
+  .bench-row .bench-toggle { flex-direction:column; justify-content:center; gap:3px; font-size:12px; font-weight:700; background:var(--marker); }
+  .bench-row .bench-toggle[aria-expanded=true] { background:var(--paper); }
+  .bench-preview { grid-column:1/-1; padding:4px 3px 8px; }
+  .bench-preview p { margin:0 0 8px; }
   .balance { display:grid; grid-template-columns:1fr auto auto; gap:5px 12px; align-items:center; margin-top:8px; font-variant-numeric:tabular-nums; }
   .balance b { overflow-wrap:anywhere; }
   .balance span { text-align:right; font-weight:700; }
@@ -1016,16 +1023,7 @@
     button.innerHTML = '<span>🔍 Aktionen</span>';
     app.querySelector('.fig.far').append(button);
     button.onclick = () => {
-      const cards = K.optionen(s, side).aktionen.map(opt => {
-        const { a, ok, chance } = opt, ui = KAT_UI[a.kat], t = zugText(s, side, opt, 'Du');
-        return `<details class="move scout" style="--kc:${ui.c}">
-          <summary><strong>${ui.icon} ${esc(a.name)}</strong> <small>${ui.name}</small>
-            ${moveStats(a, chance, t.power)}
-            ${ok ? '' : `<span class="why">🔒 Zu wenig 🍺 (−${a.kosten - f.noerten})</span>`}</summary>
-          <div class="move-detail"><b>Aus Sicht von ${esc(f.name)}</b>
-            <span>${esc(t.meta)}</span>${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}
-            ${t.mehr.join('')}</div></details>`;
-      }).join('');
+      const cards = scoutCards(s, side, 'Du');
       const el = sheet(`<div class="scout-head"><h2 id="scout-name">${esc(f.name)}</h2><button aria-label="Schließen">✕</button></div>
         <p><b>Level ${f.level} · ❤️ ${f.lp}/${f.lpMax} · 🍺 ${f.noerten}/${f.noertenMax}</b></p>
         <p class="small muted">Mögliche Aktionen · Für Details antippen</p>
@@ -1035,6 +1033,47 @@
       el.querySelector('button').onclick = close;
       el.onkeydown = e => { if (e.key === 'Escape') close(); };
     };
+  }
+
+  function scoutCards(s, side, ziel) {
+    const f = K.aktiv(s, side);
+    return K.optionen(s, side).aktionen.map(opt => {
+        const { a, ok, chance } = opt, ui = KAT_UI[a.kat], t = zugText(s, side, opt, ziel);
+        return `<details class="move scout" style="--kc:${ui.c}">
+          <summary><strong>${ui.icon} ${esc(a.name)}</strong> <small>${ui.name}</small>
+            ${moveStats(a, chance, t.power)}
+            ${ok ? '' : `<span class="why">🔒 Zu wenig 🍺 (−${a.kosten - f.noerten})</span>`}</summary>
+          <div class="move-detail"><b>Aus Sicht von ${esc(f.name)}</b>
+            <span>${esc(t.meta)}</span>${t.kurz.map(z => `<span>${esc(z)}</span>`).join('')}
+            ${t.mehr.join('')}</div></details>`;
+      }).join('');
+  }
+
+  function benchList(s, side) {
+    return `<div class="pick-list">${K.bank(s, side).map(({ f, i }) => `
+      <div class="bench-row">
+        <button data-i="${i}" aria-label="${esc(f.name)} einwechseln, Level ${f.level}, ${f.lp} von ${f.lpMax} LP, ${f.noerten} Nörten">
+          <span class="thumb hatch">${thumb(f)}</span><span><b>${esc(f.name)}</b> <small>Lv. ${f.level}</small><br>
+          <span class="small muted">❤️ ${f.lp}/${f.lpMax} · 🍺 ${f.noerten}</span></span></button>
+        <button class="bench-toggle" data-preview="${i}" aria-label="Aktionen von ${esc(f.name)}" aria-expanded="false" aria-controls="bench-${i}"><span>🔍</span>Aktionen</button>
+        <div class="bench-preview" id="bench-${i}" hidden></div>
+      </div>`).join('')}</div>`;
+  }
+
+  function bindBench(root, s, side) {
+    root.querySelectorAll('[data-preview]').forEach(button => button.onclick = () => {
+      const i = +button.dataset.preview, panel = root.querySelector('#bench-' + i);
+      if (!panel.hasChildNodes()) {
+        // Nur für die Berechnung als aktiv betrachten. Der echte Zug bleibt unverändert.
+        const preview = { ...s, teams: { ...s.teams, [side]: { ...s.teams[side], active: i } } };
+        panel.innerHTML = `<p class="small muted">Vorschau mit aktuellen Werten · Für Details antippen</p>
+          <div class="moves">${scoutCards(preview, side, 'Gegner')}</div>`;
+      }
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+      button.firstElementChild.textContent = panel.hidden ? '🔍' : '▴';
+      if (!panel.hidden) button.parentElement.scrollIntoView({block:'nearest'});
+    });
   }
 
   function renderPick() {
@@ -1094,9 +1133,11 @@
     });
     app.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { F.choice = JSON.parse(b.dataset.a); saveF(); rerender(); });
     const swb = app.querySelector('#sw'); if (swb) swb.onclick = () => {
-      const el = sheet(`<h2>Wen einwechseln?</h2><div class="pick-list">${o.wechseln.map((w) => { const b = s.teams[side].figs[w.i];
-        return `<button data-i="${w.i}"><span class="thumb hatch">${thumb(b)}</span><span><b>${esc(b.name)}</b><br><span class="small muted">❤️ ${b.lp}/${b.lpMax} LP · 🍺 ${b.noerten} Nörten</span></span></button>`; }).join('')}</div>
-        <p class="small muted" style="margin:0">Der Wechsel passiert zuerst – die neue Figur steckt einen Angriff dieser Runde ein.</p>`);
+      const el = sheet(`<h2>Wen einwechseln?</h2>${benchList(s, side)}
+        <p class="small muted">Der Wechsel kostet die Runde. Die neue Figur steckt einen möglichen Angriff ein.</p>
+        <button class="btn" id="bench-back">Zurück zur Auswahl</button>`);
+      bindBench(el, s, side);
+      el.querySelector('#bench-back').onclick = () => { closeSheet(); swb.focus({preventScroll:true}); };
       el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { F.choice = { typ: 'wechseln', i: +b.dataset.i }; closeSheet(); const y = scrollY; renderPick(); scrollTo(0, y); shoutsZeigen(); });
     };
     const lock = app.querySelector('#lock'); if (lock) lock.onclick = () => {
@@ -1312,8 +1353,8 @@
     const s = F.s, side = F.side, t = s.teams[side];
     app.innerHTML = `<div class="round"><span class="disp">K.O.!</span></div>
       <div class="card ink actions"><h2>${esc(t.name)}: Wer kommt rein?</h2><p class="small muted" style="margin:0">${esc(K.aktiv(s, side).name)} ist k.o. Der Ersatz kostet nichts.</p>
-      <div class="pick-list">${K.bank(s, side).map(({ f, i }) => `<button data-i="${i}"><span class="thumb hatch">${thumb(f)}</span>
-        <span><b>${esc(f.name)}</b><br><span class="small muted">❤️ ${f.lp}/${f.lpMax} LP · 🍺 ${f.noerten} Nörten</span></span></button>`).join('')}</div></div>`;
+      ${benchList(s, side)}</div>`;
+    bindBench(app, s, side);
     app.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { K.ersetzen(s, side, +b.dataset.i); after(); });
   }
 
